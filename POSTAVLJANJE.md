@@ -18,11 +18,13 @@ insert into public.clanovi (email, ime, uloga)
 values ('tvoja.adresa@primjer.hr', 'Ime Prezime', 'oruzar');
 ```
 
-Ostale članove kasnije dodaješ u aplikaciji, na kartici Članovi.
+Ostale članove kasnije dodaješ u aplikaciji, na kartici Članovi. Tamo im postavljaš i početnu lozinku.
+
+Sebi lozinku postavljaš isto tako: prvi put se prijavi poveznicom iz e-pošte (korak 3), pa u izborniku odaberi "Promijeni lozinku".
 
 ## 3. Slanje e-pošte
 
-Prijava ide poveznicom na e-poštu, pa Supabase mora moći slati poruke.
+Članovi se prijavljuju lozinkom koju im postavi oružar, pa slanje e-pošte nije nužno. Treba samo za prijavu poveznicom, bez lozinke.
 
 - **Bez ikakvog postavljanja** Supabase šalje poruke samo na adrese članova tima tvoje Supabase organizacije i najviše 2 poruke na sat. To je dovoljno da ti probaš aplikaciju, ali ne i za članove stanice.
 - **Za članove** treba vlastiti SMTP: **Authentication, Emails, SMTP Settings**, uključi "Enable Custom SMTP" i upiši podatke pružatelja (primjerice Resend, Brevo ili poštanski račun stanice). Nakon toga zadano ograničenje je 30 poruka na sat i može se povećati pod **Authentication, Rate Limits**.
@@ -70,23 +72,28 @@ Ovaj ključ je javan po namjeni i smije biti u repozitoriju. **Nikad** ne upisuj
 
 ## 7. Prva prijava
 
-1. Otvori adresu aplikacije i upiši svoju adresu e-pošte.
+1. Otvori adresu aplikacije, upiši svoju adresu e-pošte i odaberi "Prijava bez lozinke, poveznicom na e-poštu".
 2. Otvori poveznicu iz poruke na istom uređaju (ili upiši kod).
-3. Vidiš praznu ploču s uputom za unos. Dodaj članove, pa kreni s opremom.
+3. U izborniku postavi svoju lozinku.
+4. Vidiš praznu ploču s uputom za unos. Dodaj članove, pa kreni s opremom.
+
+## 8. Karta stanice
+
+Karta se crta iz dvije stvari u bazi: tablice `mjesta` (regali, zidovi i ormari, svaki sa zonom i oblikom) i retka `tlocrt` u tablici `postavke` (zidovi, vrata, prozori). Bez njih aplikacija radi, samo bez karte. Kad se regali presele, mijenja se oblik mjesta u Table Editoru.
 
 ## Na što paziti
 
 - **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
 - **Sigurnosne kopije:** besplatni plan nema automatske kopije. Povremeno napravi "Izvoz (CSV)" na kartici Oprema.
 - **Promjena adrese aplikacije:** treba promijeniti Site URL (korak 4) i ponovno ispisati naljepnice, jer je adresa dio QR koda.
-- **Novi oružar:** na kartici Članovi članu promijeni ulogu u "Oružar". Uvijek mora ostati barem jedan.
+- **Novi oružar ili pročelnik:** na kartici Članovi članu promijeni ulogu. Uvijek mora ostati barem jedan s punim pravima.
 
 ## Kad nešto ne radi
 
 | Što se vidi | Uzrok |
 |---|---|
 | "Aplikacija još nije povezana s bazom" | `config.js` je prazan ili nije učitan na Pages. |
-| "Slanje e-pošte još nije postavljeno za ovu adresu" | Nema vlastitog SMTP-a, a adresa nije u Supabase timu (korak 3). |
+| "Na ovu adresu još ne možemo slati poruke" | Nema vlastitog SMTP-a (korak 3). Član se prijavljuje lozinkom koju mu postavi oružar. |
 | "Previše poruka u kratkom vremenu" | Dosegnuto ograničenje slanja (korak 3). |
 | Poveznica iz poruke otvara krivu stranicu | Site URL ili Redirect URLs (korak 4). |
 | "Ova adresa e-pošte nije na popisu članova" | Član nije dodan, isključen je, ili se prijavljuje drugom adresom. |

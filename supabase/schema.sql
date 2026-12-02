@@ -1,12 +1,12 @@
 -- =====================================================================
--- Oružarna HGSS Zlatar Bistrica: baza, prava pristupa i poslovna pravila
--- Pokreće se jednom u Supabase SQL Editoru. Smije se pokrenuti i ponovno
+-- Oružarstvo Zlatar Bistrica (HGSS): baza, prava pristupa i poslovna pravila
+-- Pokreće se u Supabase SQL Editoru. Smije se pokrenuti i ponovno
 -- (ne briše podatke).
 --
 -- Uloge:
---   oruzar  unosi i ažurira sve, odobrava zahtjeve, zaprima povrate
---   clan    vidi opće stanje i svoja zaduženja, šalje zahtjev za opremu,
---           prijavljuje značajan događaj
+--   oruzar, procelnik  unose i ažuriraju sve, odobravaju zadužnice, zaprimaju povrate
+--   clan               vidi opće stanje i svoja zaduženja, šalje zadužnicu,
+--                      prijavljuje značajan događaj
 -- Tko nije upisan u tablicu clanovi, ne vidi ništa, čak i ako se prijavi.
 -- =====================================================================
 
@@ -31,6 +31,25 @@ create table if not exists public.zone (
   zabrana    text not null default '',
   posudiva   boolean not null default true,
   redoslijed int not null default 0
+);
+
+-- Mjesto je fizička jedinica u stanici (regal, zid, ormar) i pripada jednoj zoni.
+-- Oblik i natpis služe za crtanje karte oružarstva.
+create table if not exists public.mjesta (
+  id         text primary key check (id ~ '^[A-Z0-9][A-Z0-9-]{1,23}$'),
+  zona       text not null references public.zone(id),
+  naziv      text not null check (length(trim(naziv)) > 0),
+  opis       text not null default '',
+  vrsta      text not null default 'regal',
+  oblik      jsonb not null default '[]'::jsonb,
+  natpis     jsonb not null default '{}'::jsonb,
+  redoslijed int not null default 0
+);
+
+-- Postavke aplikacije (tlocrt, probni podaci, amortizacija).
+create table if not exists public.postavke (
+  kljuc      text primary key,
+  vrijednost jsonb not null
 );
 
 create table if not exists public.kategorije (
@@ -59,6 +78,12 @@ create table if not exists public.oprema (
   napomena     text not null default '',
   created_at   timestamptz not null default now()
 );
+
+alter table public.oprema add column if not exists mjesto_id text references public.mjesta(id);
+alter table public.oprema add column if not exists komplet   text references public.oprema(id);
+alter table public.oprema add column if not exists nabava    date;
+create index if not exists oprema_komplet on public.oprema(komplet) where komplet is not null;
+create index if not exists oprema_mjesto on public.oprema(mjesto_id);
 
 create table if not exists public.pregledi (
   id        bigint generated always as identity primary key,
@@ -100,6 +125,14 @@ create table if not exists public.zaduzenja (
   zaprimio      text,
   stanje_povrat text
 );
+-- Zadužnica povezuje više komada traženih ili izdanih zajedno.
+-- Trajno zaduženje (osobna oprema) nema rok povrata.
+alter table public.zaduzenja add column if not exists zaduznica uuid;
+alter table public.zaduzenja add column if not exists trajno boolean not null default false;
+alter table public.zaduzenja alter column rok drop not null;
+alter table public.zaduzenja drop constraint if exists zaduzenja_rok_ili_trajno;
+alter table public.zaduzenja add constraint zaduzenja_rok_ili_trajno check (trajno or rok is not null);
+create index if not exists zaduzenja_zaduznica on public.zaduzenja(zaduznica);
 -- jedan komad može biti izdan samo jednom, a član za isti komad ima najviše jedan otvoren zahtjev
 create unique index if not exists zaduzenja_jedno_aktivno on public.zaduzenja(oprema_id) where status = 'AKTIVNO';
 create unique index if not exists zaduzenja_jedan_zahtjev on public.zaduzenja(oprema_id, clan_id) where status = 'ZAHTJEV';
@@ -123,6 +156,9 @@ create table if not exists public.rokovi (
   rok   date not null,
   zona  text references public.zone(id)
 );
+
+-- Rok može pripadati kompletu ili komadu (npr. elektrode AED-a).
+alter table public.rokovi add column if not exists oprema_id text references public.oprema(id);
 
 create table if not exists public.dnevnik (
   id      bigint generated always as identity primary key,
@@ -179,7 +215,7 @@ begin
   return;
 end $$;
 
--- Razlog zbog kojeg PSA komad nije za uporabu, ili null ako je u redu.
+-- Razlog zbog kojeg sigurnosna oprema (stupac psa) nije za uporabu, ili null ako je u redu.
 create or replace function public.psa_razlog(o public.oprema) returns text
 language plpgsql stable security definer set search_path = public as $$
 declare zp date;
@@ -187,7 +223,7 @@ begin
   if not o.psa then return null; end if;
   if o.vijek > 0 and o.dat_proiz is null then return 'Nema datuma proizvodnje'; end if;
   if o.vijek > 0 and (o.dat_proiz + make_interval(years => o.vijek))::date <= public.danas() then
-    return 'Istekao vijek';
+    return 'Istekao rok uporabe';
   end if;
   select max(datum) into zp from public.pregledi where oprema_id = o.id;
   if zp is null then return 'Nema pregleda'; end if;
@@ -198,19 +234,28 @@ end $$;
 -- Zajednička provjera prije zahtjeva, odobrenja i izdavanja.
 create or replace function public.provjeri_posudivost(p_oprema text) returns public.oprema
 language plpgsql stable security definer set search_path = public as $$
-declare o public.oprema; z public.zone; r text;
+declare o public.oprema; z public.zone; r text; dio public.oprema;
 begin
   select * into o from public.oprema where id = p_oprema;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
+  if o.komplet is not null then
+    raise exception '% je dio kompleta %. Zadužuje se cijeli komplet.', o.id, o.komplet;
+  end if;
   select * into z from public.zone where id = o.zona;
   if found and not z.posudiva then
-    raise exception 'Zona % %: oprema za akciju se ne posuđuje. Ni za vježbu, ni za vikend.', z.id, z.naziv;
+    raise exception 'Zona % (%): oprema za akciju se ne posuđuje. Ni za vježbu, ni za vikend.', z.id, z.naziv;
   end if;
   if o.status <> 'NA STANJU' then
-    raise exception 'Oprema je u statusu % i ne može se zadužiti.', o.status;
+    raise exception '% trenutno nije dostupno (%).', o.id, lower(o.status);
   end if;
   r := public.psa_razlog(o);
-  if r is not null then raise exception 'PSA oprema nije za uporabu: %.', r; end if;
+  if r is not null then raise exception '% nije za uporabu: %.', o.id, lower(r); end if;
+  for dio in select * from public.oprema where komplet = o.id and status <> 'RASHODOVANO' loop
+    r := public.psa_razlog(dio);
+    if r is not null then
+      raise exception 'U kompletu % je % koji nije za uporabu: %.', o.id, dio.id, lower(r);
+    end if;
+  end loop;
   return o;
 end $$;
 
@@ -240,9 +285,11 @@ create trigger clanovi_poslije after update on public.clanovi
   for each statement execute function public.clanovi_poslije();
 
 -- Status opreme mijenja se samo kroz funkcije ispod, da pravila uvijek vrijede.
+-- Komad u kompletu živi tamo gdje i komplet. Zona prati mjesto.
 create or replace function public.oprema_prije() returns trigger
 language plpgsql as $$
 declare kroz_funkciju boolean := coalesce(current_setting('oruzarna.rpc', true), '') = '1';
+        k public.oprema; v_zona text;
 begin
   new.id := upper(trim(new.id));
   if tg_op = 'INSERT' then
@@ -254,11 +301,41 @@ begin
     end if;
   end if;
   if not new.psa then new.vijek := 0; end if;
+  if new.komplet is not null then
+    new.komplet := upper(trim(new.komplet));
+    if new.komplet = new.id then raise exception 'Komad ne može biti dio samog sebe.'; end if;
+    select * into k from public.oprema where id = new.komplet;
+    if not found then raise exception 'Komplet % ne postoji.', new.komplet; end if;
+    if k.komplet is not null then
+      raise exception '% je i sam dio kompleta. Komplet u kompletu nije podržan.', k.id;
+    end if;
+    if exists (select 1 from public.oprema where komplet = new.id) then
+      raise exception '% ima svoj sadržaj i ne može biti dio drugog kompleta.', new.id;
+    end if;
+    new.zona := k.zona; new.mjesto_id := k.mjesto_id;
+  end if;
+  if new.mjesto_id is not null then
+    select zona into v_zona from public.mjesta where id = new.mjesto_id;
+    if found then new.zona := v_zona; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists oprema_prije on public.oprema;
 create trigger oprema_prije before insert or update on public.oprema
   for each row execute function public.oprema_prije();
+
+-- Kad se komplet preseli, sadržaj ide s njim.
+create or replace function public.oprema_poslije() returns trigger
+language plpgsql as $$
+begin
+  if new.zona is distinct from old.zona or new.mjesto_id is distinct from old.mjesto_id then
+    update public.oprema set zona = new.zona, mjesto_id = new.mjesto_id where komplet = new.id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists oprema_poslije on public.oprema;
+create trigger oprema_poslije after update on public.oprema
+  for each row execute function public.oprema_poslije();
 
 create or replace function public.zapisi_dnevnik() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -271,7 +348,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['clanovi','oprema','pregledi','dogadaji','zaduzenja','potrosno','rokovi','zone','kategorije'] loop
+  foreach t in array array['clanovi','oprema','pregledi','dogadaji','zaduzenja','potrosno','rokovi','zone','kategorije','mjesta'] loop
     execute format('drop trigger if exists dnevnik_%1$s on public.%1$I', t);
     execute format('create trigger dnevnik_%1$s after insert or update on public.%1$I
                     for each row execute function public.zapisi_dnevnik()', t);
@@ -279,7 +356,8 @@ begin
 end $$;
 
 -- ---------- pogled: oprema sa zadnjim pregledom ----------
-create or replace view public.oprema_stanje with (security_invoker = true) as
+drop view if exists public.oprema_stanje;
+create view public.oprema_stanje with (security_invoker = true) as
 select o.*, p.datum as zadnji_pregled, p.pregledao
 from public.oprema o
 left join lateral (
@@ -294,7 +372,7 @@ create or replace function public.zatrazi_opremu(p_oprema text, p_rok date, p_sv
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_ja uuid := public.ja(); o public.oprema; v_id bigint;
 begin
-  if v_ja is null then raise exception 'Nemaš pristup oružarni.'; end if;
+  if v_ja is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
   if p_rok is null or p_rok < public.danas() then
     raise exception 'Rok povrata mora biti danas ili kasnije.';
   end if;
@@ -400,7 +478,7 @@ begin
   return v_novi;
 end $$;
 
--- Oružar upisuje pregled PSA opreme.
+-- Oružar upisuje pregled sigurnosne opreme.
 create or replace function public.upisi_pregled(p_oprema text, p_datum date, p_pregledao text,
     p_nalaz text, p_napomena text default '', p_dat_proiz date default null, p_vijek int default null)
 returns void language plpgsql security definer set search_path = public as $$
@@ -409,7 +487,7 @@ begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   select * into o from public.oprema where id = p_oprema;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
-  if not o.psa then raise exception 'Pregled se vodi samo za PSA opremu.'; end if;
+  if not o.psa then raise exception 'Pregled se vodi samo za sigurnosnu opremu.'; end if;
   if p_datum is null or p_datum > public.danas() then
     raise exception 'Datum pregleda ne može biti u budućnosti.';
   end if;
@@ -440,7 +518,7 @@ create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema;
 begin
-  if public.ja() is null then raise exception 'Nemaš pristup oružarni.'; end if;
+  if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
   select * into o from public.oprema where id = p_oprema;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if coalesce(trim(p_opis), '') = '' then raise exception 'Opiši što se dogodilo.'; end if;
@@ -487,6 +565,201 @@ begin
   return v;
 end $$;
 
+-- ---------- zadužnice: više komada odjednom ----------
+
+-- Član šalje zadužnicu s više komada. Vrijedi tek kad je oružar odobri.
+create or replace function public.zatrazi_vise(p_oprema text[], p_rok date, p_svrha text default '')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_ja uuid := public.ja(); v_z uuid := gen_random_uuid(); v_id text; o public.oprema;
+begin
+  if v_ja is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  if p_oprema is null or coalesce(array_length(p_oprema, 1), 0) = 0 then
+    raise exception 'Zadužnica je prazna.';
+  end if;
+  if array_length(p_oprema, 1) > 80 then raise exception 'Najviše 80 komada na jednoj zadužnici.'; end if;
+  if p_rok is null or p_rok < public.danas() then
+    raise exception 'Rok povrata mora biti danas ili kasnije.';
+  end if;
+  foreach v_id in array p_oprema loop
+    o := public.provjeri_posudivost(upper(trim(v_id)));
+    if exists (select 1 from public.zaduzenja
+               where oprema_id = o.id and clan_id = v_ja and status = 'ZAHTJEV') then
+      raise exception 'Već imaš otvoren zahtjev za %.', o.id;
+    end if;
+    insert into public.zaduzenja(oprema_id, clan_id, clan_ime, status, svrha, rok, zaduznica)
+    values (o.id, v_ja, public.moje_ime(), 'ZAHTJEV', coalesce(trim(p_svrha), ''), p_rok, v_z);
+  end loop;
+  return v_z;
+end $$;
+
+create or replace function public.otkazi_zaduznicu(p_zaduznica uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.zaduzenja set status = 'OTKAZANO', odluceno = now()
+   where zaduznica = p_zaduznica and status = 'ZAHTJEV'
+     and (clan_id = public.ja() or public.je_oruzar());
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'Otvorena zadužnica nije pronađena.'; end if;
+  return n;
+end $$;
+
+-- Oružar odobrava ili odbija cijelu zadužnicu. Pojedine komade može izuzeti.
+create or replace function public.odluci_zaduznicu(p_zaduznica uuid, p_odobri boolean,
+    p_razlog text default '', p_rok date default null, p_izuzmi bigint[] default '{}')
+returns int language plpgsql security definer set search_path = public as $$
+declare z record; n int := 0; nadeno boolean := false;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  for z in select id from public.zaduzenja
+            where zaduznica = p_zaduznica and status = 'ZAHTJEV' order by id loop
+    nadeno := true;
+    -- zahtjev je možda već odbijen jer je isti komad izdan u ovom prolazu
+    if not exists (select 1 from public.zaduzenja where id = z.id and status = 'ZAHTJEV') then
+      continue;
+    end if;
+    if p_odobri and not (z.id = any(coalesce(p_izuzmi, '{}'))) then
+      perform public.odluci_zahtjev(z.id, true, '', p_rok);
+      n := n + 1;
+    else
+      perform public.odluci_zahtjev(z.id, false,
+        coalesce(nullif(trim(p_razlog), ''), case when p_odobri then 'Izuzeto pri odobrenju.' else '' end), null);
+    end if;
+  end loop;
+  if not nadeno then raise exception 'Otvorena zadužnica nije pronađena.'; end if;
+  return n;
+end $$;
+
+-- Oružar izdaje više komada izravno. Trajno zaduženje (osobna oprema) nema rok.
+create or replace function public.zaduzi_vise(p_oprema text[], p_clan uuid, p_rok date,
+    p_svrha text default '', p_trajno boolean default false)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare o public.oprema; c public.clanovi; v_z uuid := gen_random_uuid(); v_id text;
+        v_trajno boolean := coalesce(p_trajno, false);
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  select * into c from public.clanovi where id = p_clan and aktivan;
+  if not found then raise exception 'Član nije pronađen ili nije aktivan.'; end if;
+  if p_oprema is null or coalesce(array_length(p_oprema, 1), 0) = 0 then
+    raise exception 'Zadužnica je prazna.';
+  end if;
+  if not v_trajno and (p_rok is null or p_rok < public.danas()) then
+    raise exception 'Rok povrata mora biti danas ili kasnije.';
+  end if;
+  perform set_config('oruzarna.rpc', '1', true);
+  foreach v_id in array p_oprema loop
+    o := public.provjeri_posudivost(upper(trim(v_id)));
+    insert into public.zaduzenja(oprema_id, clan_id, clan_ime, status, svrha, rok, od,
+                                 odlucio, odluceno, zaduznica, trajno)
+    values (o.id, c.id, c.ime, 'AKTIVNO', coalesce(trim(p_svrha), ''),
+            case when v_trajno then null else p_rok end, public.danas(),
+            public.moje_ime(), now(), v_z, v_trajno);
+    update public.oprema set status = 'ZADUŽENO' where id = o.id;
+    update public.zaduzenja
+       set status = case when clan_id = c.id then 'OTKAZANO' else 'ODBIJENO' end,
+           odlucio = public.moje_ime(), odluceno = now(),
+           razlog = case when clan_id = c.id then 'Izdano izravno.' else 'Izdano drugom članu.' end
+     where oprema_id = o.id and status = 'ZAHTJEV';
+  end loop;
+  return v_z;
+end $$;
+
+-- Oružar zaprima više komada odjednom, svi u istom stanju.
+create or replace function public.razduzi_vise(p_ids bigint[], p_stanje text default 'ISPRAVNO')
+returns int language plpgsql security definer set search_path = public as $$
+declare v_id bigint; n int := 0;
+begin
+  if not public.je_oruzar() then raise exception 'Povrat zaprima oružar.'; end if;
+  if p_ids is null or coalesce(array_length(p_ids, 1), 0) = 0 then
+    raise exception 'Nije odabran nijedan komad.';
+  end if;
+  foreach v_id in array p_ids loop
+    perform public.razduzi(v_id, p_stanje);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Oružar potvrđuje da je komplet potpun i spreman (nakon akcije ili redovito).
+create or replace function public.potvrdi_komplet(p_oprema text, p_napomena text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare o public.oprema;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  select * into o from public.oprema where id = p_oprema;
+  if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
+  if not exists (select 1 from public.oprema where komplet = o.id) then
+    raise exception '% nema sadržaj, pa nije komplet.', o.id;
+  end if;
+  insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena)
+  values (o.id, public.danas(), public.moje_ime(), 'ISPRAVNO',
+          coalesce(nullif(trim(p_napomena), ''), 'Komplet provjeren i potpun.'));
+end $$;
+
+-- Tko trenutno ima što. Vide svi aktivni članovi (ime i rok), ne i povijest.
+create or replace function public.vani()
+returns table(oprema_id text, clan_ime text, rok date, trajno boolean)
+language sql stable security definer set search_path = public as
+$$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
+     from public.zaduzenja z
+    where z.status = 'AKTIVNO' and public.ja() is not null $$;
+
+-- Briše probne podatke. Radi samo dok je u postavkama uključena oznaka probni_podaci.
+create or replace function public.obrisi_probne_podatke()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if not exists (select 1 from public.postavke
+                 where kljuc = 'probni_podaci' and vrijednost = 'true'::jsonb) then
+    raise exception 'Probnih podataka više nema.';
+  end if;
+  delete from public.zaduzenja;
+  delete from public.pregledi;
+  delete from public.dogadaji;
+  delete from public.rokovi;
+  delete from public.potrosno;
+  update public.oprema set komplet = null where komplet is not null;
+  delete from public.oprema;
+  delete from public.clanovi where email like '%@primjer.test';
+  delete from auth.users where email like '%@primjer.test';
+  delete from public.dnevnik where tablica not in ('zone', 'kategorije', 'mjesta');
+  update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
+end $$;
+
+-- Oružar postavlja članu lozinku, a ako član još nema račun za prijavu, i račun.
+-- Služi dok slanje e-pošte nije postavljeno ili kad član ne može do svoje pošte.
+-- Član lozinku poslije mijenja sam. Funkcija piše u Supabase tablice auth.users i auth.identities.
+create or replace function public.postavi_lozinku(p_clan uuid, p_lozinka text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare c public.clanovi; v_id uuid; v_hash text; v_inst uuid;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if p_lozinka is null or length(p_lozinka) < 8 then
+    raise exception 'Lozinka mora imati najmanje 8 znakova.';
+  end if;
+  select * into c from public.clanovi where id = p_clan;
+  if not found then raise exception 'Član nije pronađen.'; end if;
+  v_hash := extensions.crypt(p_lozinka, extensions.gen_salt('bf', 10));
+  select id into v_id from auth.users where lower(email) = c.email limit 1;
+  if v_id is null then
+    v_id := gen_random_uuid();
+    select coalesce((select instance_id from auth.users limit 1), '00000000-0000-0000-0000-000000000000'::uuid) into v_inst;
+    insert into auth.users(instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                           confirmation_token, recovery_token, email_change_token_new, email_change,
+                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values (v_inst, v_id, 'authenticated', 'authenticated', c.email, v_hash, now(), '', '', '', '',
+            '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
+    insert into auth.identities(provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (v_id::text, v_id,
+            jsonb_build_object('sub', v_id::text, 'email', c.email, 'email_verified', true, 'phone_verified', false),
+            'email', now(), now(), now());
+  else
+    update auth.users
+       set encrypted_password = v_hash, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
+     where id = v_id;
+  end if;
+end $$;
+
 -- ---------- prava pristupa (RLS) ----------
 alter table public.clanovi    enable row level security;
 alter table public.zone       enable row level security;
@@ -498,12 +771,14 @@ alter table public.zaduzenja  enable row level security;
 alter table public.potrosno   enable row level security;
 alter table public.rokovi     enable row level security;
 alter table public.dnevnik    enable row level security;
+alter table public.mjesta     enable row level security;
+alter table public.postavke   enable row level security;
 
 do $$
 declare t text;
 begin
   -- svi aktivni članovi čitaju opće stanje, oružar upisuje i mijenja
-  foreach t in array array['zone','kategorije','oprema','pregledi','dogadaji','potrosno','rokovi'] loop
+  foreach t in array array['zone','kategorije','oprema','pregledi','dogadaji','potrosno','rokovi','mjesta','postavke'] loop
     execute format('drop policy if exists citanje on public.%I', t);
     execute format('create policy citanje on public.%I for select to authenticated using (public.ja() is not null)', t);
     execute format('drop policy if exists unos on public.%I', t);
@@ -511,8 +786,8 @@ begin
     execute format('drop policy if exists izmjena on public.%I', t);
     execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
   end loop;
-  -- potrošno i rokovi smiju se i brisati; oprema se nikad ne briše, nego rashoduje
-  foreach t in array array['potrosno','rokovi'] loop
+  -- potrošno, rokovi i mjesta smiju se i brisati; oprema se nikad ne briše, nego rashoduje
+  foreach t in array array['potrosno','rokovi','mjesta'] loop
     execute format('drop policy if exists brisanje on public.%I', t);
     execute format('create policy brisanje on public.%I for delete to authenticated using (public.je_oruzar())', t);
   end loop;
@@ -541,8 +816,8 @@ create policy citanje on public.dnevnik for select to authenticated using (publi
 revoke all on all tables in schema public from anon;
 grant usage on schema public to authenticated;
 grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema,
-      public.pregledi, public.dogadaji to authenticated;
-grant select, insert, update, delete on public.potrosno, public.rokovi to authenticated;
+      public.pregledi, public.dogadaji, public.postavke to authenticated;
+grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
 
 revoke execute on all functions in schema public from public, anon;
@@ -552,13 +827,19 @@ grant execute on function
   public.odluci_zahtjev(bigint, boolean, text, date), public.zaduzi(text, uuid, date, text),
   public.razduzi(bigint, text), public.upisi_pregled(text, date, text, text, text, date, int),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text),
-  public.potrosno_promjena(text, int)
+  public.potrosno_promjena(text, int),
+  public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
+  public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
+  public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text),
+  public.potvrdi_komplet(text, text), public.vani(), public.obrisi_probne_podatke(),
+  public.postavi_lozinku(uuid, text)
 to authenticated;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
+-- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.
 insert into public.zone(id, naziv, lokacija, zabrana, posudiva, redoslijed) values
   ('Z0',  'Izlaz / akcija',               'Regal uz garažna vrata',       'Ništa se odavde ne posuđuje. Ni za vježbu, ni za vikend.', false, 0),
-  ('Z1',  'PSA zid',                      'Perforirani zid',              'Ništa kemijsko u istoj prostoriji.', true, 1),
+  ('Z1',  'Zid s užadi i spravama',       'Perforirani zid',              'Ništa kemijsko u istoj prostoriji.', true, 1),
   ('Z2',  'Transport unesrećenog',        'Sivi regali i garaža',         'Rastavljeni kompleti. Kotač ide uz svoju akiju.', true, 2),
   ('Z3',  'Voda',                         'Prostorija s plavim regalima', 'Mokra oprema na čuvanju. Prvo se suši.', true, 3),
   ('Z4',  'Zima i visina',                'Zid i gornje police',          'Ljetna oprema.', true, 4),
@@ -579,5 +860,10 @@ insert into public.kategorije(kod, naziv, psa) values
   ('RAS','Rasvjeta',false), ('KOM','Komunikacije i navigacija',false),
   ('ELE','Elektro, agregati, baterije',false), ('ALA','Alat',false),
   ('VOZ','Vozila i prikolice',false), ('KAM','Kamp, bivak, hrana',false),
-  ('POT','Potrošni materijal',false), ('ODJ','Odjeća i osobna oprema',false)
+  ('POT','Potrošni materijal',false), ('ODJ','Odjeća i osobna oprema',false),
+  ('KPL','Kompleti i torbe',false)
 on conflict (kod) do nothing;
+
+insert into public.postavke(kljuc, vrijednost) values
+  ('probni_podaci', 'false'::jsonb), ('amortizacija_godina', '5'::jsonb)
+on conflict (kljuc) do nothing;

@@ -1,22 +1,32 @@
-# Oružarna HGSS Zlatar Bistrica
+# Oružarstvo Zlatar Bistrica
 
-Aplikacija za vođenje opremišta: inventar, zaduženja, životni vijek PSA opreme, potrošni materijal, rokovi trajanja, zone i naljepnice s QR kodom.
+Aplikacija za vođenje oružarstva HGSS stanice Zlatar Bistrica: inventar, zadužnice, pregledi sigurnosne opreme, kompleti za akciju, potrošni materijal, rokovi, karta stanice i naljepnice s QR kodom.
 
 Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive u Supabase projektu, pa svi članovi rade nad istim podacima.
 
 ## Tko što smije
 
-| | Oružar / pročelnik | Član |
+| | Oružar i pročelnik | Član |
 |---|---|---|
-| Pregled opreme, PSA kartona, zona, potrošnog | da | da |
+| Pregled opreme, karte, pregleda i potrošnog | da | da |
+| Tko trenutno ima koji komad (ime i rok) | da | da |
 | Svoja zaduženja i zahtjevi | da | da |
-| Zahtjev za opremu | izdaje izravno | šalje zahtjev, vrijedi kad oružar odobri |
-| Prijava značajnog događaja (karantena) | da | da |
+| Zadužnica | izdaje izravno | šalje je, vrijedi kad je oružar odobri |
+| Prijava događaja (komad ide u karantenu) | da | da |
 | Unos, uređivanje i uvoz opreme | da | ne |
-| Odobravanje zahtjeva, povrat, pregled, rashod | da | ne |
-| Tuđa zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
+| Odobravanje, povrat, pregled, rashod | da | ne |
+| Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
 
 Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
+
+## Glavni pojmovi
+
+- **Zadužnica.** Više komada u jednom zahtjevu. Član je složi plusom na popisu opreme i pošalje, a oružar je odobri cijelu ili iz nje makne pojedini komad. Na kartici Zadužnice sve je složeno po članu: što je kod koga i do kada.
+- **Trajno zaduženje.** Osobna oprema (odjeća, radio stanica) koju član nosi stalno. Nema rok povrata.
+- **Sigurnosna oprema.** Užad, pojasevi, karabineri, sprave, trake i kacige. Za nju se prati datum proizvodnje, godišnji pregled i rok rashoda. Bez važećeg pregleda ne može se izdati.
+- **Komplet.** Torba ili akija sa svojim sadržajem. Sadržaj živi tamo gdje i komplet, a zadužuje se samo cijeli komplet.
+- **Zona i mjesto.** Zona kaže kamo oprema pripada. Mjesto je regal, zid ili ormar na karti stanice. Polica, kuka ili ladica upisuje se uz komad.
+- **Zona 0.** Oprema za akciju. Ne posuđuje se, a ploča oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
 
 ## Što je u repozitoriju
 
@@ -25,36 +35,45 @@ Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi niš
 | `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih biblioteka. |
 | `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
 | `config.js` | Adresa Supabase projekta i javni ključ. Jedino mjesto koje treba urediti. |
-| `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se jednom u Supabase SQL Editoru. |
+| `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
 | `CHANGELOG.md` | Popis promjena. |
 
+Tlocrt stanice i mjesta na karti nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
+
 ## Pravila koja provodi baza
 
-- Zona označena kao neposudiva (Zona 0, oprema za akciju) ne može se ni tražiti ni izdati.
-- PSA bez važećeg pregleda, bez datuma proizvodnje ili s isteklim vijekom ne može se izdati.
+- Zona označena kao neposudiva (Zona 0) ne može se ni tražiti ni izdati.
+- Sigurnosna oprema bez važećeg pregleda, bez datuma proizvodnje ili s isteklim rokom uporabe ne može se izdati. Isto vrijedi za komplet koji takav komad sadrži.
 - Rok rashoda teče od datuma proizvodnje. Godišnji pregled vrijedi 12 mjeseci.
-- Jedan komad može biti izdan samo jednom osobi. Kad se jedan zahtjev odobri, ostali za isti komad se sami odbijaju.
-- Prijava značajnog događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
-- Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne može reciklirati.
+- Jedan komad može biti izdan samo jednoj osobi. Kad se izda, ostali zahtjevi za njega sami se odbijaju.
+- Komad koji je dio kompleta ne zadužuje se zasebno. Kad se komplet preseli, sadržaj ide s njim.
+- Povrat zaprima oružar. Član ga ne može sam upisati.
+- Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
+- Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
 
+## Prijava
+
+Član se prijavljuje e-poštom i lozinkom. Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi `POSTAVLJANJE.md`).
+
 ## Popunjavanje inventara
 
-Inventar kreće prazan. Zone i kategorije su unaprijed upisane.
+- **Komad po komad:** kartica Unos. Za više jednakih komada upiše se koliko ih je, a oznake se dodjeljuju redom.
+- **Odjednom:** kartica Unos, "Uvoz iz tablice". Preuzmi predložak, popuni ga u Excelu ili Google tablicama, spremi kao CSV i učitaj. Aplikacija prije uvoza pokaže koji se redovi preskaču i zašto.
 
-- **Komad po komad:** kartica Unos. "Spremi i dodaj sljedeći" zadržava polja i povećava broj, za više jednakih komada.
-- **Odjednom:** kartica Unos, "Uvoz iz tablice (CSV)". Preuzmi predložak, popuni ga u Excelu ili Google tablicama, spremi kao CSV i učitaj. Aplikacija prije uvoza pokaže koji se redovi preskaču i zašto.
+Probni podaci, ako su uključeni, brišu se u izborniku ("Obriši probne podatke"). Zone, mjesta na karti i pravi članovi ostaju.
 
 ## Naljepnice i skeniranje
 
-QR na naljepnici je poveznica na karticu opreme (`.../#o=ZB-UZE-001`), pa ga čita i obična kamera mobitela, uključujući iPhone. Skeniranje unutar aplikacije radi u preglednicima s ugrađenim čitačem QR koda (Chrome na Androidu).
+QR na naljepnici je poveznica na karticu opreme (`.../#o=ZB-UZE-001`) ili na popis onoga što živi na polici (`.../#m=...`), pa ga čita i obična kamera mobitela. Naljepnica mjesta rješava sitnu opremu na koju naljepnica ne može: lijepi se na kuku ili policu. Skeniranje unutar aplikacije radi u preglednicima s ugrađenim čitačem QR koda (Chrome na Androidu).
 
 Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio QR koda.
 
 ## Što još nije napravljeno
 
-- Obavijest oružaru e-poštom kad stigne zahtjev. Zahtjevi se vide na ploči i u brojaču na kartici.
+- Obavijest oružaru e-poštom kad stigne zadužnica. Zadužnice se vide na ploči i u brojaču na kartici.
 - Rad bez mreže. Aplikacija treba vezu za svaku radnju.
-- Dodavanje novih zona i kategorija iz aplikacije. Postojeće zone se uređuju u aplikaciji, a nove se dodaju u Supabase Table Editoru.
+- Uređivanje karte iz aplikacije. Mjesta i tlocrt mijenjaju se u Supabase Table Editoru (tablice `mjesta` i `postavke`).
+- Inventura po zoni i fotografije opreme.

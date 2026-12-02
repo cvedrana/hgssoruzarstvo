@@ -1,5 +1,21 @@
 # Promjene
 
+## 2026-12-02: Oružarstvo, karta i zadužnice
+
+- Novi naziv: Oružarstvo Zlatar Bistrica. Kratica PSA više se ne koristi, piše "sigurnosna oprema".
+- Karta stanice: tlocrt s regalima i zidovima. Dodir na mjesto pokazuje što ondje živi, koliko je vani i treba li nešto pažnju.
+- Zadužnica s više komada. Jednaki komadi na istom mjestu su jedan redak s brojem. Oružar odobrava cijelu zadužnicu ili iz nje makne pojedini komad.
+- Kartica Zadužnice složena je po članu: što je kod koga i do kada. Dodan je karton člana.
+- Trajno zaduženje osobne opreme, bez roka povrata.
+- Kompleti: torba ili akija sa sadržajem. Ploča oružara pokazuje spremnost Zone 0.
+- Rok se može vezati uz komplet ili komad (npr. elektrode AED-a).
+- Oznake mjesta s QR kodom za police, kuke i ladice.
+- Vrijednost opreme s procjenom sadašnje vrijednosti i izvozom u tablicu. Dodan je datum nabave.
+- Prijava lozinkom. Oružar postavlja početnu lozinku, član je mijenja sam.
+- Članovi vide kod koga je koji komad. Oružar može pogledati aplikaciju kao član.
+- Probni podaci s oznakom na vrhu i brisanjem jednim potezom.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-12-02: novi izgled i pročelnik
 
 - Novi izgled "Noćna planina": tamnozelena i žuta, bez crvene i plave. Svijetli i tamni način prate postavku uređaja.
