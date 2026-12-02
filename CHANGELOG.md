@@ -1,5 +1,14 @@
 # Promjene
 
+## 2026-12-02: oprema po vrsti spašavanja, roba, nova ploča
+
+- Oprema se može gledati po vrsti spašavanja: tehničko, prva pomoć, transport, speleo, voda, zima, veze, logistika, kompleti, odjeća. Pločica kaže koliko je na mjestu i treba li nešto pregled. Vrsta dolazi iz kategorije, a pojedini komad je može promijeniti.
+- Nova kartica Roba: odjeća i obuća po veličini i količini, bez naljepnice na svakom komadu. Član upisuje svoje veličine i traži robu, oružar izdaje, naručuje ili odbija, vodi skladište po veličinama i primku.
+- Ploča oružara je popis poslova: kašnjenja, Zona 0, zadužnice, pregledi, rokovi, nabava i roba, svaki s radnjom na jedan dodir.
+- Ploča člana: dvije velike radnje (skeniraj, nova zadužnica), oprema kod mene po roku povrata i zadužnica u koracima.
+- Kartica opreme ima glavnu radnju na vrhu.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-12-02: engleski nazivi opreme
 
 - Oprema se zove točnim engleskim nazivom proizvoda, kako ga piše proizvođač ili webshop (npr. "Petzl I'D S Descender"). Probni podaci su preimenovani.
