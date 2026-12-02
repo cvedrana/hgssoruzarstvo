@@ -93,7 +93,7 @@ header p{margin:2px 0 0;font-size:12px;color:var(--head-muted)}
 .probni b{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn-fg)}
 
 /* kartice (vrh, računalo i tablet) */
-nav{display:flex;gap:6px;margin:14px 0;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0;padding-bottom:2px}
 nav::-webkit-scrollbar{display:none}
 nav button{background:var(--surface);border:1px solid var(--line);color:var(--muted);
   padding:8px 16px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
@@ -376,6 +376,7 @@ svg.zig{display:block;width:100%;height:auto}
 .frm .f.full{grid-column:1/-1}
 .frm input,.frm select,.frm textarea{width:100%}
 .hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+.hint a{color:var(--accent)}
 .cb{display:flex;gap:9px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);cursor:pointer}
 .cb.off{opacity:.6}
 .cb span{flex:1;min-width:0}
@@ -447,6 +448,82 @@ svg.zig{display:block;width:100%;height:auto}
 .kos.on{display:flex}
 .kos b{font-family:var(--f-display);font-weight:600}
 .kos .btn{background:var(--head-accent);border-color:var(--head-accent);color:#04210F}
+
+/* preslagivanje: prijedlog s kartom, fotografijama i koracima */
+.hero p b{color:var(--head-ink);font-weight:600}
+.hero.prh h2{font-size:26px}
+.prh .hm{flex:1 1 380px;max-width:700px}
+.prh .hm p{font-size:13.5px;line-height:1.55}
+.prh .prn{flex-direction:column;align-items:flex-start;gap:12px;margin-left:auto}
+.prnap{display:flex;flex-direction:column;gap:7px;min-width:200px}
+.prbar{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.prbar i{display:block;height:100%;background:var(--head-accent);border-radius:999px}
+.prgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:18px;align-items:start}
+.prgrid > *{min-width:0}
+.prmapa{border:1px solid var(--line);border-radius:14px;background:var(--floor);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.karta .dot{fill:var(--crit);stroke:var(--floor);stroke-width:2.5}
+.karta .mj.chg .s{stroke:var(--accent);stroke-width:2.4;stroke-dasharray:7 5}
+.karta .mj.z0.chg .s{stroke:var(--crit);stroke-dasharray:none}
+.karta .mj.sel .s{stroke-dasharray:none;stroke-width:3.4}
+.prpovuci{display:none}
+.karta .arr{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round}
+.karta .ah{fill:var(--accent)}
+.karta .bdg circle{fill:var(--accent);stroke:var(--floor);stroke-width:2}
+.karta .bdg text{fill:var(--onaccent);font-size:12px;font-weight:700}
+.kleg .chg{width:18px;height:11px;border-radius:3px;background:var(--unit);border:1.5px dashed var(--accent);vertical-align:-2px}
+.kleg .nb{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--onaccent);
+  font:700 10.5px var(--f-body);margin-right:6px;vertical-align:-1px}
+.prp{display:flex;flex-direction:column;gap:10px;border-left:1px solid var(--line);padding-left:18px;scroll-margin-top:80px}
+.prp h3{margin:0;font-size:17px;font-weight:600;line-height:1.25}
+.prp h4{margin:4px 0 -5px;font:600 11px var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.prp p{margin:0;font-size:13.5px;line-height:1.55}
+.prz{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.prs{color:var(--muted);margin:0 2px}
+.fths{display:flex;gap:8px;flex-wrap:wrap}
+.fth{border:1px solid var(--line);background:var(--surface2);padding:0;border-radius:10px;overflow:hidden;cursor:zoom-in;
+  width:96px;aspect-ratio:3/4;display:block}
+.fth img{display:block;width:100%;height:100%;object-fit:cover}
+.fth img:not([src]){visibility:hidden}
+.fth:hover{border-color:var(--accent)}
+.fth:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.prv{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line2);padding-top:10px}
+.prv a{color:var(--accent)}
+.prkoraci{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.prkoraci li{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:7px;scroll-margin-top:90px}
+.prkoraci li.gotov{border-color:color-mix(in srgb, var(--accent) 50%, var(--line))}
+.prkoraci li.blic{animation:blic 1.8s ease}
+@keyframes blic{0%,45%{box-shadow:0 0 0 3px var(--crit)}100%{box-shadow:0 0 0 0 transparent}}
+.prk-h{display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:28px}
+.prb{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--f-mono);
+  color:var(--accent);background:var(--accent-soft);flex:0 0 auto}
+.gotov .prb{background:var(--accent);color:var(--onaccent)}
+.prkoraci h3{margin:0;font-size:15px;font-weight:600;line-height:1.3}
+.prkoraci p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.prkoraci p.zs{color:var(--ink);font-size:12.5px}
+.prk-a{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.prchk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;cursor:pointer}
+.prpit{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.prq{border:1px dashed var(--unit-line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.prq h3{margin:0;font-size:15px;font-weight:600}
+.prq p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.card .sub.prnap2{margin:14px 0 0}
+.fvel{margin:0;display:flex;flex-direction:column;gap:8px}
+.fvel img{display:block;width:100%;height:min(72vh, 860px);object-fit:contain;border-radius:10px;background:var(--surface2)}
+.fvel figcaption{font-size:12.5px;color:var(--muted);text-align:center}
+.fvel-a{margin-top:12px;justify-content:center}
+@media (max-width:980px){
+  .prgrid{grid-template-columns:minmax(0,1fr)}
+  .prp{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:14px}
+}
+@media screen and (max-width:720px){
+  svg.karta.prk{min-width:640px}
+  .prpovuci{display:block;margin:6px 0 0}
+  .hero.prh h2{font-size:22px}
+  .prh .prn{margin-left:0}
+  .fvel img{height:min(64vh, 640px)}
+}
+@media (prefers-reduced-motion:reduce){.prkoraci li.blic{animation:none}}
 
 /* ---------- mobitel ---------- */
 @media screen and (max-width:720px){
@@ -1242,7 +1319,7 @@ async function spremiLozinku(){
 }
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
-   QR naljepnice vode na #o=OZNAKA (komad) ili #m=MJESTO (polica, kuka). */
+   QR naljepnice vode na #o=OZNAKA (komad) ili #m=MJESTO (polica, kuka), a #t=KARTICA otvara karticu. */
 function procitajAdresu(){
   const h = location.hash.replace(/^#/, "");
   if(!h) return null;
@@ -1257,12 +1334,15 @@ function procitajAdresu(){
     try{ localStorage.setItem(OTV_K, "o:" + ocistiKod(p.get("o"))); }catch(e){}
   }else if(p.get("m")){
     try{ localStorage.setItem(OTV_K, "m:" + p.get("m")); }catch(e){}
+  }else if(p.get("t")){
+    try{ localStorage.setItem(OTV_K, "t:" + p.get("t")); }catch(e){}
   }else return null;
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){ location.hash = ""; }
   return ishod;
 }
 function otvoriOdrediste(c){
   if(!c) return;
+  if(c.startsWith("t:")){ const t = c.slice(2); if(TABS.some(x => x[0] === t)) go(t); return; }
   if(c.startsWith("m:")) otvoriMjesto(c.slice(2));
   else openItem(c.replace(/^o:/, ""));
 }
@@ -1302,6 +1382,7 @@ function render(){
     ["pregledi", "Pregledi", or ? psaAlerts().length : 0],
     ["nabava", "Nabava i rokovi", or ? toOrder().length + expAlerts().filter(x => x.n < 0).length : 0]];
   if(or) tabs.push(["naljepnice", "Naljepnice", 0], ["novo", "Unos", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
+  if(POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
   if(!tabs.some(t => t[0] === TAB)) TAB = "ploca";
   TABS = tabs;
   el("nav").innerHTML = tabs.map(([k, l, n]) =>
@@ -1320,8 +1401,9 @@ function render(){
   el("probni").innerHTML = POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
     <span>Oprema, članovi i zadužnice ovdje su izmišljeni radi isprobavanja. ${pravaOruzara() ? "Brišu se u izborniku, kad krene pravi unos." : ""}</span></div>` : "";
   el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, karta: vKarta, zaduznice: vZad, pregledi: vPregledi, nabava: vNabava,
-    naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost})[TAB]();
+    naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje})[TAB]();
   ukrasi();
+  popuniFotografije();
   kosTraka();
 }
 function go(t){ TAB = t; render(); window.scrollTo(0, 0); }
@@ -1775,9 +1857,8 @@ function pogledZaMjesto(m){
   const p = (t.pogledi || []).find(p => p.id !== "sve" && cx >= p.vb[0] && cx <= p.vb[0] + p.vb[2] && cy >= p.vb[1] && cy <= p.vb[1] + p.vb[3]);
   return p ? p.id : "sve";
 }
-function kartaSvg(o){
-  const t = POST.tlocrt; if(!t) return "";
-  const pg = (t.pogledi || []).find(p => p.id === o.pogled), vb = (pg ? pg.vb : (t.vb || [0, 0, 1000, 660])).join(" ");
+/* Pod, zidovi, prozori, vrata i natpisi prostorija; zajedničko karti oružarstva i prijedlogu preslagivanja. */
+function tlocrtOsnova(t, mini){
   const L = (c, a) => `<line class="${c}" x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}"/>`;
   let s = "";
   if(t.pod) s += `<rect class="pod" x="${t.pod[0]}" y="${t.pod[1]}" width="${t.pod[2]}" height="${t.pod[3]}"/>`;
@@ -1785,14 +1866,20 @@ function kartaSvg(o){
   (t.prozori || []).forEach(z => { s += L("prz2", z) + L("prz", z); });
   (t.vrata || []).forEach(v => {
     s += L(v.garazna ? "gvr" : "vr", [v.x1, v.y1, v.x2, v.y2]);
-    if(v.n && !o.mini) s += `<text class="sm" x="${v.lx}" y="${v.ly}">${esc(v.n)}</text>`;
+    if(v.n && !mini) s += `<text class="sm" x="${v.lx}" y="${v.ly}">${esc(v.n)}</text>`;
   });
   (t.ostalo || []).forEach(x => {
     s += `<rect class="ost" x="${x.x}" y="${x.y}" width="${x.w}" height="${x.h}" rx="5"/>`;
-    if(x.n && !o.mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}">${esc(x.n)}</text>`;
+    if(x.n && !mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}">${esc(x.n)}</text>`;
   });
-  if(!o.mini) (t.prostorije || []).forEach(p => {
+  if(!mini) (t.prostorije || []).forEach(p => {
     s += `<text class="pr" x="${p.x}" y="${p.y}"${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ""}>${esc(p.n)}</text>`; });
+  return s;
+}
+function kartaSvg(o){
+  const t = POST.tlocrt; if(!t) return "";
+  const pg = (t.pogledi || []).find(p => p.id === o.pogled), vb = (pg ? pg.vb : (t.vb || [0, 0, 1000, 660])).join(" ");
+  let s = tlocrtOsnova(t, o.mini);
   MJ.forEach(m => {
     const z = zonaOd(m.zona), st = o.mini ? null : stanjeMjesta(m.id);
     const cls = ["mj", m.vrsta === "vozila" ? "voz" : "", z && !z.posudiva ? "z0" : "", o.sel === m.id ? "sel" : ""].filter(Boolean).join(" ");
@@ -1861,7 +1948,8 @@ function vKarta(){
     <div class="kgrid">
       <div><div class="kartaw">${kartaSvg({pogled: KARTA.pogled, sel: KARTA.sel})}</div>
         <div class="kleg"><span><i class="ok"></i>sve na mjestu</span><span><i class="up"></i>treba pažnju</span><span><i class="z0"></i>Zona 0, ne posuđuje se</span></div>
-        ${bez ? `<p class="hint">${komada(bez)} još nema mjesto na karti.</p>` : ""}</div>
+        ${bez ? `<p class="hint">${komada(bez)} još nema mjesto na karti.</p>` : ""}
+        ${POST.preslagivanje ? `<p class="hint"><a href="#" onclick="go('preslagivanje');return false">Prijedlog preslagivanja s fotografijama</a></p>` : ""}</div>
       <div class="card mjp" id="mjp">${KARTA.sel && mjOd(KARTA.sel) ? mjestoSadrzaj(KARTA.sel) : zonePregled()}</div>
     </div>`;
 }
@@ -2716,6 +2804,218 @@ function izvozVrijednosti(){
   preuzmi("oruzarstvo-vrijednost-" + iso(0) + ".csv", red);
 }
 
+/* ---------- preslagivanje: prijedlog za razgovor u stanici ---------- */
+/* Tekstovi, koraci i strelice prijedloga stoje u bazi (postavka "preslagivanje"), napravljeni koraci
+   u postavci "preslagivanje_stanje", a fotografije u tablici fotografije. Tlocrt i slike stanice
+   tako ostaju iza prijave i ne ulaze u javni kod. */
+let PRES = {mod: "d", sel: ""};
+let FOTO = null, FOTO_P = null;
+const FOTO_V = {};
+const brojN = v => Number(v) || 0;
+const glatko = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/* Male slike stižu jednim upitom tek kad zatrebaju; velika se učitava kad se fotografija poveća. */
+function ucitajFotografije(){
+  if(!FOTO_P) FOTO_P = rest("fotografije?select=id,opis,snimljeno,slika&order=id")
+    .then(r => { FOTO = {}; (r || []).forEach(f => { FOTO[f.id] = f; }); popuniFotografije(); })
+    .catch(e => { FOTO = {}; greska(e); });
+  return FOTO_P;
+}
+function popuniFotografije(){
+  const prazne = document.querySelectorAll("img[data-foto]:not([src])");
+  if(!prazne.length) return;
+  if(!FOTO){ ucitajFotografije(); return; }
+  prazne.forEach(i => { const f = FOTO[i.dataset.foto]; if(f){ i.src = f.slika; i.alt = f.opis ? "Fotografija: " + f.opis : "Fotografija"; } });
+}
+
+/* Mjesta s karte spojena s prijedlogom. Današnja zona dolazi iz baze, pa prijedlog sam "nestaje"
+   kad se mjesto u bazi premjesti u predloženu zonu. Dodatna mjesta (npr. dizalica) imaju svoj oblik. */
+function prJedinice(){
+  const P = POST.preslagivanje || {}, po = {};
+  (P.mjesta || []).forEach(x => { if(x && x.id) po[x.id] = x; });
+  const U = MJ.map(m => { const x = po[m.id] || {};
+    return {id: m.id, n: m.n, vrsta: m.vrsta, oblik: m.oblik, natpis: m.natpis, zd: m.zona, zp: x.zona || m.zona,
+      natpisP: Array.isArray(x.natpis) ? x.natpis : null, tocka: Array.isArray(x.tocka) ? x.tocka : null, x, baza: true}; });
+  (P.mjesta || []).forEach(x => {
+    if(!x || !x.id || mjOd(x.id) || !Array.isArray(x.oblik)) return;
+    U.push({id: x.id, n: x.naziv || x.id, vrsta: x.vrsta || "", oblik: x.oblik, natpis: [], zd: x.zona_danas || x.zona,
+      zp: x.zona || x.zona_danas, natpisP: Array.isArray(x.natpis) ? x.natpis : null, tocka: Array.isArray(x.tocka) ? x.tocka : null, x, baza: false});
+  });
+  return U;
+}
+const prJedinica = id => prJedinice().find(u => u.id === id);
+const prZ0 = id => { const z = zonaOd(id); return !!z && !z.posudiva; };
+
+function prKartaSvg(U){
+  const t = POST.tlocrt, P = POST.preslagivanje || {}, pr = PRES.mod === "p";
+  const vb = (t.vb || [0, 0, 1000, 660]).map(brojN).join(" ");
+  let s = `<defs><marker id="prah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>`;
+  s += tlocrtOsnova(t);
+  U.forEach(u => {
+    const zona = pr ? u.zp : u.zd, id = esc(u.id);
+    const cls = ["mj", u.vrsta === "vozila" ? "voz" : "", prZ0(zona) ? "z0" : "", pr && u.zd !== u.zp ? "chg" : "", PRES.sel === u.id ? "sel" : ""].filter(Boolean).join(" ");
+    s += `<g class="${cls}" tabindex="0" role="button" aria-label="${esc(u.n)}" onclick="prOdaberi('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();prOdaberi('${id}')}">`;
+    (u.oblik || []).forEach(r => { s += `<rect class="s" x="${brojN(r[0])}" y="${brojN(r[1])}" width="${brojN(r[2])}" height="${brojN(r[3])}" rx="6"/>`; });
+    ((pr && u.natpisP) || u.natpis || []).forEach(n => { const x = brojN(n.x), y = brojN(n.y), rot = brojN(n.rot);
+      s += `<text x="${x}" y="${y}" dominant-baseline="central"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${esc(n.t)}</text>`; });
+    if(!pr && u.tocka) s += `<circle class="dot" cx="${brojN(u.tocka[0])}" cy="${brojN(u.tocka[1])}" r="7"/>`;
+    s += `</g>`;
+  });
+  if(pr) (P.selidbe || []).forEach((a, i) => {
+    const d = (a.put || []).map(Number); if(d.length !== 8 || d.some(isNaN)) return;
+    const mx = (d[0] + 3 * d[2] + 3 * d[4] + d[6]) / 8, my = (d[1] + 3 * d[3] + 3 * d[5] + d[7]) / 8;
+    s += `<path class="arr" marker-end="url(#prah)" d="M${d[0]} ${d[1]}C${d[2]} ${d[3]},${d[4]} ${d[5]},${d[6]} ${d[7]}"/>`
+      + `<g class="bdg"><circle cx="${mx}" cy="${my}" r="11"/><text x="${mx}" y="${my}" dominant-baseline="central">${i + 1}</text></g>`;
+  });
+  return `<svg class="karta prk" viewBox="${vb}" role="group" aria-label="Tlocrt stanice, ${pr ? "prijedlog" : "danas"}">${s}</svg>`;
+}
+function prLegenda(){
+  const P = POST.preslagivanje || {};
+  if(PRES.mod === "d") return `<span><i class="up"></i>ovdje ima posla</span><span><i class="z0"></i>Zona 0, oprema za akciju</span>`;
+  return (P.selidbe || []).map((a, i) => `<span><b class="nb">${i + 1}</b>${esc(a.t)}</span>`).join("")
+    + `<span><i class="z0"></i>nova Zona 0</span><span><i class="chg"></i>mijenja zonu</span>`;
+}
+const prSegment = () => [["d", "Danas"], ["p", "Prijedlog"]].map(([k, l]) =>
+  `<button class="${PRES.mod === k ? "on" : ""}" aria-pressed="${PRES.mod === k}" onclick="prMod('${k}')">${l}</button>`).join("");
+
+function prPanel(U){
+  const P = POST.preslagivanje || {}, u = U.find(x => x.id === PRES.sel);
+  if(!u) return `<div class="empty"><b>Odaberi mjesto na karti</b>Vidjet ćeš fotografiju, što je ondje danas i što se predlaže.</div>`;
+  const x = u.x || {}, n = (P.koraci || []).length, st = u.baza ? stanjeMjesta(u.id) : null;
+  const zl = id => `${zchip(id)} <span class="tsub">${esc((zonaOd(id) || {}).n || "")}</span>`;
+  const koraci = (x.koraci || []).map(Number).filter(k => k >= 1 && k <= n);
+  const foto = (x.foto || []).map(Number).filter(Boolean);
+  return `<div class="prz">${zl(u.zd)}${u.zd !== u.zp ? `<span class="prs" aria-hidden="true">→</span>${zl(u.zp)}` : ""}</div>
+    <h3>${esc(u.n)}</h3>
+    ${foto.length ? `<div class="fths">${foto.map(f => `<button type="button" class="fth" onclick="prFoto(${f},'${esc(u.id)}')" aria-label="Povećaj fotografiju"><img data-foto="${f}" alt=""></button>`).join("")}</div>` : ""}
+    ${x.danas ? `<h4>Danas</h4><p>${esc(x.danas)}</p>` : ""}
+    ${x.prijedlog ? `<h4>Prijedlog</h4><p>${esc(x.prijedlog)}</p>` : `<p class="sub">Za ovo mjesto nema prijedloga.</p>`}
+    ${koraci.length || (st && st.n) ? `<div class="prv">
+      ${koraci.length ? `<span>U planu: ${koraci.map(k => `<a href="#" onclick="prNaKorak(${k});return false">korak ${k}</a>`).join(", ")}</span>` : ""}
+      ${st && st.n ? `<a href="#" onclick="odaberiMjesto('${esc(u.id)}');return false">Oprema na ovom mjestu: ${komada(st.n)}</a>` : ""}</div>` : ""}`;
+}
+
+const BROJ_KORAKA = ["Jedan korak", "Dva koraka", "Tri koraka", "Četiri koraka", "Pet koraka", "Šest koraka", "Sedam koraka",
+  "Osam koraka", "Devet koraka", "Deset koraka"];
+function prKoraci(){
+  const P = POST.preslagivanje || {}, st = POST.preslagivanje_stanje || {}, or = jeOruzar();
+  return (P.koraci || []).map((k, i) => {
+    const n = i + 1, g = st[n], kad = g ? fmtKratko(g.d) + (g.tko ? " · " + String(g.tko).split(/\s+/)[0] : "") : "";
+    return `<li id="prk${n}" class="${g ? "gotov" : ""}">
+      <div class="prk-h"><span class="prb">${n}</span>${g && !or ? `<span class="pill p-ok">Napravljeno ${esc(kad)}</span>` : ""}</div>
+      <h3>${esc(k.t)}</h3>
+      <p>${esc(k.tekst)}</p>
+      ${k.zasto ? `<p class="zs"><b>Zašto:</b> ${esc(k.zasto)}</p>` : ""}
+      <div class="prk-a">
+        ${k.mjesto ? `<button class="btn sm alt" onclick="prPokazi('${esc(k.mjesto)}')">Pokaži na karti</button>` : ""}
+        ${or ? `<label class="prchk" for="prchk${n}"><input type="checkbox" id="prchk${n}" ${g ? "checked" : ""} onchange="prNapravljeno(${n}, this.checked)">Napravljeno${g ? ` <span class="tsub">${esc(kad)}</span>` : ""}</label>` : ""}
+      </div></li>`;
+  }).join("");
+}
+function prZaglavlje(){
+  const P = POST.preslagivanje || {}, n = (P.koraci || []).length, st = POST.preslagivanje_stanje || {};
+  const g = Object.keys(st).filter(k => Number(k) >= 1 && Number(k) <= n).length;
+  return `<div class="hero prh">${izohipse(5, [[520, 60, 12, 12, 17], [70, 185, 8, 14, 18]])}
+    <div class="hm"><div class="k">Prijedlog izmjene</div>
+      <h2>${esc(P.naslov || "Preslagivanje oružarstva")}</h2>
+      <p>${esc(P.uvod || "")}${P.pravilo ? ` <b>${esc(P.pravilo)}</b>` : ""}${P.pravilo_dalje ? " " + esc(P.pravilo_dalje) : ""}</p></div>
+    <div class="ha prn">
+      ${n ? `<div class="prnap"><span class="k">Napravljeno: ${g} od ${n} koraka</span><span class="prbar"><i style="width:${Math.round(g / n * 100)}%"></i></span></div>` : ""}
+      <button class="btn alt sm" onclick="prPodijeli()">Podijeli poveznicu</button></div>
+  </div>`;
+}
+function vPreslagivanje(){
+  const P = POST.preslagivanje;
+  if(!P) return `<div class="card"><div class="empty"><b>Prijedloga još nema</b>Kad se upiše prijedlog preslagivanja, pojavit će se ovdje.</div></div>`;
+  const U = prJedinice();
+  if(!PRES.sel || !U.some(u => u.id === PRES.sel)) PRES.sel = U.some(u => u.id === P.odabrano) ? P.odabrano : (U[0] ? U[0].id : "");
+  const n = (P.koraci || []).length;
+  return `${prZaglavlje()}
+    ${POST.tlocrt && U.length ? `<div class="card" id="prkarta">
+      <h2>Karta: danas i prijedlog</h2>
+      ${P.karta_uvod ? `<p class="sub">${esc(P.karta_uvod)}</p>` : ""}
+      <div class="bar"><div class="seg" id="prseg" role="group" aria-label="Prikaz karte">${prSegment()}</div></div>
+      <div class="prgrid">
+        <div><div class="prmapa" id="prmapa">${prKartaSvg(U)}</div><p class="hint prpovuci">Povuci kartu u stranu za ostatak stanice.</p><div class="kleg" id="prleg">${prLegenda()}</div></div>
+        <div class="prp" id="prp" aria-live="polite">${prPanel(U)}</div>
+      </div></div>` : ""}
+    ${n ? `<div class="card"><h2>${BROJ_KORAKA[n - 1] || n + " koraka"}, redom</h2>
+      ${P.koraci_uvod ? `<p class="sub">${esc(P.koraci_uvod)}</p>` : ""}
+      <ol class="prkoraci">${prKoraci()}</ol></div>` : ""}
+    ${(P.pitanja || []).length ? `<div class="card"><h2>Što treba odlučiti u stanici</h2>
+      <div class="prpit">${P.pitanja.map(q => `<div class="prq"><h3>${esc(q.t)}</h3><p>${esc(q.p)}</p></div>`).join("")}</div>
+      ${P.napomena ? `<p class="sub prnap2">${esc(P.napomena)}</p>` : ""}</div>` : ""}`;
+}
+
+/* Promjena prikaza ili odabira ne crta cijelu stranicu, pa karta zadrži svoj vodoravni pomak na mobitelu. */
+function prOsvjezi(){
+  if(TAB !== "preslagivanje" || !el("prmapa")){ render(); return; }
+  const U = prJedinice();
+  el("prmapa").innerHTML = prKartaSvg(U);
+  el("prleg").innerHTML = prLegenda();
+  el("prseg").innerHTML = prSegment();
+  el("prp").innerHTML = prPanel(U);
+  popuniFotografije();
+}
+function prMod(m){ PRES.mod = m === "p" ? "p" : "d"; prOsvjezi(); }
+function prOdaberi(id){
+  PRES.sel = id; prOsvjezi();
+  if(uskiZaslon()){ const p = el("prp"); if(p) p.scrollIntoView({behavior: glatko(), block: "start"}); }
+}
+function prPokazi(id){
+  PRES.mod = "p"; PRES.sel = id; prOsvjezi();
+  const k = el("prkarta"); if(k) k.scrollIntoView({behavior: glatko(), block: "start"});
+  prCentriraj(id);
+}
+function prCentriraj(id){
+  const w = el("prmapa"), svg = w && w.querySelector("svg"), u = prJedinica(id), t = POST.tlocrt;
+  if(!w || !svg || !u || !(u.oblik || []).length || w.scrollWidth <= w.clientWidth) return;
+  const vb = (t.vb || [0, 0, 1000, 660]).map(brojN), r = u.oblik[0].map(brojN);
+  w.scrollLeft = Math.max(0, (r[0] + r[2] / 2 - vb[0]) / vb[2] * svg.clientWidth - w.clientWidth / 2);
+}
+function prNaKorak(n){
+  const li = el("prk" + n); if(!li) return;
+  li.scrollIntoView({behavior: glatko(), block: "center"});
+  li.classList.remove("blic"); void li.offsetWidth; li.classList.add("blic");
+}
+async function prFoto(id, mjId){
+  if(!FOTO) await ucitajFotografije();
+  const f = FOTO && FOTO[id], u = prJedinica(mjId), sve = (u && (u.x.foto || []).map(Number)) || [id];
+  list(`${glava(f && f.snimljeno ? "Snimljeno " + fmt(f.snimljeno) : "", u ? u.n : "Fotografija")}
+    <div class="sheet-b"><figure class="fvel">
+      <img id="fvel" data-id="${Number(id)}"${f ? ` src="${f.slika}"` : ""} alt="${esc(f && f.opis ? "Fotografija: " + f.opis : "Fotografija")}">
+      ${f && f.opis ? `<figcaption>${esc(f.opis)}</figcaption>` : ""}</figure>
+      ${sve.length > 1 ? `<div class="acts fvel-a">${sve.map((n, i) => `<button class="btn sm ${n === Number(id) ? "" : "alt"}" onclick="prFoto(${n},'${esc(mjId)}')">Fotografija ${i + 1}</button>`).join("")}</div>` : ""}
+    </div>`);
+  prVelika(Number(id));
+}
+async function prVelika(id){
+  if(FOTO_V[id] === undefined){
+    try{ const r = await rest("fotografije?select=velika&id=eq." + id); FOTO_V[id] = (r && r[0] && r[0].velika) || ""; }
+    catch(e){ return; }
+  }
+  const img = el("fvel");
+  if(img && img.dataset.id === String(id) && FOTO_V[id]) img.src = FOTO_V[id];
+}
+async function prNapravljeno(n, da){
+  const st = Object.assign({}, POST.preslagivanje_stanje || {});
+  if(da) st[n] = {d: iso(0), tko: JA ? JA.ime : ""}; else delete st[n];
+  const ok = await radnja(() => rest("postavke", {method: "POST", body: {kljuc: "preslagivanje_stanje", vrijednost: st},
+    headers: {"Prefer": "resolution=merge-duplicates,return=minimal"}}), da ? "Korak " + n + " je napravljen." : "Korak " + n + " opet čeka.");
+  if(!ok) render();
+}
+async function prPodijeli(){
+  const url = location.origin + location.pathname + "#t=preslagivanje";
+  if(navigator.share){
+    try{ await navigator.share({title: "Preslagivanje oružarstva", url}); return; }
+    catch(e){ if(e && e.name === "AbortError") return; }
+  }
+  try{ await navigator.clipboard.writeText(url); toast("Poveznica je kopirana. Prijedlog se otvara nakon prijave.", "ok"); return; }catch(e){}
+  list(`${glava("", "Poveznica na prijedlog")}
+    <div class="sheet-b"><p class="sub">Kopiraj i pošalji. Prijedlog se otvara nakon prijave.</p>
+      <input type="text" id="prurl" value="${esc(url)}" readonly onclick="this.select()" style="width:100%"></div>`);
+}
+
 /* ---------- kartica opreme ---------- */
 /* Žigovi pregleda: vijek komada kao obilaznica od proizvodnje do rashoda. Svaki pregled je žig. */
 function zigovi(i, pregledi){
@@ -3013,8 +3313,8 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
-  if(!JA || !(p.get("o") || p.get("m"))) return;
-  const c = p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
+  if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;
+  const c = p.get("t") ? "t:" + p.get("t") : p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   otvoriOdrediste(c);
 });

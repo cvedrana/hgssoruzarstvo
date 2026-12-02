@@ -27,6 +27,7 @@ Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi niš
 - **Komplet.** Torba ili akija sa svojim sadržajem. Sadržaj živi tamo gdje i komplet, a zadužuje se samo cijeli komplet.
 - **Zona i mjesto.** Zona kaže kamo oprema pripada. Mjesto je regal, zid ili ormar na karti stanice. Polica, kuka ili ladica upisuje se uz komad.
 - **Zona 0.** Oprema za akciju. Ne posuđuje se, a ploča oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
+- **Preslagivanje.** Prijedlog za razgovor u stanici: karta danas i prijedlog, fotografije regala i koraci redom. Oružar označava napravljene korake. Poveznica `#t=preslagivanje` otvara karticu nakon prijave.
 
 ## Što je u repozitoriju
 
@@ -39,7 +40,7 @@ Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi niš
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
 | `CHANGELOG.md` | Popis promjena. |
 
-Tlocrt stanice i mjesta na karti nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
+Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
 
 ## Pravila koja provodi baza
 

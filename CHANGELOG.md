@@ -1,5 +1,14 @@
 # Promjene
 
+## 2026-12-02: prijedlog preslagivanja
+
+- Nova kartica Preslagivanje: karta danas i prijedlog sa strelicama selidbi, fotografije svakog regala i osam koraka redom.
+- Oružar kvačicom označava napravljene korake, a svi vide koliko je napravljeno.
+- Fotografije se povećavaju u većoj razlučivosti. Spremljene su u bazi (nova tablica `fotografije`), ne u repozitoriju.
+- Gumb "Podijeli poveznicu" i adresa `#t=preslagivanje` otvaraju karticu izravno, nakon prijave.
+- Kartice na računalu prelaze u drugi red umjesto da se skrivaju.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-12-02: Oružarstvo, karta i zadužnice
 
 - Novi naziv: Oružarstvo Zlatar Bistrica. Kratica PSA više se ne koristi, piše "sigurnosna oprema".
