@@ -7,7 +7,7 @@
 - Kartice na vrhu su podcrtani tekst. Zaglavlje je bez okvira, sa zlatnom kotom i tihim izohipsama.
 - Pregledi na kartici opreme prikazani su kao mjerilo na karti, godinu po godinu.
 - Svijetli način služi za jako sunce, tamni ostaje osnovni.
-- Plan nabave na kartici Nabava: oprema koju treba kupiti, s količinom, cijenom i poveznicom. "Stiglo" otvara Unos s već upisanim podacima.
+- Zahtjevi za nabavu na kartici Nabava: oružar šalje, pročelnik odobrava ili odbija s obrazloženjem, odobreno se naruči, a "Stiglo" otvara Unos s već upisanim podacima. Pravila tijeka provodi baza.
 - Karta: hodnika nema, zid s užadi je u glavnoj prostoriji, garažna vrata su na lijevom zidu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 

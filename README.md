@@ -16,8 +16,9 @@ Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive
 | Unos, uređivanje i uvoz opreme | da | ne |
 | Odobravanje, povrat, pregled, rashod | da | ne |
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
+| Zahtjev za nabavu opreme | oružar šalje, pročelnik odobrava | vidi popis |
 
-Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
+Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
 
 ## Glavni pojmovi
 
@@ -29,7 +30,7 @@ Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi niš
 - **Zona 0.** Oprema za akciju. Ne posuđuje se, a ploča oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
 - **Vrsta spašavanja.** Tehničko, prva pomoć, transport, speleo, voda, zima i druge. Kategorija daje zadanu vrstu, a komad je može promijeniti. Oprema se po njoj prikazuje u pločicama.
 - **Roba.** Odjeća i obuća koju član dobiva trajno. Vodi se po veličini i količini, bez naljepnice na svakom komadu. Član ima upisane veličine i šalje zahtjeve, oružar izdaje i vodi skladište.
-- **Plan nabave.** Oprema koju treba kupiti. Kad stigne, upisuje se u inventar iz plana, s već upisanim podacima.
+- **Zahtjev za nabavu.** Oružar šalje zahtjev za opremu koju treba kupiti, pročelnik ga odobrava ili odbija s obrazloženjem. Odobreno se naruči, a kad stigne, upisuje se u inventar s već upisanim podacima. Odobren zahtjev se više ne mijenja.
 - **Preslagivanje.** Prijedlog za razgovor u stanici: karta danas i prijedlog, fotografije regala i koraci redom. Oružar označava napravljene korake. Poveznica `#t=preslagivanje` otvara karticu nakon prijave.
 
 ## Što je u repozitoriju

@@ -149,7 +149,8 @@ alter table public.oprema add column if not exists komplet   text references pub
 alter table public.oprema add column if not exists nabava    date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
 
--- Plan nabave: oprema koju treba kupiti. Kad stigne, oružar je upisuje u inventar kao novu opremu.
+-- Zahtjevi za nabavu: oružar šalje, pročelnik odobrava ili odbija. Odobreno se naruči,
+-- a kad stigne, oružar ga upisuje u inventar kao novu opremu.
 create table if not exists public.nabava_plan (
   id           bigint generated always as identity primary key,
   naziv        text not null check (length(trim(naziv)) > 0),
@@ -161,11 +162,19 @@ create table if not exists public.nabava_plan (
   cijena       numeric(10,2) check (cijena is null or cijena >= 0),
   poveznica    text not null default '',
   napomena     text not null default '',
-  status       text not null default 'PLANIRANO' check (status in ('PLANIRANO','NARUCENO','STIGLO','ODUSTALO')),
+  status       text not null default 'CEKA',
   dodao        text not null default '',
   dodano       date not null default ((now() at time zone 'Europe/Zagreb')::date),
   promijenjeno date
 );
+alter table public.nabava_plan add column if not exists odlucio  text;
+alter table public.nabava_plan add column if not exists odluceno date;
+alter table public.nabava_plan add column if not exists odgovor  text not null default '';
+alter table public.nabava_plan drop constraint if exists nabava_plan_status_check;
+update public.nabava_plan set status = 'CEKA' where status = 'PLANIRANO';
+alter table public.nabava_plan alter column status set default 'CEKA';
+alter table public.nabava_plan add constraint nabava_plan_status_check
+  check (status in ('CEKA','ODOBRENO','ODBIJENO','NARUCENO','STIGLO','ODUSTALO'));
 create index if not exists oprema_komplet on public.oprema(komplet) where komplet is not null;
 create index if not exists oprema_mjesto on public.oprema(mjesto_id);
 
@@ -267,6 +276,11 @@ create or replace function public.je_oruzar() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi
                   where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) $$;
+
+-- Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu.
+create or replace function public.je_procelnik() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and uloga = 'procelnik') $$;
 
 create or replace function public.moje_ime() returns text
 language sql stable security definer set search_path = public as
@@ -849,6 +863,51 @@ begin
   end if;
 end $$;
 
+-- ---------- zahtjevi za nabavu ----------
+-- Tijek: CEKA (poslao oružar) -> ODOBRENO ili ODBIJENO (pročelnik) -> NARUCENO -> STIGLO; ODUSTALO u bilo kojem trenutku prije STIGLO.
+-- Sadržaj se mijenja samo dok zahtjev čeka ili je odbijen; odbijen se ispravi i pošalje ponovno.
+create or replace function public.nabava_plan_prije() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.status := 'CEKA'; new.odlucio := null; new.odluceno := null; new.odgovor := '';
+    new.dodao := coalesce(public.moje_ime(), new.dodao, '');
+    return new;
+  end if;
+  new.dodao := old.dodao; new.dodano := old.dodano;
+  if (new.naziv, new.proizvodac, new.model, new.kat, new.vrsta, new.kolicina, new.cijena)
+     is distinct from (old.naziv, old.proizvodac, old.model, old.kat, old.vrsta, old.kolicina, old.cijena)
+     and old.status not in ('CEKA','ODBIJENO') then
+    raise exception 'Odobren zahtjev se više ne mijenja. Pošalji novi zahtjev.';
+  end if;
+  if new.status is distinct from old.status then
+    if new.status in ('ODOBRENO','ODBIJENO') then
+      if not public.je_procelnik() then raise exception 'Zahtjev za nabavu odobrava pročelnik.'; end if;
+      if old.status <> 'CEKA' then raise exception 'Zahtjev više ne čeka odobrenje.'; end if;
+      new.odlucio := public.moje_ime(); new.odluceno := public.danas(); new.odgovor := coalesce(trim(new.odgovor), '');
+    elsif new.status = 'CEKA' then
+      if old.status <> 'ODBIJENO' then raise exception 'Zahtjev već čeka ili je riješen.'; end if;
+      new.odlucio := null; new.odluceno := null; new.odgovor := '';
+    elsif new.status = 'NARUCENO' then
+      if old.status <> 'ODOBRENO' then raise exception 'Naručuje se tek kad pročelnik odobri.'; end if;
+    elsif new.status = 'STIGLO' then
+      if old.status not in ('ODOBRENO','NARUCENO') then raise exception 'Upisuje se samo odobrena ili naručena oprema.'; end if;
+    elsif new.status = 'ODUSTALO' then
+      if old.status = 'STIGLO' then raise exception 'Oprema je već stigla.'; end if;
+    end if;
+    if new.status not in ('ODOBRENO','ODBIJENO','CEKA') then
+      new.odlucio := old.odlucio; new.odluceno := old.odluceno; new.odgovor := old.odgovor;
+    end if;
+    new.promijenjeno := public.danas();
+  else
+    new.odlucio := old.odlucio; new.odluceno := old.odluceno; new.odgovor := old.odgovor;
+  end if;
+  return new;
+end $$;
+drop trigger if exists nabava_plan_prije on public.nabava_plan;
+create trigger nabava_plan_prije before insert or update on public.nabava_plan
+  for each row execute function public.nabava_plan_prije();
+
 -- ---------- roba ----------
 -- Veličine: član upisuje svoje, oružar bilo čije.
 create or replace function public.postavi_velicine(p_velicine jsonb, p_clan uuid default null)
@@ -989,11 +1048,14 @@ begin
     execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
   end loop;
   -- potrošno, rokovi, mjesta i fotografije smiju se i brisati; oprema se nikad ne briše, nego rashoduje
-  foreach t in array array['potrosno','rokovi','mjesta','fotografije','nabava_plan'] loop
+  foreach t in array array['potrosno','rokovi','mjesta','fotografije'] loop
     execute format('drop policy if exists brisanje on public.%I', t);
     execute format('create policy brisanje on public.%I for delete to authenticated using (public.je_oruzar())', t);
   end loop;
 end $$;
+
+-- zahtjev za nabavu se ne briše, nego povlači (status ODUSTALO)
+drop policy if exists brisanje on public.nabava_plan;
 
 -- roba: član vidi svoje izdano i svoje zahtjeve, oružar sve; mijenja se samo kroz funkcije
 drop policy if exists citanje on public.roba_izdano;
@@ -1032,7 +1094,7 @@ grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authen
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
-  public.danas(), public.ja(), public.je_oruzar(), public.moje_ime(), public.moj_profil(),
+  public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
   public.zatrazi_opremu(text, date, text), public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date), public.zaduzi(text, uuid, date, text),
   public.razduzi(bigint, text), public.upisi_pregled(text, date, text, text, text, date, int),

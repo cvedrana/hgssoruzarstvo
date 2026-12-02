@@ -1176,6 +1176,8 @@ let KOS = [];
 /* Pročelnik ima ista prava kao oružar. "Pogled člana" samo skriva oružarske radnje u sučelju. */
 const pravaOruzara = () => !!JA && (JA.uloga === "oruzar" || JA.uloga === "procelnik");
 const jeOruzar = () => pravaOruzara() && !KAO_CLAN;
+/* Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu. */
+const jeProcelnik = () => !!JA && JA.uloga === "procelnik" && !KAO_CLAN;
 const komada = n => n + " " + ((n % 10 === 1 && n % 100 !== 11) ? "komad" : "komada");
 
 function mapirajOpremu(o){
@@ -1211,7 +1213,7 @@ async function ucitaj(){
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300"))]);
   PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
     kol: p.kolicina, cijena: p.cijena === null || p.cijena === undefined ? null : Number(p.cijena), url: p.poveznica || "", nap: p.napomena || "",
-    status: p.status, dodao: p.dodao || "", dodano: p.dodano}));
+    status: p.status, dodao: p.dodao || "", dodano: p.dodano, odlucio: p.odlucio || "", odluceno: p.odluceno, odgovor: p.odgovor || ""}));
   ZONE = zone.map(z => ({id: z.id, n: z.naziv, loc: z.lokacija, no: z.zabrana, posudiva: !!z.posudiva}));
   MJ = (mj || []).map(m => ({id: m.id, zona: m.zona, n: m.naziv, opis: m.opis || "", vrsta: m.vrsta || "",
     oblik: Array.isArray(m.oblik) ? m.oblik : [], natpis: Array.isArray(m.natpis) ? m.natpis : []}));
@@ -1760,7 +1762,7 @@ function render(){
     ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.map(l => l.z || l.id)).size : kas.filter(moja).length],
     ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : []),
     ["pregledi", "Pregledi", or ? psaAlerts().length : 0],
-    ["nabava", "Nabava i rokovi", or ? toOrder().length + expAlerts().filter(x => x.n < 0).length : 0]];
+    ["nabava", "Nabava i rokovi", or ? toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length : 0]];
   if(or) tabs.push(["naljepnice", "Naljepnice", 0], ["novo", "Unos", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
   if(POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
   if(!tabs.some(t => t[0] === TAB)) TAB = "ploca";
@@ -1982,9 +1984,14 @@ function posloviOruzara(){
   if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
-  const nab = toOrder(), plan = planOtvoren().filter(p => p.status === "PLANIRANO");
-  if(nab.length || plan.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length + plan.length, "stavka", "stavke", "stavki") + " za nabavu",
-    stavke: [...plan.map(p => ({t: p.n + " × " + p.kol, klik: "go('nabava')"})), ...nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"}))],
+  const cekaPr = PLAN.filter(p => p.status === "CEKA");
+  if(jeProcelnik() && cekaPr.length) P.push({hitno: 1, ik: "nabava", vrsta: "Nabava", naslov: brojRijec(cekaPr.length, "zahtjev čeka", "zahtjeva čekaju", "zahtjeva čeka") + " tvoje odobrenje",
+    opis: "Oružar je poslao zahtjev za nabavu opreme.", stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ""), klik: "go('nabava')"})),
+    gumbi: cekaPr.length === 1 ? `<button class="btn sm" onclick="odluciNabavu(${Number(cekaPr[0].id)}, true)">Odobri</button><button class="btn sm alt" onclick="odbijNabavuForm(${Number(cekaPr[0].id)})">Odbij</button>`
+      : `<button class="btn sm" onclick="go('nabava')">Pregledaj zahtjeve</button>`});
+  const nab = toOrder(), odobreno = PLAN.filter(p => p.status === "ODOBRENO");
+  if(nab.length || odobreno.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length + odobreno.length, "stavka", "stavke", "stavki") + " za naručiti",
+    stavke: [...odobreno.map(p => ({t: p.n + " × " + p.kol + ": odobreno", klik: "go('nabava')"})), ...nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"}))],
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const rz = robaOtvoreni().filter(z => z.status === "CEKA");
   if(rz.length) P.push({ik: "roba", vrsta: "Roba", naslov: brojRijec(rz.length, "zahtjev", "zahtjeva", "zahtjeva") + " za robu",
@@ -2746,41 +2753,67 @@ function vPregledi(){
 }
 
 /* ---------- nabava i rokovi ---------- */
-/* ---------- plan nabave ---------- */
-const planOtvoren = () => PLAN.filter(p => p.status === "PLANIRANO" || p.status === "NARUCENO");
+/* ---------- zahtjevi za nabavu ----------
+   Oružar šalje zahtjev, pročelnik ga odobrava ili odbija. Odobreno se naruči, a kad stigne,
+   upisuje se u inventar. Pravila tijeka provodi baza (okidač nabava_plan_prije). */
+const NAB_STATUS = {CEKA: ["p-warn", "Čeka pročelnika"], ODOBRENO: ["p-ok", "Odobreno, za naručiti"], NARUCENO: ["p-info", "Naručeno"],
+  ODBIJENO: ["p-mute", "Odbijeno"], STIGLO: ["p-ok", "Stiglo"], ODUSTALO: ["p-mute", "Povučeno"]};
+const planOtvoren = () => PLAN.filter(p => ["CEKA", "ODOBRENO", "NARUCENO"].includes(p.status)
+  || (p.status === "ODBIJENO" && p.odluceno && days(TODAY, d(p.odluceno)) <= 30));
 function planNabave(){
-  const or = jeOruzar(), otv = planOtvoren();
-  const ukupno = otv.reduce((s, p) => s + (p.cijena || 0) * p.kol, 0), bezCijene = otv.filter(p => !p.cijena).length;
+  const or = jeOruzar(), pr = jeProcelnik(), otv = planOtvoren();
+  const ukupno = otv.filter(p => p.status !== "ODBIJENO").reduce((s, p) => s + (p.cijena || 0) * p.kol, 0);
+  const bezCijene = otv.filter(p => p.status !== "ODBIJENO" && !p.cijena).length;
   return `<div class="card">
-    <div class="ch"><div><h2>Plan nabave</h2>
-      <p class="sub">Oprema koju treba kupiti. Kad stigne, upisuje se u inventar.</p></div>
-      ${or ? `<button class="btn sm" onclick="planForm()">Dodaj u plan</button>` : ""}</div>
-    ${otv.length ? `<div class="lista">${otv.map(p => `<div class="red stat">
+    <div class="ch"><div><h2>Zahtjevi za nabavu</h2>
+      <p class="sub">Oružar šalje zahtjev, pročelnik ga odobrava. Odobreno se naručuje, a kad stigne, upisuje se u inventar.</p></div>
+      ${or ? `<button class="btn sm" onclick="planForm()">Novi zahtjev</button>` : ""}</div>
+    ${otv.length ? `<div class="lista">${otv.map(p => { const [kl, t] = NAB_STATUS[p.status] || ["p-mute", p.status];
+      const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap, "poslao " + (p.dodao || "oružar") + " " + fmtKratko(p.dodano),
+        p.odlucio ? (p.status === "ODBIJENO" ? "odbio " : "odobrio ") + p.odlucio + (p.odluceno ? " " + fmtKratko(p.odluceno) : "") : ""].filter(Boolean).join(" · ");
+      const gumbi = pr && p.status === "CEKA" ? `<button class="btn sm" onclick="odluciNabavu(${Number(p.id)}, true)">Odobri</button>
+          <button class="btn sm alt" onclick="odbijNabavuForm(${Number(p.id)})">Odbij</button>`
+        : or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : "";
+      return `<div class="red stat">
         <span class="kat">${esc(p.kat)}</span>
         <span class="red-m"><span class="red-t">${esc(p.n)}<span class="x">× ${p.kol}</span></span>
-          <span class="red-s">${esc([p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap, "dodano " + fmtKratko(p.dodano) + (p.dodao ? ", " + p.dodao : "")].filter(Boolean).join(" · "))}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span></span>
-        <span class="red-p"><span class="pill ${p.status === "NARUCENO" ? "p-info" : "p-warn"}">${p.status === "NARUCENO" ? "Naručeno" : "Treba nabaviti"}</span>
-          ${or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : ""}</span></div>`).join("")}</div>
+          <span class="red-s">${esc(opis)}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span>
+          ${p.odgovor ? `<span class="red-s">Pročelnik: ${esc(p.odgovor)}</span>` : ""}</span>
+        <span class="red-p"><span class="pill ${kl}">${t}</span>${gumbi}</span></div>`; }).join("")}</div>
       ${ukupno || bezCijene ? `<p class="hint">${ukupno ? "Procjena: " + eur(ukupno) + "." : ""}${bezCijene ? " Bez cijene: " + bezCijene + "." : ""}</p>` : ""}`
-      : `<div class="empty"><b>Plan nabave je prazan</b>Dodaj opremu koju treba kupiti.</div>`}
+      : `<div class="empty"><b>Nema otvorenih zahtjeva</b>Oružar ovdje šalje zahtjev za opremu koju treba kupiti.</div>`}
   </div>`;
 }
 function planRadnje(id){
   const p = PLAN.find(x => x.id === id); if(!p) return;
-  list(`${glava("Plan nabave", p.n + " × " + p.kol)}
+  const g = [];
+  if(p.status === "ODOBRENO" || p.status === "NARUCENO") g.push(`<button class="btn" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>`);
+  if(p.status === "ODOBRENO") g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'NARUCENO')">Naručeno</button>`);
+  if(p.status === "CEKA") g.push(`<button class="btn alt" onclick="planForm(${Number(id)})">Uredi</button>`);
+  if(p.status === "ODBIJENO") g.push(`<button class="btn" onclick="planForm(${Number(id)})">Ispravi i pošalji ponovno</button>`);
+  if(["CEKA", "ODOBRENO", "NARUCENO", "ODBIJENO"].includes(p.status)) g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'ODUSTALO')">Povuci zahtjev</button>`);
+  list(`${glava("Zahtjev za nabavu", p.n + " × " + p.kol)}
     <div class="sheet-b">
-      <div class="acts">
-        <button class="btn" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>
-        ${p.status === "PLANIRANO" ? `<button class="btn alt" onclick="planStatus(${Number(id)}, 'NARUCENO')">Naručeno</button>` : ""}
-        <button class="btn alt" onclick="planForm(${Number(id)})">Uredi</button>
-        <button class="btn alt" onclick="planStatus(${Number(id)}, 'ODUSTALO')">Makni iz plana</button>
-        <button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
+      <div class="note">${esc((NAB_STATUS[p.status] || ["", p.status])[1])}.${p.status === "CEKA" ? " Zahtjev čeka pročelnika. Dok čeka, smiješ ga urediti." : ""}${p.odgovor ? " Pročelnik: " + esc(p.odgovor) : ""}</div>
+      <div class="acts">${g.join("")}<button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
 }
 function planStatus(id, status){
-  return radnja(() => izmijeni("nabava_plan", "id", id, {status, promijenjeno: iso(0)}),
-    status === "NARUCENO" ? "Označeno kao naručeno." : "Maknuto iz plana nabave.");
+  return radnja(() => izmijeni("nabava_plan", "id", id, {status}),
+    status === "NARUCENO" ? "Označeno kao naručeno." : "Zahtjev je povučen.");
 }
-/* Stiglo: otvara Unos s podacima iz plana. Stavka se zatvara tek kad se oprema spremi. */
+function odluciNabavu(id, odobri, odgovor){
+  return radnja(() => izmijeni("nabava_plan", "id", id, {status: odobri ? "ODOBRENO" : "ODBIJENO", odgovor: odgovor || ""}),
+    odobri ? "Zahtjev je odobren. Oružar ga može naručiti." : "Zahtjev je odbijen.");
+}
+function odbijNabavuForm(id){
+  const p = PLAN.find(x => x.id === id); if(!p) return;
+  list(`${glava("Zahtjev za nabavu", "Odbij: " + p.n)}
+    <div class="sheet-b"><div class="frm"><div class="f full"><label for="nb_odg">Obrazloženje za oružara</label>
+      <input type="text" id="nb_odg" placeholder="npr. pričekati proljetni proračun"></div></div>
+    <div class="acts"><button class="btn" onclick="odluciNabavu(${Number(id)}, false, val('nb_odg'))">Odbij</button>
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+/* Stiglo: otvara Unos s podacima iz zahtjeva. Zahtjev se zatvara tek kad se oprema spremi. */
 function planStiglo(id){
   const p = PLAN.find(x => x.id === id); if(!p) return;
   UNOS_PLAN = id; closeSheet(); go("novo");
@@ -2789,12 +2822,14 @@ function planStiglo(id){
   if(p.cijena) el("f_vrij").value = p.cijena;
   if(el("f_vrsta") && p.vrsta) el("f_vrsta").value = p.vrsta;
   el("f_nab").value = iso(0); el("f_n").value = p.kol;
-  toast("Podaci su preneseni iz plana nabave. Odaberi gdje živi i spremi.", "ok", 4500);
+  toast("Podaci su preneseni iz zahtjeva za nabavu. Odaberi gdje živi i spremi.", "ok", 4500);
 }
 function planForm(id){
   const p = id ? PLAN.find(x => x.id === id) : null;
-  list(`${glava("Plan nabave", p ? "Uredi stavku" : "Dodaj u plan nabave")}
-    <div class="sheet-b"><div class="frm">
+  list(`${glava("Zahtjev za nabavu", p ? (p.status === "ODBIJENO" ? "Ispravi i pošalji ponovno" : "Uredi zahtjev") : "Novi zahtjev za nabavu")}
+    <div class="sheet-b">
+      ${p && p.odgovor ? `<div class="note w"><b>Pročelnik:</b> ${esc(p.odgovor)}</div>` : ""}
+      <div class="frm">
       <div class="f full"><label for="pl_n">Naziv</label><input type="text" id="pl_n" value="${esc(p ? p.n : "")}" placeholder="npr. Scurion 1500 Headlamp"></div>
       <div class="f"><label for="pl_proiz">Proizvođač</label><input type="text" id="pl_proiz" value="${esc(p ? p.proiz : "")}"></div>
       <div class="f"><label for="pl_model">Model</label><input type="text" id="pl_model" value="${esc(p ? p.model : "")}"></div>
@@ -2803,20 +2838,22 @@ function planForm(id){
       <div class="f"><label for="pl_kol">Komada</label><input type="number" id="pl_kol" value="${p ? p.kol : 1}" min="1" max="200" inputmode="numeric"></div>
       <div class="f"><label for="pl_cij">Cijena po komadu (EUR)</label><input type="number" id="pl_cij" value="${p && p.cijena ? p.cijena : ""}" min="0" step="0.01" inputmode="decimal"></div>
       <div class="f full"><label for="pl_url">Poveznica na proizvod</label><input type="text" id="pl_url" value="${esc(p ? p.url : "")}" placeholder="https://"></div>
-      <div class="f full"><label for="pl_nap">Napomena</label><input type="text" id="pl_nap" value="${esc(p ? p.nap : "")}" placeholder="npr. za speleo tečaj"></div>
+      <div class="f full"><label for="pl_nap">Zašto treba</label><input type="text" id="pl_nap" value="${esc(p ? p.nap : "")}" placeholder="npr. za speleo tečaj, stare lampe ne drže punjenje"></div>
     </div>
-    <div class="acts"><button class="btn" onclick="spremiPlan(${p ? Number(p.id) : "null"})">Spremi</button>
+    <div class="acts"><button class="btn" onclick="spremiPlan(${p ? Number(p.id) : "null"})">${p && p.status === "CEKA" ? "Spremi" : "Pošalji pročelniku"}</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiPlan(id){
+  const p = id ? PLAN.find(x => x.id === id) : null;
   const naziv = val("pl_n"), kol = Math.round(Number(val("pl_kol")) || 0), cij = val("pl_cij"), url = val("pl_url");
   if(!naziv){ toast("Upiši naziv.", "warn"); return; }
   if(kol < 1){ toast("Broj komada mora biti barem 1.", "warn"); return; }
   if(url && !/^https?:\/\//i.test(url)){ toast("Poveznica mora počinjati s https://", "warn"); return; }
   const polja = {naziv, proizvodac: val("pl_proiz"), model: val("pl_model"), kat: val("pl_kat") || null, kolicina: kol,
     cijena: cij === "" ? null : Math.max(0, Number(String(cij).replace(",", ".")) || 0), poveznica: url, napomena: val("pl_nap")};
-  if(!id) polja.dodao = JA ? JA.ime : "";
-  return radnja(() => id ? izmijeni("nabava_plan", "id", id, polja) : upisi("nabava_plan", [polja]), id ? "Spremljeno." : "Dodano u plan nabave.");
+  if(p && p.status === "ODBIJENO") polja.status = "CEKA";
+  return radnja(() => p ? izmijeni("nabava_plan", "id", id, polja) : upisi("nabava_plan", [polja]),
+    p && p.status === "CEKA" ? "Zahtjev je spremljen." : "Zahtjev je poslan pročelniku.");
 }
 
 function vNabava(){
