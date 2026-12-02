@@ -2138,11 +2138,11 @@ function tlocrtOsnova(t, mini){
   (t.prozori || []).forEach(z => { s += L("prz2", z) + L("prz", z); });
   (t.vrata || []).forEach(v => {
     s += L(v.garazna ? "gvr" : "vr", [v.x1, v.y1, v.x2, v.y2]);
-    if(v.n && !mini) s += `<text class="sm" x="${v.lx}" y="${v.ly}">${esc(v.n)}</text>`;
+    if(v.n && !mini) s += `<text class="sm" x="${v.lx}" y="${v.ly}"${v.rot ? ` transform="rotate(${Number(v.rot) || 0} ${v.lx} ${v.ly})"` : ""}>${esc(v.n)}</text>`;
   });
   (t.ostalo || []).forEach(x => {
     s += `<rect class="ost" x="${x.x}" y="${x.y}" width="${x.w}" height="${x.h}" rx="5"/>`;
-    if(x.n && !mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}">${esc(x.n)}</text>`;
+    if(x.n && !mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}"${x.rot ? ` transform="rotate(${Number(x.rot) || 0} ${x.lx} ${x.ly})"` : ""}>${esc(x.n)}</text>`;
   });
   if(!mini) (t.prostorije || []).forEach(p => {
     s += `<text class="pr" x="${p.x}" y="${p.y}"${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ""}>${esc(p.n)}</text>`; });
