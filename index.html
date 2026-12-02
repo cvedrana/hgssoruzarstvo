@@ -13,44 +13,48 @@
 /* Oružarstvo Zlatar Bistrica.
    Izgled: planinarska karta. Tamnozelena i žuta, izohipse u zaglavlju, tlocrt stanice kao karta.
    Zelena znači "u redu", žuta "treba pažnju". Svijetli i tamni način prate postavku uređaja. */
+/* Topografska karta: tlo, ploha, linije, Lišaj zelena za radnje i "u redu", zlatna samo za pažnju i kote.
+   Svijetli način je za jako sunce; tamni je osnovni. */
 :root{
   color-scheme: light;
-  --bg:#EDF3EF; --surface:#FFFFFF; --surface2:#F4F8F6; --line:#D3E1DA; --line2:#E4EDE8;
-  --ink:#0F2620; --muted:#587067; --faint:#8DA39A;
-  --accent:#17804F; --accent2:#126B42; --onaccent:#FFFFFF; --accent-soft:#DDEFE4;
-  --crit:#F2C230; --oncrit:#2A2100;
-  --ok-bg:#DDEFE4; --ok-fg:#1B7346;
-  --warn-bg:#FBF0CC; --warn-fg:#7E5C00;
-  --bad-fg:#7E5C00;
-  --info-bg:#E2ECE7; --info-fg:#3F6456;
-  --mute-bg:#E6EDEA; --mute-fg:#5B6F68;
-  --head:#0F2A23; --head2:#16382F; --head-ink:#E6F2EC; --head-muted:#A3C2B5; --head-accent:#55D08E;
-  --topo:rgba(85,208,142,.22);
-  --wall:#5D776E; --unit:#FFFFFF; --unit-line:#9FB5AC; --floor:#F8FBF9;
-  --scrim:rgba(6,18,14,.55); --shadow:0 1px 2px rgba(15,38,32,.05);
+  --bg:#F2F4EF; --surface:#FFFFFF; --surface2:#F6F8F4; --line:#D9DED6; --line2:#E5E9E2; --line-strong:#B7C1B6;
+  --ink:#16211B; --muted:#55645A; --faint:#8A968D;
+  --accent:#79C39A; --accent2:#8FD0AB; --onaccent:#0B1A12; --accent-soft:#E2F1E8; --accent-ink:#2B7250;
+  --crit:#E2B544; --oncrit:#1A1404; --gold:#E2B544; --gold-ink:#7A5A0C;
+  --ok-bg:#E2F1E8; --ok-fg:#2B7250;
+  --warn-bg:#FAF1D6; --warn-fg:#7A5A0C;
+  --bad-fg:#7A5A0C;
+  --info-bg:#EEF2EC; --info-fg:#3F5A4C;
+  --mute-bg:#EEF0EC; --mute-fg:#5B6A60;
+  --head:transparent; --head2:#E9EEE6; --head-ink:#16211B; --head-muted:#55645A; --head-accent:#2B7250;
+  --kota:#8A6510;
+  --topo:rgba(150,110,20,.16);
+  --wall:#6B8378; --unit:#FFFFFF; --unit-line:#A9B8AF; --floor:#F8FAF6;
+  --scrim:rgba(10,18,14,.5); --shadow:none;
   --r:14px;
-  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%23587067' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --f-display:"Sora", "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif;
-  --f-body:"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%2355645A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --f-display:"Signika", "Segoe UI", Roboto, Arial, sans-serif;
+  --f-body:"Signika", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --f-mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
     color-scheme: dark;
-    --bg:#0B1915; --surface:#13261F; --surface2:#172D26; --line:#223F36; --line2:#1B342C;
-    --ink:#E3EFEA; --muted:#8CA89E; --faint:#5F7D73;
-    --accent:#55D08E; --accent2:#74DDA4; --onaccent:#04210F; --accent-soft:#133426;
-    --crit:#F5C84A; --oncrit:#231B00;
-    --ok-bg:#133426; --ok-fg:#5DD39A;
-    --warn-bg:#33290B; --warn-fg:#F0C75E;
-    --bad-fg:#F5C84A;
-    --info-bg:#1B342D; --info-fg:#A9CDBD;
-    --mute-bg:#1F3A32; --mute-fg:#9DB5AC;
-    --head:#0E211C; --head2:#132C25; --head-ink:#E3EFEA; --head-muted:#8CA89E; --head-accent:#55D08E;
-    --topo:rgba(85,208,142,.16);
-    --wall:#7FA194; --unit:#1A342B; --unit-line:#3F6657; --floor:#0F201A;
+    --bg:#101713; --surface:#162019; --surface2:#1B261F; --line:#26332C; --line2:#212C25; --line-strong:#3A4A40;
+    --ink:#E7ECE5; --muted:#9FAEA3; --faint:#6E7D73;
+    --accent:#79C39A; --accent2:#93D2AE; --onaccent:#0B1A12; --accent-soft:#1C3125; --accent-ink:#79C39A;
+    --crit:#E2B544; --oncrit:#1A1404; --gold:#E2B544; --gold-ink:#E2B544;
+    --ok-bg:#1C3125; --ok-fg:#79C39A;
+    --warn-bg:#2B2410; --warn-fg:#E2B544;
+    --bad-fg:#E2B544;
+    --info-bg:#1B261F; --info-fg:#B5C1B8;
+    --mute-bg:#1F2A23; --mute-fg:#9FAEA3;
+    --head:transparent; --head2:#162019; --head-ink:#E7ECE5; --head-muted:#9FAEA3; --head-accent:#79C39A;
+    --kota:#E2B544;
+    --topo:rgba(226,181,68,.13);
+    --wall:#6F8C80; --unit:#1A2620; --unit-line:#3B5248; --floor:#0D1410;
     --scrim:rgba(0,0,0,.62); --shadow:none;
-    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%238CA89E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%239FAEA3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 *{box-sizing:border-box}
@@ -630,6 +634,223 @@ svg.zig{display:block;width:100%;height:auto}
 .glavno-d.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .glavno-d .btn{display:inline-flex;align-items:center;width:100%;justify-content:center;min-height:44px}
 
+/* ---------- Topografska karta: sloj izgleda ----------
+   Plohe se odvajaju razmakom i tankim crtama, kartica je samo ono na čemu se radi.
+   Stanje je znak iz legende i riječ, boja se troši samo gdje treba pažnja (zlatna). */
+body{font-size:15px;line-height:1.5}
+h1,h2,h3,h4{font-weight:600;letter-spacing:0}
+a{color:var(--accent-ink)}
+a:hover{color:var(--accent2)}
+#view td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#view td .tname,#view td .tsub,#view td.tsub{white-space:normal}
+
+header{background:transparent;color:var(--ink);border-radius:0;padding:14px 2px 16px;border-bottom:1px solid var(--line);gap:14px}
+header > .topo{left:auto;right:0;width:62%}
+.badge{width:40px;height:40px;border-radius:10px;background:transparent;border:1.5px solid var(--accent-ink);color:var(--accent-ink);
+  font:600 11px var(--f-mono);letter-spacing:0}
+header h1{font-size:19px;font-weight:600;letter-spacing:0}
+header p{color:var(--muted);font-size:13px;margin-top:1px}
+.kota{font:500 14px var(--f-body);letter-spacing:0;color:var(--kota)}
+.kota b{color:var(--kota);font-weight:500}
+.hbtn{background:transparent;color:var(--ink);border:1px solid var(--line-strong);border-radius:10px;font-size:14px;padding:8px 14px}
+.hbtn:hover{background:var(--surface2)}
+.hja{border-color:transparent;color:var(--muted)}
+.hscan{background:var(--accent);color:var(--onaccent);border-color:var(--accent);font-weight:600}
+.hscan:hover{background:var(--accent2)}
+
+.probni{background:var(--warn-bg);border:0;border-radius:10px;padding:9px 12px;font-size:13.5px;margin-top:12px}
+.probni b{font:600 13.5px var(--f-body);letter-spacing:0;text-transform:none;color:var(--gold-ink)}
+
+nav{gap:0 20px;margin:12px 0 20px;border-bottom:1px solid var(--line);padding-bottom:0}
+nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);
+  padding:11px 0 9px;font-size:15px;font-weight:500;margin-bottom:-1px}
+nav button:hover{color:var(--ink);border-color:var(--line-strong)}
+nav button.on{background:none;color:var(--ink);border-color:var(--accent)}
+nav button .n, .tabbar .n, .vise .n{background:var(--gold);color:var(--oncrit);font-weight:700;border-radius:6px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin-bottom:16px}
+.card h2{font-size:19px;font-weight:600;margin:0 0 4px;letter-spacing:0}
+.card .sub{font-size:14px;color:var(--muted);margin:0 0 14px}
+.tsub{font-size:12.5px}
+.hint{font-size:13px}
+
+.pill{background:none;padding:0;border-radius:0;font-size:13.5px;font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:7px}
+.pill::before{content:"";width:9px;height:9px;margin:0;border-radius:50%;background:var(--faint);opacity:1;flex:0 0 auto}
+.p-ok{background:none;color:var(--muted)}
+.p-ok::before{background:var(--accent)}
+.p-info{background:none;color:var(--ink)}
+.p-info::before{background:transparent;box-shadow:inset 0 0 0 2px var(--accent-ink)}
+.p-warn{background:none;color:var(--gold-ink)}
+.p-warn::before{background:var(--gold);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:10px}
+.p-bad{background:none;color:var(--gold-ink);font-weight:600}
+.p-bad::before{content:"";background:var(--gold);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:11px;height:10px;font-weight:400}
+.p-mute{background:none;color:var(--muted)}
+.p-mute::before{background:transparent;box-shadow:inset 0 0 0 2px var(--faint)}
+.zchip{background:none;border:1px solid var(--line-strong);color:var(--muted);border-radius:4px;font:500 12px var(--f-mono);padding:1px 6px;letter-spacing:0}
+.zchip.z0{background:none;border-color:var(--gold);color:var(--gold-ink)}
+.kat{background:none;color:var(--muted);font:500 12px var(--f-mono);width:38px;text-align:left;padding:0;border-radius:0;letter-spacing:0}
+
+input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
+  font-size:15px;padding:10px 12px;border-radius:10px;border-color:var(--line-strong)}
+select{padding-right:38px}
+.btn{border-radius:10px;padding:9px 16px;font-size:14.5px;font-weight:600}
+.btn.alt{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+.btn.alt:hover{background:var(--surface2);border-color:var(--line-strong)}
+.btn.sm{padding:7px 12px;font-size:13.5px;border-radius:8px}
+.seg{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:18px}
+.seg button{background:none;border-radius:0;padding:8px 0 7px;font-size:15px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.seg button.on{background:none;color:var(--ink);border-bottom-color:var(--accent)}
+.chip{border-radius:8px;background:transparent;border-color:var(--line);font-size:14px;font-weight:500;padding:6px 11px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent-ink);color:var(--ink)}
+.chip.on b{color:var(--accent-ink)}
+.sw{font-size:14px}
+
+.lista{gap:0;border-top:2px solid var(--line-strong)}
+.red{background:transparent;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:12px 4px;gap:12px}
+.red:hover{background:var(--surface2);border-color:var(--line2)}
+.red.w,.red.b{border-left:0}
+.red.stat:hover{background:transparent}
+.red-t{font-weight:500;font-size:15.5px}
+.red-s{font-size:13px}
+.plus{border-radius:10px;width:40px;height:40px;border-color:var(--line-strong);color:var(--accent-ink);background:transparent}
+.plus:hover{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.plus.je{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.step{border-radius:10px;border-color:var(--line-strong)}
+.step button{border-radius:10px;color:var(--accent-ink)}
+
+.grp-h{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;color:var(--muted);padding:0 2px 8px}
+.grp-h .gd{display:none}
+.grp-h .gn{background:none;color:var(--faint);font:400 12.5px var(--f-mono);padding:0}
+
+.zad{background:transparent;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:14px 2px}
+.zad.w,.zad.b{border-left:0}
+.zad-h b{font-size:16px;font-weight:600}
+.zad-h .zs{font-size:13px}
+.zad-s .it{border-radius:6px;background:transparent;border-color:var(--line);font-size:13px}
+.zad-s .it.k{border-color:var(--gold)}
+.zad-l{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500;color:var(--muted)}
+
+.sheet{border-radius:16px;border:1px solid var(--line)}
+.sheet-h{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line)}
+.sheet-h .code{color:var(--muted);letter-spacing:0}
+.sheet-h h3{font-size:21px}
+.sheet-h .x{background:transparent;border:1px solid var(--line-strong);color:var(--ink);border-radius:10px}
+.sheet-h .x:hover{background:var(--surface2)}
+.qr{border-radius:6px}
+.kv{font-size:14.5px}
+.kv dt{font-size:13.5px}
+.blk{background:none;border:0;border-top:2px solid var(--line-strong);border-radius:0;padding:12px 0 0;margin-bottom:18px}
+.blk > .lab{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px}
+.gdje b{font-size:16px}
+.gdje .gs{font-size:13.5px}
+
+.note{background:var(--surface2);border:1px solid var(--line);border-radius:10px;font-size:14px;padding:11px 14px}
+.note.w,.note.d{background:var(--warn-bg);border:1px solid color-mix(in srgb, var(--gold) 40%, transparent)}
+.note.w b,.note.d b{color:var(--gold-ink)}
+.empty{font-size:14px}
+.empty b{font-size:16px}
+
+table{font-size:14px}
+th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--muted);border-bottom:2px solid var(--line-strong)}
+td{border-bottom:1px solid var(--line2)}
+.tname{font-weight:500}
+
+.kpis{gap:0 24px}
+.kpi{background:none;border:0;border-top:2px solid var(--line-strong);border-radius:0;padding:10px 0 4px}
+.kpi .lab{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
+.kpi .val{font:600 30px var(--f-display);letter-spacing:0}
+.kpi.r{background:none;color:inherit;border-top-color:var(--gold)}
+.kpi.r .lab,.kpi.r .foot,.kpi.r .val small{color:var(--muted);opacity:1}
+.kpi.r .val,.kpi.a .val{color:var(--gold-ink)}
+.kpi.g .val{color:var(--ink)}
+.kpi[onclick]:hover{transform:none;border-color:var(--accent)}
+
+.hero{background:transparent;color:var(--ink);border-radius:0;padding:6px 2px 20px;border-bottom:2px solid var(--line-strong);margin-bottom:18px}
+.hero > .topo{left:auto;right:0;width:55%}
+.hero .k{text-transform:none;letter-spacing:0;font:400 14px var(--f-body);color:var(--muted)}
+.hero h2{font-size:30px;line-height:1.1;margin:6px 0 6px;letter-spacing:0}
+.hero p{font-size:16px;color:var(--muted)}
+.hero p b{color:var(--ink)}
+.hero li{font-size:14.5px}
+.hero li::before{content:"";background:var(--gold);clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0;width:11px;height:10px;transform:none}
+.hero li.u::before{background:transparent;clip-path:none;border:0;width:9px;height:9px;margin:0 1px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--gold)}
+.hero li span{color:var(--muted)}
+.hero .btn{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.hero .btn.alt{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+.hero .ha .k{font:400 13px var(--f-mono);color:var(--muted)}
+.hchips{gap:8px 18px;margin-top:12px}
+.hchip{background:none;padding:0;color:var(--muted);font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:7px}
+.hchip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.hchip.hit{background:none;color:var(--gold-ink)}
+.hchip.hit::before{background:var(--gold);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:11px;height:10px}
+.hchip.ok{background:none;color:var(--muted)}
+.hchip.ok::before{background:var(--accent)}
+
+.posao{border-radius:14px}
+.posao.hit{border-color:var(--line)}
+.posao-i{background:none;width:24px;height:24px;color:var(--accent-ink)}
+.posao.hit .posao-i{background:none;color:var(--gold)}
+.posao-v{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
+.posao.hit .posao-v{color:var(--gold-ink)}
+.posao-t b{font-size:16.5px}
+.posao-o{font-size:13.5px}
+.posao-s,.posao-a{padding-left:36px}
+.posao-s .it{border-radius:6px;background:transparent;font-size:13px}
+
+.vrsta{border-radius:12px}
+.vrsta.pz{border-color:var(--line)}
+.vr-h svg{color:var(--accent-ink)}
+.vr-p{background:none;color:var(--gold-ink);padding:0;font-size:13px;font-weight:500}
+.vr-p::before{content:"\25B2  "}
+.vr-n{font-size:16px}
+.vr-o{font-size:13px}
+.vr-b{height:3px;border-radius:0}
+.vr-b span{border-radius:0}
+.vr-s{font:400 12.5px var(--f-mono)}
+
+.akc{border-radius:12px;background:transparent;border-color:var(--line-strong)}
+.akc.g{background:var(--accent);border-color:var(--accent)}
+.akc svg{color:var(--accent-ink)}
+.akc.g svg{color:var(--onaccent)}
+.akc b{font-size:17px}
+.akc span{font-size:13.5px}
+.mr-l{text-transform:none;letter-spacing:0;font-size:14px;font-weight:400}
+.mr-s{gap:0;border-top:1px solid var(--line2)}
+.mr{background:transparent;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:12px 2px}
+.mr:hover{background:var(--surface2)}
+.mr-t b{font-size:16px;font-weight:500}
+
+.velc{border-radius:10px;background:var(--surface2)}
+.zalc{border-radius:8px}
+.robal{gap:0;border-top:2px solid var(--line-strong)}
+.robaa{background:transparent;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:12px 2px}
+
+.prkoraci li{border-radius:12px}
+.kartaw,.prmapa{border-radius:12px}
+.kleg{font-size:13px}
+.prijava-box{border-radius:16px;border:1px solid var(--line)}
+.prijava-box label{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500}
+
+svg.zig{display:block;width:100%;height:auto}
+.zig .sg.p0{fill:var(--accent)}
+.zig .sg.p1{fill:var(--ink)}
+.zig .sg.f0{fill:var(--bg)}
+.zig .sg.f1{fill:var(--line)}
+.zig .okv{fill:none;stroke:var(--muted);stroke-width:1}
+.zig text{font-family:var(--f-mono);font-size:9px;fill:var(--muted);text-anchor:middle}
+.zig .pz{fill:var(--accent-ink)}
+.zig .pz.n{fill:var(--gold)}
+.zig .sl{fill:none;stroke:var(--gold);stroke-width:1.6;stroke-dasharray:none}
+.zig .sl.k{fill:var(--gold)}
+.zig .dn{stroke:var(--ink);stroke-width:1.5}
+.zig text.d{fill:var(--ink);font-weight:500}
+.zigleg{font-size:13px}
+.frm label{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;color:var(--muted)}
+.prbar{background:var(--line);border-radius:0;height:4px}
+.prbar i{background:var(--accent);border-radius:0}
+.prh .prnap .k{font:400 13px var(--f-mono)}
+.bar > .seg + .seg{margin-left:26px}
+
 /* ---------- mobitel ---------- */
 @media screen and (max-width:720px){
   body{font-size:15px}
@@ -732,6 +953,26 @@ svg.zig{display:block;width:100%;height:auto}
 .plab-n{font-size:6.5pt;line-height:1.25;color:#111;margin-top:1mm;overflow:hidden;max-height:11mm}
 .plab-m{font-family:ui-monospace,Menlo,monospace;font-size:7pt;color:#222;margin-top:auto}
 .plab-s{font-size:5pt;color:#555;margin-top:.6mm}
+/* Topografska karta na mobitelu */
+@media screen and (max-width:720px){
+  header{padding:8px 2px 12px;border-radius:0;flex-wrap:nowrap;gap:10px}
+  header p{display:none}
+  header .kota{display:inline;font-size:13px}
+  header h1{font-size:17px}
+  header h1 .hz{display:none}
+  .badge{width:34px;height:34px;font-size:10px;border-radius:9px}
+  .hmeni{background:transparent;border:1px solid var(--line-strong);color:var(--ink);border-radius:10px}
+  .hero{padding:4px 2px 16px}
+  .hero h2{font-size:27px}
+  .card{padding:16px 14px 14px;border-radius:12px}
+  .red{padding:12px 2px}
+  .posao-s,.posao-a{padding-left:0}
+  nav{display:none}
+  #view td{white-space:normal}
+  #view tbody tr, #view tfoot tr{border:1px solid var(--line);border-left:1px solid var(--line);background:var(--surface2);border-radius:10px}
+  #view tbody tr.s-warn,#view tbody tr.s-bad{border-left:1px solid var(--line);border-color:color-mix(in srgb, var(--gold) 45%, var(--line))}
+  #view td[data-l]::before{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:400}
+}
 @media print{
   @page{size:A4 portrait;margin:15.1mm 7mm}
   :root{color-scheme:light}
@@ -751,7 +992,7 @@ svg.zig{display:block;width:100%;height:auto}
 <header>
   <div class="badge">HGSS</div>
   <div>
-    <h1>Oružarstvo Zlatar Bistrica</h1>
+    <h1>Oružarstvo<span class="hz"> Zlatar Bistrica</span></h1>
     <p>Oprema, zadužnice i pregledi</p>
   </div>
   <div class="hspace"></div>
@@ -924,6 +1165,8 @@ let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
 let VRSTE = [], KATVRSTA = {};
 /* Roba: artikli, zaliha po veličini (ROBA.zal[artikl][velicina]), izdano i zahtjevi. MOJE_VEL su veličine prijavljenog člana. */
 let ROBA = {art: [], zal: {}, izd: [], zah: []}, MOJE_VEL = {};
+/* Plan nabave: oprema koju treba kupiti. UNOS_PLAN je stavka plana koja se upravo upisuje u inventar. */
+let PLAN = [], UNOS_PLAN = null;
 let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
 let IDX = new Map(), DJECA = {};
 let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;
@@ -949,7 +1192,7 @@ const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z
 
 async function ucitaj(){
   const neobavezno = p => p.catch(() => []);   // tablice koje starija baza možda još nema
-  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah] = await Promise.all([
+  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
     sve("mjesta", "select=*&order=redoslijed,id"),
     sve("kategorije", "select=*&order=kod"),
@@ -964,7 +1207,11 @@ async function ucitaj(){
     neobavezno(sve("roba_artikli", "select=*&order=redoslijed,id")),
     neobavezno(sve("roba_zaliha", "select=*")),
     neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
-    neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300"))]);
+    neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
+    neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300"))]);
+  PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
+    kol: p.kolicina, cijena: p.cijena === null || p.cijena === undefined ? null : Number(p.cijena), url: p.poveznica || "", nap: p.napomena || "",
+    status: p.status, dodao: p.dodao || "", dodano: p.dodano}));
   ZONE = zone.map(z => ({id: z.id, n: z.naziv, loc: z.lokacija, no: z.zabrana, posudiva: !!z.posudiva}));
   MJ = (mj || []).map(m => ({id: m.id, zona: m.zona, n: m.naziv, opis: m.opis || "", vrsta: m.vrsta || "",
     oblik: Array.isArray(m.oblik) ? m.oblik : [], natpis: Array.isArray(m.natpis) ? m.natpis : []}));
@@ -1735,9 +1982,9 @@ function posloviOruzara(){
   if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
-  const nab = toOrder();
-  if(nab.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length, "stavka", "stavke", "stavki") + " ispod najmanje zalihe",
-    stavke: nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"})),
+  const nab = toOrder(), plan = planOtvoren().filter(p => p.status === "PLANIRANO");
+  if(nab.length || plan.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length + plan.length, "stavka", "stavke", "stavki") + " za nabavu",
+    stavke: [...plan.map(p => ({t: p.n + " × " + p.kol, klik: "go('nabava')"})), ...nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"}))],
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const rz = robaOtvoreni().filter(z => z.status === "CEKA");
   if(rz.length) P.push({ik: "roba", vrsta: "Roba", naslov: brojRijec(rz.length, "zahtjev", "zahtjeva", "zahtjeva") + " za robu",
@@ -2499,9 +2746,82 @@ function vPregledi(){
 }
 
 /* ---------- nabava i rokovi ---------- */
+/* ---------- plan nabave ---------- */
+const planOtvoren = () => PLAN.filter(p => p.status === "PLANIRANO" || p.status === "NARUCENO");
+function planNabave(){
+  const or = jeOruzar(), otv = planOtvoren();
+  const ukupno = otv.reduce((s, p) => s + (p.cijena || 0) * p.kol, 0), bezCijene = otv.filter(p => !p.cijena).length;
+  return `<div class="card">
+    <div class="ch"><div><h2>Plan nabave</h2>
+      <p class="sub">Oprema koju treba kupiti. Kad stigne, upisuje se u inventar.</p></div>
+      ${or ? `<button class="btn sm" onclick="planForm()">Dodaj u plan</button>` : ""}</div>
+    ${otv.length ? `<div class="lista">${otv.map(p => `<div class="red stat">
+        <span class="kat">${esc(p.kat)}</span>
+        <span class="red-m"><span class="red-t">${esc(p.n)}<span class="x">× ${p.kol}</span></span>
+          <span class="red-s">${esc([p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap, "dodano " + fmtKratko(p.dodano) + (p.dodao ? ", " + p.dodao : "")].filter(Boolean).join(" · "))}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span></span>
+        <span class="red-p"><span class="pill ${p.status === "NARUCENO" ? "p-info" : "p-warn"}">${p.status === "NARUCENO" ? "Naručeno" : "Treba nabaviti"}</span>
+          ${or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : ""}</span></div>`).join("")}</div>
+      ${ukupno || bezCijene ? `<p class="hint">${ukupno ? "Procjena: " + eur(ukupno) + "." : ""}${bezCijene ? " Bez cijene: " + bezCijene + "." : ""}</p>` : ""}`
+      : `<div class="empty"><b>Plan nabave je prazan</b>Dodaj opremu koju treba kupiti.</div>`}
+  </div>`;
+}
+function planRadnje(id){
+  const p = PLAN.find(x => x.id === id); if(!p) return;
+  list(`${glava("Plan nabave", p.n + " × " + p.kol)}
+    <div class="sheet-b">
+      <div class="acts">
+        <button class="btn" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>
+        ${p.status === "PLANIRANO" ? `<button class="btn alt" onclick="planStatus(${Number(id)}, 'NARUCENO')">Naručeno</button>` : ""}
+        <button class="btn alt" onclick="planForm(${Number(id)})">Uredi</button>
+        <button class="btn alt" onclick="planStatus(${Number(id)}, 'ODUSTALO')">Makni iz plana</button>
+        <button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
+}
+function planStatus(id, status){
+  return radnja(() => izmijeni("nabava_plan", "id", id, {status, promijenjeno: iso(0)}),
+    status === "NARUCENO" ? "Označeno kao naručeno." : "Maknuto iz plana nabave.");
+}
+/* Stiglo: otvara Unos s podacima iz plana. Stavka se zatvara tek kad se oprema spremi. */
+function planStiglo(id){
+  const p = PLAN.find(x => x.id === id); if(!p) return;
+  UNOS_PLAN = id; closeSheet(); go("novo");
+  if(p.kat && KAT[p.kat]){ el("f_kat").value = p.kat; promjenaKategorije(p.kat); }
+  el("f_naziv").value = p.n; el("f_proiz").value = p.proiz; el("f_model").value = p.model;
+  if(p.cijena) el("f_vrij").value = p.cijena;
+  if(el("f_vrsta") && p.vrsta) el("f_vrsta").value = p.vrsta;
+  el("f_nab").value = iso(0); el("f_n").value = p.kol;
+  toast("Podaci su preneseni iz plana nabave. Odaberi gdje živi i spremi.", "ok", 4500);
+}
+function planForm(id){
+  const p = id ? PLAN.find(x => x.id === id) : null;
+  list(`${glava("Plan nabave", p ? "Uredi stavku" : "Dodaj u plan nabave")}
+    <div class="sheet-b"><div class="frm">
+      <div class="f full"><label for="pl_n">Naziv</label><input type="text" id="pl_n" value="${esc(p ? p.n : "")}" placeholder="npr. Scurion 1500 Headlamp"></div>
+      <div class="f"><label for="pl_proiz">Proizvođač</label><input type="text" id="pl_proiz" value="${esc(p ? p.proiz : "")}"></div>
+      <div class="f"><label for="pl_model">Model</label><input type="text" id="pl_model" value="${esc(p ? p.model : "")}"></div>
+      <div class="f"><label for="pl_kat">Kategorija</label><select id="pl_kat">${Object.entries(KAT).map(([c, n]) =>
+        `<option value="${esc(c)}" ${p && p.kat === c ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+      <div class="f"><label for="pl_kol">Komada</label><input type="number" id="pl_kol" value="${p ? p.kol : 1}" min="1" max="200" inputmode="numeric"></div>
+      <div class="f"><label for="pl_cij">Cijena po komadu (EUR)</label><input type="number" id="pl_cij" value="${p && p.cijena ? p.cijena : ""}" min="0" step="0.01" inputmode="decimal"></div>
+      <div class="f full"><label for="pl_url">Poveznica na proizvod</label><input type="text" id="pl_url" value="${esc(p ? p.url : "")}" placeholder="https://"></div>
+      <div class="f full"><label for="pl_nap">Napomena</label><input type="text" id="pl_nap" value="${esc(p ? p.nap : "")}" placeholder="npr. za speleo tečaj"></div>
+    </div>
+    <div class="acts"><button class="btn" onclick="spremiPlan(${p ? Number(p.id) : "null"})">Spremi</button>
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+function spremiPlan(id){
+  const naziv = val("pl_n"), kol = Math.round(Number(val("pl_kol")) || 0), cij = val("pl_cij"), url = val("pl_url");
+  if(!naziv){ toast("Upiši naziv.", "warn"); return; }
+  if(kol < 1){ toast("Broj komada mora biti barem 1.", "warn"); return; }
+  if(url && !/^https?:\/\//i.test(url)){ toast("Poveznica mora počinjati s https://", "warn"); return; }
+  const polja = {naziv, proizvodac: val("pl_proiz"), model: val("pl_model"), kat: val("pl_kat") || null, kolicina: kol,
+    cijena: cij === "" ? null : Math.max(0, Number(String(cij).replace(",", ".")) || 0), poveznica: url, napomena: val("pl_nap")};
+  if(!id) polja.dodao = JA ? JA.ime : "";
+  return radnja(() => id ? izmijeni("nabava_plan", "id", id, polja) : upisi("nabava_plan", [polja]), id ? "Spremljeno." : "Dodano u plan nabave.");
+}
+
 function vNabava(){
   const or = jeOruzar(), ord = toOrder(), exp = expAlerts();
-  return `
+  return `${planNabave()}
   <div class="card tbl">
     <div class="ch"><div><h2>Potrošni materijal</h2>
       <p class="sub">Stavka koja padne na minimalnu zalihu ili ispod nje ulazi na listu za nabavu.</p></div>
@@ -2837,6 +3157,7 @@ async function addItem(sljedeci){
   const pregled = p.psa ? val("f_pregled") : "", pregledao = val("f_pregledao") || (JA ? JA.ime : "");
   try{
     await upisi("oprema", ids.map(id => Object.assign({id}, p)));
+    if(UNOS_PLAN){ await izmijeni("nabava_plan", "id", UNOS_PLAN, {status: "STIGLO", promijenjeno: iso(0)}).catch(() => {}); UNOS_PLAN = null; }
     if(pregled) await upisi("pregledi", ids.map(id => ({oprema_id: id, datum: pregled, pregledao, nalaz: "ISPRAVNO", napomena: "Upisano pri unosu."})));
     await ucitaj();
     toast(n === 1 ? prva + " je u inventaru." : komada(n) + " u inventaru, " + ids[0] + " do " + ids[n - 1] + ".", "ok");
@@ -3588,6 +3909,8 @@ function posaljiZahtjevRobe(){
 
 /* ---------- kartica opreme ---------- */
 /* Žigovi pregleda: vijek komada kao obilaznica od proizvodnje do rashoda. Svaki pregled je žig. */
+/* Pregledi kao mjerilo na karti: svaka godina je jedan odsječak, prošle godine su ispunjene.
+   Oznake iznad trake su pregledi (zlatna kad nalaz nije bio ispravan), obrubljena zlatna je sljedeći pregled. */
 function zigovi(i, pregledi){
   const dat = (pregledi || []).map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
     .filter(p => p.t).sort((a, b) => a.t - b.t);
@@ -3596,23 +3919,25 @@ function zigovi(i, pregledi){
   const poc = i.datProiz ? d(i.datProiz) : (dat[0] ? new Date(dat[0].t.getTime() - 60 * DAN) : new Date(TODAY.getTime() - 365 * DAN));
   let kraj = r ? d(r) : new Date(Math.max(TODAY.getTime(), slj ? d(slj).getTime() : 0) + 240 * DAN);
   if(kraj <= poc) kraj = new Date(poc.getTime() + 365 * DAN);
-  const W = 320, x0 = 14, x1 = W - 14;
-  const X = t => x0 + (Math.min(Math.max(t.getTime(), poc.getTime()), kraj.getTime()) - poc.getTime()) / (kraj.getTime() - poc.getTime()) * (x1 - x0);
-  let s = `<line class="os" x1="${x0}" y1="30" x2="${x1}" y2="30"/><line class="put" x1="${x0}" y1="30" x2="${X(TODAY).toFixed(1)}" y2="30"/>`;
-  const g0 = poc.getFullYear(), g1 = kraj.getFullYear(), korak = (g1 - g0) > 12 ? 2 : 1;
-  for(let g = g0 + 1; g <= g1; g += korak){
-    const t = new Date(g, 0, 1); if(t > kraj) break;
-    const x = X(t).toFixed(1);
-    s += `<line class="os" x1="${x}" y1="26" x2="${x}" y2="34"/><text x="${x}" y="50">'${String(g).slice(2)}</text>`;
+  const korak = (kraj.getFullYear() - poc.getFullYear()) > 12 ? 2 : 1;
+  const g0 = poc.getFullYear(); let g1 = Math.max(kraj.getFullYear(), TODAY.getFullYear()) + 1;
+  g1 = g0 + Math.ceil((g1 - g0) / korak) * korak;
+  const W = 320, x0 = 4, x1 = W - 4, Y = 24, H = 9, t0 = new Date(g0, 0, 1).getTime(), t1 = new Date(g1, 0, 1).getTime();
+  const X = t => x0 + (Math.min(Math.max(t.getTime(), t0), t1) - t0) / (t1 - t0) * (x1 - x0);
+  let s = "";
+  for(let g = g0, k = 0; g < g1; g += korak, k++){
+    const a = X(new Date(g, 0, 1)), b = X(new Date(g + korak, 0, 1)), prosla = new Date(g + korak, 0, 1) <= TODAY;
+    s += `<rect class="sg ${prosla ? "p" : "f"}${k % 2}" x="${a.toFixed(1)}" y="${Y}" width="${(b - a).toFixed(1)}" height="${H}"/>`
+      + `<text x="${((a + b) / 2).toFixed(1)}" y="${Y + H + 13}">'${String(g).slice(2)}</text>`;
   }
-  dat.forEach(p => { const x = X(p.t);
-    s += `<circle class="z${p.ok ? "" : " n"}" cx="${x.toFixed(1)}" cy="30" r="6.5"/><path class="kv" d="M${(x - 2.8).toFixed(1)} 30.2l2 2 3.6-4"/>`; });
-  if(slj && i.status !== "RASHODOVANO" && d(slj) <= kraj){
-    const t = d(slj); s += `<circle class="sl${t < TODAY ? " k" : ""}" cx="${X(t).toFixed(1)}" cy="30" r="6.5"/>`;
-  }
-  const xd = X(TODAY), xt = Math.min(Math.max(xd, 18), W - 18);
-  s += `<path class="dn" d="M${(xd - 4).toFixed(1)} 14h8l-4 7z"/><text class="d" x="${xt.toFixed(1)}" y="10">danas</text>`;
-  return `<svg class="zig" viewBox="0 0 ${W} 56" role="img" aria-label="Pregledi kroz vijek opreme">${s}</svg>`;
+  s += `<rect class="okv" x="${x0}" y="${Y}" width="${x1 - x0}" height="${H}"/>`;
+  dat.forEach(p => { const x = X(p.t); s += `<path class="pz${p.ok ? "" : " n"}" d="M${(x - 4).toFixed(1)} ${Y - 9}h8l-4 7z"/>`; });
+  if(slj && i.status !== "RASHODOVANO"){ const t = d(slj), x = X(t);
+    s += `<path class="sl${t < TODAY ? " k" : ""}" d="M${(x - 4.5).toFixed(1)} ${Y - 10}h9l-4.5 8z"/>`; }
+  const xd = X(TODAY);
+  s += `<line class="dn" x1="${xd.toFixed(1)}" y1="${Y - 3}" x2="${xd.toFixed(1)}" y2="${Y + H + 3}"/>`
+    + `<text class="d" x="${Math.min(Math.max(xd, 18), W - 18).toFixed(1)}" y="10">danas</text>`;
+  return `<svg class="zig" viewBox="0 0 ${W} 56" role="img" aria-label="Pregledi kroz vijek opreme, mjerilo u godinama">${s}</svg>`;
 }
 function naZaduznicu(id){
   const i = byId(id); kosDodaj([id]); closeSheet(); render();

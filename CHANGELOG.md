@@ -1,5 +1,16 @@
 # Promjene
 
+## 2026-12-03: novi izgled "Topografska karta" i plan nabave
+
+- Novi izgled: slova Signika (rađena za putokaze i označavanje prostora) i IBM Plex Mono za oznake, smirenija zelena (Lišaj), zlatna samo za pažnju i kote.
+- Stanje je znak iz legende i riječ umjesto pilule. Popisi su redovi s tankim crtama, bez kartica u karticama i bez obojenih traka s lijeve strane.
+- Kartice na vrhu su podcrtani tekst. Zaglavlje je bez okvira, sa zlatnom kotom i tihim izohipsama.
+- Pregledi na kartici opreme prikazani su kao mjerilo na karti, godinu po godinu.
+- Svijetli način služi za jako sunce, tamni ostaje osnovni.
+- Plan nabave na kartici Nabava: oprema koju treba kupiti, s količinom, cijenom i poveznicom. "Stiglo" otvara Unos s već upisanim podacima.
+- Karta: hodnika nema, zid s užadi je u glavnoj prostoriji, garažna vrata su na lijevom zidu.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-12-02: oprema po vrsti spašavanja, roba, nova ploča
 
 - Oprema se može gledati po vrsti spašavanja: tehničko, prva pomoć, transport, speleo, voda, zima, veze, logistika, kompleti, odjeća. Pločica kaže koliko je na mjestu i treba li nešto pregled. Vrsta dolazi iz kategorije, a pojedini komad je može promijeniti.

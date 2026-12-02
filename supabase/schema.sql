@@ -148,6 +148,24 @@ alter table public.oprema add column if not exists mjesto_id text references pub
 alter table public.oprema add column if not exists komplet   text references public.oprema(id);
 alter table public.oprema add column if not exists nabava    date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
+
+-- Plan nabave: oprema koju treba kupiti. Kad stigne, oružar je upisuje u inventar kao novu opremu.
+create table if not exists public.nabava_plan (
+  id           bigint generated always as identity primary key,
+  naziv        text not null check (length(trim(naziv)) > 0),
+  proizvodac   text not null default '',
+  model        text not null default '',
+  kat          text references public.kategorije(kod),
+  vrsta        text references public.vrste(id),
+  kolicina     int not null default 1 check (kolicina > 0),
+  cijena       numeric(10,2) check (cijena is null or cijena >= 0),
+  poveznica    text not null default '',
+  napomena     text not null default '',
+  status       text not null default 'PLANIRANO' check (status in ('PLANIRANO','NARUCENO','STIGLO','ODUSTALO')),
+  dodao        text not null default '',
+  dodano       date not null default ((now() at time zone 'Europe/Zagreb')::date),
+  promijenjeno date
+);
 create index if not exists oprema_komplet on public.oprema(komplet) where komplet is not null;
 create index if not exists oprema_mjesto on public.oprema(mjesto_id);
 
@@ -415,7 +433,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['clanovi','oprema','pregledi','dogadaji','zaduzenja','potrosno','rokovi','zone','kategorije','mjesta',
-                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi'] loop
+                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi','nabava_plan'] loop
     execute format('drop trigger if exists dnevnik_%1$s on public.%1$I', t);
     execute format('create trigger dnevnik_%1$s after insert or update on public.%1$I
                     for each row execute function public.zapisi_dnevnik()', t);
@@ -955,13 +973,14 @@ alter table public.roba_artikli  enable row level security;
 alter table public.roba_zaliha   enable row level security;
 alter table public.roba_izdano   enable row level security;
 alter table public.roba_zahtjevi enable row level security;
+alter table public.nabava_plan   enable row level security;
 
 do $$
 declare t text;
 begin
   -- svi aktivni članovi čitaju opće stanje, oružar upisuje i mijenja
   foreach t in array array['zone','kategorije','oprema','pregledi','dogadaji','potrosno','rokovi','mjesta','postavke','fotografije',
-                           'vrste','roba_artikli','roba_zaliha'] loop
+                           'vrste','roba_artikli','roba_zaliha','nabava_plan'] loop
     execute format('drop policy if exists citanje on public.%I', t);
     execute format('create policy citanje on public.%I for select to authenticated using (public.ja() is not null)', t);
     execute format('drop policy if exists unos on public.%I', t);
@@ -970,7 +989,7 @@ begin
     execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
   end loop;
   -- potrošno, rokovi, mjesta i fotografije smiju se i brisati; oprema se nikad ne briše, nego rashoduje
-  foreach t in array array['potrosno','rokovi','mjesta','fotografije'] loop
+  foreach t in array array['potrosno','rokovi','mjesta','fotografije','nabava_plan'] loop
     execute format('drop policy if exists brisanje on public.%I', t);
     execute format('create policy brisanje on public.%I for delete to authenticated using (public.je_oruzar())', t);
   end loop;
@@ -1006,7 +1025,7 @@ revoke all on all tables in schema public from anon;
 grant usage on schema public to authenticated;
 grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema,
       public.pregledi, public.dogadaji, public.postavke to authenticated;
-grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije to authenticated;
+grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije, public.nabava_plan to authenticated;
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
