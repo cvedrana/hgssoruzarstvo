@@ -1,5 +1,12 @@
 # Promjene
 
+## 2026-12-02: novi izgled i pročelnik
+
+- Novi izgled "Noćna planina": tamnozelena i žuta, bez crvene i plave. Svijetli i tamni način prate postavku uređaja.
+- Na mobitelu donja traka s karticama i velikim gumbom za skeniranje. Ostale kartice, osvježavanje i odjava su pod "Više".
+- Fontovi (Inter, Sora, IBM Plex Mono) su u mapi `fonts/`, bez učitavanja s vanjskih poslužitelja.
+- Nova uloga pročelnik, s istim pravima kao oružar. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-11-26: prava aplikacija
 
 Aplikacija je napisana ispočetka nad pravom bazom (Supabase). Demo sa simuliranim poslužiteljem i izmišljenim podacima je uklonjen.

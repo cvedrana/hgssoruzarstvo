@@ -16,10 +16,13 @@ create table if not exists public.clanovi (
   user_id    uuid unique references auth.users(id) on delete set null,
   email      text not null unique,
   ime        text not null check (length(trim(ime)) > 0),
-  uloga      text not null default 'clan' check (uloga in ('oruzar','clan')),
+  uloga      text not null default 'clan' check (uloga in ('oruzar','procelnik','clan')),
   aktivan    boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- Za bazu postavljenu prije uloge pročelnika.
+alter table public.clanovi drop constraint if exists clanovi_uloga_check;
+alter table public.clanovi add constraint clanovi_uloga_check check (uloga in ('oruzar','procelnik','clan'));
 
 create table if not exists public.zone (
   id         text primary key,
@@ -143,7 +146,7 @@ $$ select id from public.clanovi where user_id = auth.uid() and aktivan $$;
 create or replace function public.je_oruzar() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi
-                  where user_id = auth.uid() and aktivan and uloga = 'oruzar') $$;
+                  where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) $$;
 
 create or replace function public.moje_ime() returns text
 language sql stable security definer set search_path = public as
@@ -223,12 +226,12 @@ drop trigger if exists clanovi_prije on public.clanovi;
 create trigger clanovi_prije before insert or update on public.clanovi
   for each row execute function public.clanovi_prije();
 
--- Uvijek mora ostati barem jedan aktivan oružar, inače nitko ne može upravljati.
+-- Uvijek mora ostati barem jedan aktivan oružar ili pročelnik, inače nitko ne može upravljati.
 create or replace function public.clanovi_poslije() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if not exists (select 1 from public.clanovi where aktivan and uloga = 'oruzar') then
-    raise exception 'Mora ostati barem jedan aktivan oružar.';
+  if not exists (select 1 from public.clanovi where aktivan and uloga in ('oruzar','procelnik')) then
+    raise exception 'Mora ostati barem jedan aktivan oružar ili pročelnik.';
   end if;
   return null;
 end $$;

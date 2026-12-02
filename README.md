@@ -6,7 +6,7 @@ Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive
 
 ## Tko što smije
 
-| | Oružar | Član |
+| | Oružar / pročelnik | Član |
 |---|---|---|
 | Pregled opreme, PSA kartona, zona, potrošnog | da | da |
 | Svoja zaduženja i zahtjevi | da | da |
@@ -16,13 +16,14 @@ Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive
 | Odobravanje zahtjeva, povrat, pregled, rashod | da | ne |
 | Tuđa zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
 
-Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
+Pročelnik ima ista prava kao oružar. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
 
 ## Što je u repozitoriju
 
 | Datoteka | Opis |
 |---|---|
 | `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih biblioteka. |
+| `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
 | `config.js` | Adresa Supabase projekta i javni ključ. Jedino mjesto koje treba urediti. |
 | `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se jednom u Supabase SQL Editoru. |
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
@@ -36,7 +37,7 @@ Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava pro
 - Jedan komad može biti izdan samo jednom osobi. Kad se jedan zahtjev odobri, ostali za isti komad se sami odbijaju.
 - Prijava značajnog događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne može reciklirati.
-- Uvijek mora postojati barem jedan aktivan oružar.
+- Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
 
 ## Popunjavanje inventara
