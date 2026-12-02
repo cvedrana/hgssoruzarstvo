@@ -1,5 +1,13 @@
 # Promjene
 
+## 2026-12-02: engleski nazivi opreme
+
+- Oprema se zove točnim engleskim nazivom proizvoda, kako ga piše proizvođač ili webshop (npr. "Petzl I'D S Descender"). Probni podaci su preimenovani.
+- Pretraga ne gleda kvačice ni padeže. Hrvatske riječi kao kaciga, uže ili spuštalica i dalje pronalaze opremu.
+- U unosu polje Naziv nudi nazive koji već postoje, a odabir popuni proizvođača, model, mjesto i podatke o sigurnosnoj opremi.
+- Ispod naziva se više ne ponavljaju proizvođač i model kad već pišu u nazivu.
+- Strelica padajućih izbornika odmaknuta je od ruba.
+
 ## 2026-12-02: prijedlog preslagivanja
 
 - Nova kartica Preslagivanje: karta danas i prijedlog sa strelicama selidbi, fotografije svakog regala i osam koraka redom.

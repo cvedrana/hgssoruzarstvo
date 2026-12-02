@@ -29,6 +29,7 @@
   --wall:#5D776E; --unit:#FFFFFF; --unit-line:#9FB5AC; --floor:#F8FBF9;
   --scrim:rgba(6,18,14,.55); --shadow:0 1px 2px rgba(15,38,32,.05);
   --r:14px;
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%23587067' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --f-display:"Sora", "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif;
   --f-body:"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --f-mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -49,6 +50,7 @@
     --topo:rgba(85,208,142,.16);
     --wall:#7FA194; --unit:#1A342B; --unit-line:#3F6657; --floor:#0F201A;
     --scrim:rgba(0,0,0,.62); --shadow:none;
+    --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%238CA89E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 *{box-sizing:border-box}
@@ -182,6 +184,10 @@ tfoot td{font-weight:700;border-top:1px solid var(--line);border-bottom:0}
 input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
   font-family:inherit;font-size:13.5px;padding:8px 11px;border:1px solid var(--line);
   border-radius:10px;background:var(--surface);color:var(--ink);max-width:100%}
+/* padajući izbornik: vlastita strelica, odmaknuta od ruba */
+select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:var(--chev);background-repeat:no-repeat;
+  background-position:right 13px center;background-size:12px 8px;cursor:pointer}
+select:disabled{cursor:default;opacity:.7}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
   box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)}
 input[type=file]{font-size:13px;max-width:100%}
@@ -261,6 +267,7 @@ input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex:0 0 
 .zad-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 .zad-h b{font-family:var(--f-display);font-size:14.5px;font-weight:600}
 .zad-h .zs{display:block;font-size:12px;color:var(--muted)}
+.zad-h .red-p{max-width:100%;margin-left:auto}
 .zad-s{display:flex;flex-wrap:wrap;gap:5px}
 .zad-s .it{font-size:12px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:3px 8px;cursor:pointer;color:inherit;font-family:inherit}
 .zad-s .it:hover{border-color:var(--accent)}
@@ -530,6 +537,7 @@ svg.zig{display:block;width:100%;height:auto}
   body{font-size:15px}
   .wrap{padding:10px 12px calc(98px + env(safe-area-inset-bottom, 0px))}
   input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{font-size:16px;padding:10px 12px}
+  select{padding-right:38px;background-position:right 14px center}
   .btn{padding:11px 18px;font-size:14px}
   .btn.sm{padding:8px 14px;font-size:13px}
 
@@ -585,7 +593,7 @@ svg.zig{display:block;width:100%;height:auto}
   #view tbody tr.s-warn{border-left-color:var(--warn-fg)}
   #view tbody tr.s-bad{border-left-color:var(--crit)}
   #view tbody tr:hover{background:var(--surface2)}
-  #view td{padding:0;border:0;min-width:0;text-align:left !important}
+  #view td{padding:0;border:0;min-width:0;text-align:left !important;overflow-wrap:anywhere}
   #view td[data-l]::before{content:attr(data-l);display:block;font-size:10px;font-weight:600;
     text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:1px}
   #view td.c-id{grid-row:1;grid-column:1;color:var(--muted);align-self:center}
@@ -1399,7 +1407,7 @@ function render(){
   el("hja").textContent = JA ? (JA.ime + " · " + (KAO_CLAN ? "pogled člana" : (ULOGE[JA.uloga] || "član"))) : "";
   el("hmeni").textContent = JA ? JA.ime.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase() : "";
   el("probni").innerHTML = POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
-    <span>Oprema, članovi i zadužnice ovdje su izmišljeni radi isprobavanja. ${pravaOruzara() ? "Brišu se u izborniku, kad krene pravi unos." : ""}</span></div>` : "";
+    <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "";
   el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, karta: vKarta, zaduznice: vZad, pregledi: vPregledi, nabava: vNabava,
     naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje})[TAB]();
   ukrasi();
@@ -1643,16 +1651,32 @@ function vPlocaClan(){
 const segOprema = () => `<div class="seg" role="group" aria-label="Prikaz opreme">
   <button class="${TAB === "oprema" ? "on" : ""}" onclick="go('oprema')">Popis</button>
   <button class="${TAB === "karta" ? "on" : ""}" onclick="go('karta')">Karta</button></div>`;
+/* Pretraga ne gleda kvačice ni padeže: svaka riječ upita mora se naći u oznaci, nazivu, proizvođaču, modelu,
+   mjestu ili kategoriji. Nazivi opreme su engleski, pa hrvatske riječi za vrstu opreme vode do kategorije. */
+const bezKvacica = s => String(s || "").toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/\p{M}/gu, "");
+const KAT_RIJECI = {UZE: "uže užad konop", KAR: "karabiner", OSI: "spuštalica penjalica sprava blokant", KOL: "kolotur",
+  POJ: "pojas trokut", TRA: "traka gurtna petlja", KAC: "kaciga šljem", SID: "sidrište pločica zaštita ruba štitnik", RAS: "lampa svjetiljka čeona",
+  AKI: "akija nosila", IMO: "imobilizacija udlaga ovratnik madrac daska nosila", PPO: "prva pomoć defibrilator kisik tlakomjer oksimetar ruksak",
+  VOD: "voda odijelo prsluk čizme rukavice kaciga vreća", ZIM: "zima skije štapovi cepin dereze", VOZ: "vozilo quad prikolica lanci",
+  KOM: "radio stanica gps računalo fotoaparat", ALA: "alat ljestve bušilica dizalica kompresor usisavač vitlo",
+  ELE: "struja kabel punjač reflektor grijalica", KAM: "kutija vreća cerada", ODJ: "odjeća jakna kapa majica kaciga", KPL: "komplet torba ruksak"};
+/* Proizvođač i model ispod naziva, osim onoga što već piše u nazivu (npr. "Petzl Vertex Helmet"). */
+const bezPonavljanja = i => { const nz = bezKvacica(i.naziv); return [i.proiz, i.model].filter(x => x && !nz.includes(bezKvacica(x))).join(" "); };
+const rijeciUpita = q => bezKvacica(q).split(/\s+/).filter(Boolean);
+function odgovaraUpitu(i, rijeci){
+  const mj = mjOd(i.mjId);
+  const h = bezKvacica([i.id, i.naziv, i.proiz, i.model, i.mjesto, mj ? mj.n : "", KAT[i.kat], KAT_RIJECI[i.kat]].join(" "));
+  return rijeci.every(w => h.includes(w) || (w.length >= 5 && (h.includes(w.slice(0, -1)) || h.includes(w.slice(0, -2)))));
+}
 function filtrirana(bezKat){
-  const q = filt.q.trim().toLowerCase();
+  const q = filt.q.trim().toLowerCase(), rijeci = rijeciUpita(q);
   return S.items.filter(i => {
     if(filt.zona && i.zona !== filt.zona) return false;
     if(!bezKat && filt.kat && i.kat !== filt.kat) return false;
     if(filt.status ? i.status !== filt.status : i.status === "RASHODOVANO") return false;
     if(filt.dost && zapreka(i)) return false;
     if(i.komplet && !q) return false;
-    if(q){ const mj = mjOd(i.mjId);
-      if(!((i.id + " " + i.naziv + " " + (i.proiz || "") + " " + (i.model || "") + " " + (i.mjesto || "") + " " + (mj ? mj.n : "") + " " + (KAT[i.kat] || "")).toLowerCase().includes(q))) return false; }
+    if(rijeci.length && !odgovaraUpitu(i, rijeci)) return false;
     return true; });
 }
 const kodKoga = i => { const v = S.vani[i.id]; return v ? "kod: " + v.clan + (v.trajno ? ", trajno" : ", do " + fmt(v.rok)) : ""; };
@@ -1668,7 +1692,7 @@ function redGrupe(g, opc){
     pill = `<span class="pill p-mute">${tu === g.n ? "Na mjestu" : tu + " od " + g.n + " na mjestu"}</span>`;
   }
   if(lose) pill += psaPill(lose);
-  const pm = [i.proiz, i.model].filter(Boolean).join(" ");
+  const pm = bezPonavljanja(i);
   const dj = g.n === 1 ? (DJECA[i.id] || []).length : 0;
   const gdje = opc && opc.bezMjesta ? (i.mjesto || "") : gdjeTekst(i, 1);
   const pod = [g.n === 1 ? i.id : "", dj ? "komplet, " + komada(dj) : "", pm, gdje, g.n === 1 ? kodKoga(i) : ""].filter(Boolean).join(" · ");
@@ -1700,7 +1724,7 @@ function vOprema(){
     <div class="bar">
       <label class="sw"><input type="checkbox" ${filt.dost ? "checked" : ""} onchange="filt.dost=this.checked;render()">Samo dostupno</label>
       <select onchange="filt.zona=this.value;render()" aria-label="Zona">${zoneOpcije(filt.zona, "Sve zone")}</select>
-      ${or ? `<select onchange="filt.status=this.value;render()" aria-label="Status"><option value="">Sve osim rashodovanog</option>
+      ${or ? `<select onchange="filt.status=this.value;render()" aria-label="Status"><option value="">Bez rashodovanog</option>
         ${STATUSI.map(s => `<option value="${s}" ${filt.status === s ? "selected" : ""}>${STATUS_NAZIV[s]}</option>`).join("")}</select>` : ""}
       ${imaFiltar ? `<button class="btn alt sm" onclick="filt={q:'',zona:'',kat:'',status:'',dost:false};render()">Poništi filtre</button>` : ""}
       <span style="flex:1"></span>
@@ -2215,7 +2239,7 @@ function vPregledi(){
     ${list.map(({i, s}) => { const r = rashod(i), sp = sljPregled(i);
       return `<tr class="click" onclick="openItem('${esc(i.id)}')">
       <td class="mono">${esc(i.id)}</td>
-      <td><div class="tname">${esc(i.naziv)}</div>${i.proiz ? `<div class="tsub">${esc(i.proiz)}</div>` : ""}</td>
+      <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
       <td class="tsub">${esc(gdjeTekst(i, 1))}</td>
       <td>${i.datProiz ? fmt(i.datProiz) : (i.vijek ? `<span class="pill p-bad">nedostaje</span>` : `<span class="tsub">-</span>`)}</td>
       <td>${r ? fmt(r) : `<span class="tsub">${i.vijek ? "-" : "metal, bez roka"}</span>`}</td>
@@ -2447,6 +2471,7 @@ function poljaOpreme(i){
   const kat = i ? i.kat : (Object.keys(KAT)[0] || ""), psa = i ? i.psa : !!KATPSA[kat];
   const kompleti = S.items.filter(x => x.status !== "RASHODOVANO" && !x.komplet && (!i || x.id !== i.id) && (jeKomplet(x) || x.kat === "KPL"));
   const detalji = [...new Set(S.items.map(x => x.mjesto).filter(Boolean))].sort((a, b) => a.localeCompare(b, "hr"));
+  const nazivi = [...new Set(S.items.filter(x => x.status !== "RASHODOVANO" && x.kat !== "KPL").map(x => x.naziv))].sort((a, b) => a.localeCompare(b, "en"));
   return `<div class="frm">
       <div class="f"><label for="f_kat">Kategorija</label>
         <select id="f_kat" ${i ? "" : `onchange="promjenaKategorije(this.value)"`}>
@@ -2454,7 +2479,10 @@ function poljaOpreme(i){
       <div class="f"><label for="f_id">Oznaka</label><input type="text" id="f_id" value="${esc(i ? i.id : nextId(kat))}" ${i ? "disabled" : ""}
         autocapitalize="characters" spellcheck="false">
         <div class="hint">${i ? "Oznaka se ne mijenja." : "Predlaže se sama. Broj se nikad ne koristi dvaput."}</div></div>
-      <div class="f full"><label for="f_naziv">Naziv</label><input type="text" id="f_naziv" value="${esc(i ? i.naziv : "")}" placeholder="npr. Statičko uže 10,5 mm, 60 m"></div>
+      <div class="f full"><label for="f_naziv">Naziv</label><input type="text" id="f_naziv" list="f_nazivi" value="${esc(i ? i.naziv : "")}"
+        placeholder="npr. Petzl I'D S Descender" autocomplete="off" ${i ? "" : `onchange="premaNazivu(this.value)"`}>
+        <datalist id="f_nazivi">${nazivi.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+        <div class="hint">Točan naziv proizvoda na engleskom, kako ga piše proizvođač ili webshop. Ponuđeni su nazivi koji već postoje${i ? "" : ", a odabir popuni ostala polja"}.</div></div>
       <div class="f"><label for="f_proiz">Proizvođač</label><input type="text" id="f_proiz" value="${esc(i ? i.proiz : "")}"></div>
       <div class="f"><label for="f_model">Model</label><input type="text" id="f_model" value="${esc(i ? i.model : "")}"></div>
       <div class="f"><label for="f_mj">Gdje živi</label><select id="f_mj">${mjestoOpcije(i)}</select></div>
@@ -2484,6 +2512,23 @@ function poljaOpreme(i){
     <div class="frm" style="margin-top:12px">
       <div class="f full"><label for="f_nap">Napomena</label><input type="text" id="f_nap" value="${esc(i ? i.nap : "")}"></div>
     </div>`;
+}
+/* Odabir naziva koji već postoji popuni ono što je o tom proizvodu poznato. Upisano se ne dira. */
+function premaNazivu(n){
+  const uzor = S.items.filter(x => x.naziv === n && x.status !== "RASHODOVANO").sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+  if(!uzor) return;
+  if(KAT[uzor.kat] && val("f_kat") !== uzor.kat){ el("f_kat").value = uzor.kat; promjenaKategorije(uzor.kat); }
+  if(!val("f_proiz")) el("f_proiz").value = uzor.proiz || "";
+  if(!val("f_model")) el("f_model").value = uzor.model || "";
+  if(!Number(val("f_vrij")) && uzor.vrijednost) el("f_vrij").value = uzor.vrijednost;
+  el("f_psa").value = uzor.psa ? "da" : "ne"; el("psafields").style.display = uzor.psa ? "grid" : "none";
+  if(uzor.psa){ el("f_vijek").value = uzor.vijek || 0; if(!val("f_norma")) el("f_norma").value = uzor.norma || ""; }
+  if(!val("f_mjesto")){
+    const v = uzor.mjId ? "m:" + uzor.mjId : "z:" + uzor.zona;
+    if([...el("f_mj").options].some(o => o.value === v)) el("f_mj").value = v;
+    el("f_mjesto").value = uzor.mjesto || "";
+  }
+  toast("Popunjeno prema " + uzor.id + ". Provjeri prije spremanja.", "ok", 3000);
 }
 function promjenaKategorije(k){
   el("f_id").value = nextId(k);
@@ -2693,7 +2738,7 @@ function vClanovi(){
     <table><thead><tr><th>Ime</th><th>E-pošta</th><th>Uloga</th><th class="num">Zaduženo</th><th>Status</th><th></th></tr></thead><tbody>
     ${CL.map(c => `<tr class="click" onclick="clanKarton('${esc(c.id)}')"><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
       <td>${ULOGE[c.uloga] || "član"}</td><td class="num">${poC[c.id] || 0}</td>
-      <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "Isključen" : c.user_id ? "Aktivan" : "Još se nije prijavio"}</span></td>
+      <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "Isključen" : c.user_id ? "Aktivan" : "Još bez prijave"}</span></td>
       <td style="text-align:right"><button class="btn sm alt" onclick="event.stopPropagation();clanForm('${esc(c.id)}')">Uredi</button></td></tr>`).join("")}
     </tbody></table>
   </div>

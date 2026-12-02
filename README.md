@@ -61,6 +61,7 @@ Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice n
 
 ## Popunjavanje inventara
 
+- **Nazivi:** točan engleski naziv proizvoda, kako ga piše proizvođač ili webshop: marka, model i vrsta, a varijanta iza zareza (npr. "Edelrid Performance Static 10.5 mm, 100 m"). Unos nudi nazive koji već postoje.
 - **Komad po komad:** kartica Unos. Za više jednakih komada upiše se koliko ih je, a oznake se dodjeljuju redom.
 - **Odjednom:** kartica Unos, "Uvoz iz tablice". Preuzmi predložak, popuni ga u Excelu ili Google tablicama, spremi kao CSV i učitaj. Aplikacija prije uvoza pokaže koji se redovi preskaču i zašto.
 
