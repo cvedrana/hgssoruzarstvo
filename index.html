@@ -2015,6 +2015,7 @@ function vPlocaOruzar(){
   const chips = [kas ? chip(brojRijec(kas, "povrat kasni", "povrata kasne", "povrata kasni"), 1) : "",
     zah ? chip(brojRijec(zah, "zadužnica", "zadužnice", "zadužnica")) : "",
     sig ? chip(brojRijec(sig, "pregled", "pregleda", "pregleda"), 1) : "",
+    jeProcelnik() && PLAN.some(p => p.status === "CEKA") ? chip(brojRijec(PLAN.filter(p => p.status === "CEKA").length, "zahtjev za nabavu", "zahtjeva za nabavu", "zahtjeva za nabavu"), 1) : "",
     sp.ima ? (sp.prob.length ? chip("Zona 0 nije spremna", 1) : `<span class="hchip ok">Zona 0 je spremna</span>`) : ""].join("");
   return `<div class="hero ${P.some(p => p.hitno) ? "upoz" : ""}">${izohipse(11, [[500, 50, 11, 12, 17], [60, 210, 7, 16, 18]])}
       <div class="hm"><div class="k">${esc(danasTekst())}</div>
@@ -2785,7 +2786,7 @@ function planNabave(){
   </div>`;
 }
 function planRadnje(id){
-  const p = PLAN.find(x => x.id === id); if(!p) return;
+  const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
   const g = [];
   if(p.status === "ODOBRENO" || p.status === "NARUCENO") g.push(`<button class="btn" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>`);
   if(p.status === "ODOBRENO") g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'NARUCENO')">Naručeno</button>`);
@@ -2806,7 +2807,7 @@ function odluciNabavu(id, odobri, odgovor){
     odobri ? "Zahtjev je odobren. Oružar ga može naručiti." : "Zahtjev je odbijen.");
 }
 function odbijNabavuForm(id){
-  const p = PLAN.find(x => x.id === id); if(!p) return;
+  const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
   list(`${glava("Zahtjev za nabavu", "Odbij: " + p.n)}
     <div class="sheet-b"><div class="frm"><div class="f full"><label for="nb_odg">Obrazloženje za oružara</label>
       <input type="text" id="nb_odg" placeholder="npr. pričekati proljetni proračun"></div></div>
@@ -2815,7 +2816,7 @@ function odbijNabavuForm(id){
 }
 /* Stiglo: otvara Unos s podacima iz zahtjeva. Zahtjev se zatvara tek kad se oprema spremi. */
 function planStiglo(id){
-  const p = PLAN.find(x => x.id === id); if(!p) return;
+  const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
   UNOS_PLAN = id; closeSheet(); go("novo");
   if(p.kat && KAT[p.kat]){ el("f_kat").value = p.kat; promjenaKategorije(p.kat); }
   el("f_naziv").value = p.n; el("f_proiz").value = p.proiz; el("f_model").value = p.model;
@@ -2825,7 +2826,7 @@ function planStiglo(id){
   toast("Podaci su preneseni iz zahtjeva za nabavu. Odaberi gdje živi i spremi.", "ok", 4500);
 }
 function planForm(id){
-  const p = id ? PLAN.find(x => x.id === id) : null;
+  const p = id ? PLAN.find(x => x.id === Number(id)) : null;
   list(`${glava("Zahtjev za nabavu", p ? (p.status === "ODBIJENO" ? "Ispravi i pošalji ponovno" : "Uredi zahtjev") : "Novi zahtjev za nabavu")}
     <div class="sheet-b">
       ${p && p.odgovor ? `<div class="note w"><b>Pročelnik:</b> ${esc(p.odgovor)}</div>` : ""}
@@ -2844,7 +2845,7 @@ function planForm(id){
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiPlan(id){
-  const p = id ? PLAN.find(x => x.id === id) : null;
+  const p = id ? PLAN.find(x => x.id === Number(id)) : null;
   const naziv = val("pl_n"), kol = Math.round(Number(val("pl_kol")) || 0), cij = val("pl_cij"), url = val("pl_url");
   if(!naziv){ toast("Upiši naziv.", "warn"); return; }
   if(kol < 1){ toast("Broj komada mora biti barem 1.", "warn"); return; }
