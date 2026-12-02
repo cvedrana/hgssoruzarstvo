@@ -1,28 +1,16 @@
 # Promjene
 
-## 2026-11-26
+## 2026-11-26: prava aplikacija
 
-### Dizajn
-- Prikaz prilagođen mobitelu: tablice su kartice, zaglavlje je kompaktno, kartice ostaju pri vrhu dok se lista.
-- Kartica komada otvara se odozdo, s gumbima uvijek uz dno.
-- "Zahtijeva radnju" grupirano po vrsti posla, bez dvostrukih redaka.
-- Pločice s brojkama vode na pripadnu karticu.
-- Zone imaju natpis "Ne ide ovdje" ili "Pravilo zone".
+Aplikacija je napisana ispočetka nad pravom bazom (Supabase). Demo sa simuliranim poslužiteljem i izmišljenim podacima je uklonjen.
 
-### Funkcionalnost
-- Početni ekran za člana: "Moja zaduženja". Popis poslova i vrijednost opreme vidi samo oružar.
-- Skeniranje QR koda kamerom (gdje preglednik ima ugrađeni čitač).
-- Povijest na kartici komada: događaji, pregledi, zaduženja.
-- Povrat iz tablice otvara obrazac sa stanjem pri povratu.
-- Rashod traži potvrdu.
+- Zajednička baza za sve članove, s pravima pristupa koja provodi sama baza.
+- Prijava poveznicom na e-poštu, uz kod kao rezervu. Pristup imaju samo članovi s popisa.
+- Dvije uloge: oružar (unos, izmjene, odluke) i član (pregled, svoja zaduženja, zahtjevi).
+- Član šalje zahtjev za opremu, oružar odobrava ili odbija uz obrazloženje.
+- Inventar kreće prazan. Unos komad po komad, "Spremi i dodaj sljedeći" i uvoz iz CSV-a s provjerom redova.
+- Uređivanje opreme, potrošnog materijala, rokova trajanja i zona.
+- Upravljanje članovima i dnevnik promjena.
+- QR na naljepnici je poveznica na karticu opreme, pa radi i s običnom kamerom mobitela.
 
-### Ispravci
-- Unos nove PSA opreme sada sprema zadnji pregled i tko ga je obavio.
-- Predložena oznaka pri unosu uzima najveći postojeći broj plus jedan.
-- Rok zaduženja ne može biti u prošlosti.
-- Tražilica ne gubi kursor tijekom tipkanja.
-- "Naručiti 0" zamijenjeno s "Na minimumu".
-- Brojač na Ploči ne broji isti komad dvaput.
-
-## 2026-07-26
-- Prva verzija dema.
+Provjereno prije objave: 60 provjera pravila i prava pristupa na lokalnoj bazi te 46 provjera cijelog toka kroz sučelje (prijava, unos, uvoz, zahtjev, odobrenje, povrat, karantena, istek sesije). Nije provjereno na stvarnom Supabase projektu, jer on još ne postoji.

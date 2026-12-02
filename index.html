@@ -1,20 +1,13 @@
 <!DOCTYPE html>
-<script type="application/json" id="cowork-artifact-meta">
-{
-  "name": "Hgss Zb Oruzarna",
-  "schemaVersion": 1,
-  "description": "Demo prave aplikacije za oružarnu HGSS Zlatar Bistrica. Isto sučelje i ista poslovna pravila kao poslužitelj, samo je poslužitelj simuliran u pregledniku. Traka na vrhu omogućuje prebacivanje između uloge oružara i člana te isključivanje mreže, da se vidi red čekanja i sinkronizacija. Podaci ostaju lokalno, gumb Vrati na početak briše sve promjene."
-}
-</script>
 <html lang="hr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oružarna HGSS Zlatar Bistrica: demo</title>
+<title>Oružarna HGSS Zlatar Bistrica</title>
 <meta name="theme-color" content="#1F3B5C">
+<meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-
 <style>
 :root{
   color-scheme: light;
@@ -173,20 +166,6 @@ input[type=text]:focus,select:focus,input[type=date]:focus,input[type=number]:fo
 .prijava-alt a{color:var(--muted);text-decoration:underline}
 .prijava-alt a:hover{color:var(--navy)}
 .hja{cursor:default;opacity:.85}
-.demotraka{position:sticky;top:0;z-index:60;background:#2B2118;color:#F5E9DC;
-  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  padding:8px 14px;font-size:12px;border-bottom:2px solid #C0392B}
-.dt-znak{background:#C0392B;color:#fff;font-weight:800;letter-spacing:1px;
-  padding:2px 8px;border-radius:4px;font-size:10.5px}
-.dt-txt{opacity:.8}
-.dt-raz{flex:1;min-width:8px}
-.dt-pol{display:flex;align-items:center;gap:6px;opacity:.9}
-.dt-pol select{font-size:12px;padding:3px 6px;border-radius:5px;
-  border:1px solid #5A4636;background:#3B2E22;color:#F5E9DC}
-.dt-gumb{background:#3B2E22;color:#F5E9DC;border:1px solid #5A4636;
-  padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;font-family:inherit}
-.dt-gumb:hover{background:#4A3A2B}
-.dt-gumb.dt-off{background:#C0392B;border-color:#C0392B;color:#fff;font-weight:700}
 .toasti{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;
   display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;
   width:calc(100% - 32px);max-width:440px}
@@ -201,7 +180,7 @@ input[type=text]:focus,select:focus,input[type=date]:focus,input[type=number]:fo
 .hmreza-lose{background:rgba(255,120,110,.32);border-color:rgba(255,140,130,.58);font-weight:700}
 .foot{text-align:center;font-size:11.5px;color:var(--muted);padding:16px 0 26px}
 
-/* ================= dizajn v2 ================= */
+
 body{font-size:14.5px}
 .card,.kpi{box-shadow:0 1px 2px rgba(22,32,43,.04)}
 .card{border-radius:12px;overflow-x:auto}
@@ -260,14 +239,6 @@ nav button{border-radius:999px;padding:8px 16px}
   input[type=text],input[type=date],input[type=number],select,textarea{font-size:16px;padding:9px 11px}
   .btn{padding:10px 16px;font-size:14px}
   .btn.sm{padding:8px 14px;font-size:13px}
-
-  /* demo traka: jedan kompaktan red, ne lijepi se */
-  .demotraka{position:static;padding:6px 10px;gap:6px}
-  .dt-txt,.dt-pol-t{display:none}
-  .dt-raz{display:none}
-  .dt-pol{flex:1 1 130px;min-width:0}
-  .dt-pol select{font-size:12px;padding:5px 6px;width:100%;min-width:0}
-  .dt-gumb{padding:5px 8px;white-space:nowrap}
 
   header{padding:12px;gap:10px}
   header p{display:none}
@@ -369,10 +340,27 @@ body:has(.ov.on){overflow:hidden}
     column-gap:2.5mm;row-gap:0;justify-content:start}
   .plab{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* zahtjevi */
+.zrow{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid #EEF1F5;
+  border-left:3px solid #D8901A;background:var(--surface)}
+.zrow:last-child{border-bottom:0}
+.zrow-m{flex:1;min-width:0;cursor:pointer}
+.zrow-a{display:flex;gap:6px;flex:0 0 auto}
+.card > .btn{margin:2px 6px 2px 0}
+input[type=email]{font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+input[type=file]{font-size:13px;max-width:100%}
+input:disabled{background:var(--surface2);color:var(--muted)}
+@media screen and (max-width:720px){
+  .zrow{flex-wrap:wrap}
+  .zrow-m{flex:1 1 100%}
+  .zrow-a{flex:1 1 100%}
+  .zrow-a .btn{flex:1}
+  input[type=email]{font-size:16px;padding:9px 11px}
+}
 </style>
 </head>
 <body>
-<div id="demotraka" class="demotraka"></div>
 <div id="prijava" class="prijava-ov"></div>
 <div id="app" style="display:none"><div class="wrap">
 
@@ -385,8 +373,7 @@ body:has(.ov.on){overflow:hidden}
   <div class="hspace"></div>
   <div class="hbtns">
     <button class="hbtn hscan" onclick="scanPrompt()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/></svg>Skeniraj / unesi oznaku</button>
-    <button class="hbtn" onclick="izvozDemo()">Izvoz</button>
-    <button class="hbtn" id="hmreza" onclick="panelMreze()"></button>
+    <button class="hbtn" id="hosv" onclick="rucnoOsvjezi()">Osvježi</button>
     <span class="hbtn hja" id="hja"></span>
     <button class="hbtn" onclick="odjava()">Odjava</button>
   </div>
@@ -396,643 +383,245 @@ body:has(.ov.on){overflow:hidden}
 <div id="view"></div>
 
 <div class="foot">
-  Demo aplikacije za oružarnu. U pravoj aplikaciji podaci su na zajedničkom poslužitelju stanice.<br>
-  Svaka promjena zapisuje se u dnevnik s imenom i vremenom.
+  Oružarna HGSS Zlatar Bistrica. Svaka promjena zapisuje se u dnevnik s imenom i vremenom.
 </div>
 </div>
 
 </div>
 <div class="ov" id="ov" onclick="if(event.target===this)closeSheet()">
-  <div class="sheet" id="sheet"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 </div>
 
+<script src="config.js"></script>
 <script>
 "use strict";
 
-const TODAY=new Date(new Date().toDateString());
-const d=s=>s?new Date(s+"T00:00:00"):null;
-const days=(a,b)=>Math.round((a-b)/86400000);
-const fmt=x=>x?new Date(x+"T00:00:00").toLocaleDateString("hr-HR",{day:"2-digit",month:"2-digit",year:"numeric"}):"-";
-const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const addM=(iso,m)=>{if(!iso)return null;const x=d(iso);const uk=x.getMonth()+m, g=x.getFullYear()+Math.floor(uk/12), mj=((uk%12)+12)%12;const pr=(g%4===0&&(g%100!==0||g%400===0));const uMj=[31,pr?29:28,31,30,31,30,31,31,30,31,30,31][mj];return isoLok(new Date(g, mj, Math.min(x.getDate(), uMj)));};
-
-
-
-
-
-
-
-
 /* =====================================================================
-   DEMO: poslužitelj simuliran u pregledniku.
-   Ista pravila kao pravi poslužitelj u app/main.py. Podaci se čuvaju
-   lokalno i vraćaju gumbom "Vrati na početak".
+   Oružarna HGSS Zlatar Bistrica
+   Aplikacija je statična stranica. Podaci, prijava i pravila žive u
+   Supabase projektu (vidi supabase/schema.sql). Ovdje nema tajni:
+   ključ u config.js je javni, a pristup podacima brani baza (RLS).
    ===================================================================== */
-const SJEME = {"oprema": [{"id": "ZB-UZE-001", "kat": "UZE", "naziv": "Statičko uže 10.5 mm, 100 m", "proizvodac": "Beal", "model": "Industrie", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P1", "status": "NA STANJU", "psa": 1, "norma": "EN 1891 A", "dat_proiz": "2021-01-15", "dat_nabave": null, "prva_uporaba": "2021-06-14", "vijek": 10, "vrijednost": 340, "napomena": ""}, {"id": "ZB-UZE-002", "kat": "UZE", "naziv": "Statičko uže 10.5 mm, 60 m", "proizvodac": "Beal", "model": "Industrie", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P1", "status": "NA STANJU", "psa": 1, "norma": "EN 1891 A", "dat_proiz": "2021-10-09", "dat_nabave": null, "prva_uporaba": "2022-03-08", "vijek": 10, "vrijednost": 210, "napomena": ""}, {"id": "ZB-UZE-003", "kat": "UZE", "naziv": "Statičko uže 10.5 mm, 30 m", "proizvodac": "Tendon", "model": "Static 10.5", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P2", "status": "NA STANJU", "psa": 1, "norma": "EN 1891 A", "dat_proiz": "2018-11-23", "dat_nabave": null, "prva_uporaba": "2019-04-22", "vijek": 10, "vrijednost": 120, "napomena": ""}, {"id": "ZB-UZE-004", "kat": "UZE", "naziv": "Plavo uže, duljina nepoznata", "proizvodac": "", "model": "", "serijski": "", "zona": "Z2", "mjesto": "Z2-R1-P1", "status": "KARANTENA", "psa": 1, "norma": "?", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 10, "vrijednost": 0, "napomena": "Nađeno u hrpi na polici, bez oznake i bez povijesti. Ne koristiti dok se ne utvrdi porijeklo."}, {"id": "ZB-UZE-005", "kat": "UZE", "naziv": "Polustatičko uže 11 mm, 50 m", "proizvodac": "Edelrid", "model": "", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P2", "status": "NA STANJU", "psa": 1, "norma": "EN 1891 A", "dat_proiz": "2024-01-01", "dat_nabave": null, "prva_uporaba": "2024-05-30", "vijek": 10, "vrijednost": 190, "napomena": ""}, {"id": "ZB-POJ-001", "kat": "POJ", "naziv": "Pojas za spašavanje", "proizvodac": "Petzl", "model": "Avao Bod", "serijski": "", "zona": "Z1", "mjesto": "Z1-R2-P1", "status": "NA STANJU", "psa": 1, "norma": "EN 361 / EN 813", "dat_proiz": "2020-06-06", "dat_nabave": null, "prva_uporaba": "2020-11-03", "vijek": 10, "vrijednost": 230, "napomena": ""}, {"id": "ZB-POJ-002", "kat": "POJ", "naziv": "Pojas za spašavanje", "proizvodac": "Petzl", "model": "Avao Bod", "serijski": "", "zona": "Z1", "mjesto": "Z1-R2-P1", "status": "NA STANJU", "psa": 1, "norma": "EN 361 / EN 813", "dat_proiz": "2022-09-22", "dat_nabave": null, "prva_uporaba": "2023-02-19", "vijek": 10, "vrijednost": 230, "napomena": ""}, {"id": "ZB-KAR-001", "kat": "KAR", "naziv": "Karabiner HMS s navojem", "proizvodac": "Petzl", "model": "William", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P3", "status": "NA STANJU", "psa": 1, "norma": "EN 12275", "dat_proiz": "2022-02-02", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 24, "napomena": ""}, {"id": "ZB-KAR-002", "kat": "KAR", "naziv": "Karabiner HMS s navojem", "proizvodac": "Petzl", "model": "William", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P3", "status": "NA STANJU", "psa": 1, "norma": "EN 12275", "dat_proiz": "2022-02-02", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 24, "napomena": ""}, {"id": "ZB-KAR-003", "kat": "KAR", "naziv": "Karabiner ovalni", "proizvodac": "Petzl", "model": "OK", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P3", "status": "NA STANJU", "psa": 1, "norma": "EN 12275", "dat_proiz": "2020-12-13", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 19, "napomena": ""}, {"id": "ZB-KAR-004", "kat": "KAR", "naziv": "Karabiner ovalni", "proizvodac": "Petzl", "model": "OK", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P3", "status": "NA STANJU", "psa": 1, "norma": "EN 12275", "dat_proiz": "2020-12-13", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 19, "napomena": ""}, {"id": "ZB-KOL-001", "kat": "KOL", "naziv": "Kolotura jednostruka", "proizvodac": "Petzl", "model": "Rescue", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P4", "status": "NA STANJU", "psa": 1, "norma": "EN 12278", "dat_proiz": "2022-05-03", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 78, "napomena": ""}, {"id": "ZB-KOL-002", "kat": "KOL", "naziv": "Kolotura dvostruka", "proizvodac": "Petzl", "model": "Tandem", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P4", "status": "NA STANJU", "psa": 1, "norma": "EN 12278", "dat_proiz": "2022-05-03", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 95, "napomena": ""}, {"id": "ZB-OSI-001", "kat": "OSI", "naziv": "Spuštalica", "proizvodac": "Petzl", "model": "I'D S", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P4", "status": "NA STANJU", "psa": 1, "norma": "EN 12841 C", "dat_proiz": "2023-01-07", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 290, "napomena": ""}, {"id": "ZB-OSI-002", "kat": "OSI", "naziv": "Penjalica prsna", "proizvodac": "Petzl", "model": "Croll", "serijski": "", "zona": "Z1", "mjesto": "Z1-R1-P4", "status": "NA STANJU", "psa": 1, "norma": "EN 12841 B", "dat_proiz": "2020-03-19", "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 75, "napomena": ""}, {"id": "ZB-TRA-001", "kat": "TRA", "naziv": "Traka 120 cm, žuta", "proizvodac": "Petzl", "model": "", "serijski": "", "zona": "Z1", "mjesto": "Z1-R2-P2", "status": "NA STANJU", "psa": 1, "norma": "EN 566", "dat_proiz": "2015-11-20", "dat_nabave": null, "prva_uporaba": "2016-03-11", "vijek": 10, "vrijednost": 16, "napomena": "Provjeriti, prema datumu proizvodnje rok je istekao."}, {"id": "ZB-TRA-002", "kat": "TRA", "naziv": "Traka 150 cm, plava", "proizvodac": "Petzl", "model": "", "serijski": "", "zona": "Z1", "mjesto": "Z1-R2-P2", "status": "NA STANJU", "psa": 1, "norma": "EN 566", "dat_proiz": "2020-10-06", "dat_nabave": null, "prva_uporaba": "2021-03-11", "vijek": 10, "vrijednost": 18, "napomena": ""}, {"id": "ZB-TRA-003", "kat": "TRA", "naziv": "Traka 200 cm, zelena", "proizvodac": "Petzl", "model": "", "serijski": "", "zona": "Z1", "mjesto": "Z1-R2-P2", "status": "NA STANJU", "psa": 1, "norma": "EN 566", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": "2018-05-04", "vijek": 10, "vrijednost": 20, "napomena": "Nedostaje datum proizvodnje, bez njega se rok ne može odrediti."}, {"id": "ZB-KAC-001", "kat": "KAC", "naziv": "Kaciga za spašavanje, crvena", "proizvodac": "Petzl", "model": "Vertex", "serijski": "", "zona": "Z3", "mjesto": "Z3-R1-P1", "status": "NA STANJU", "psa": 1, "norma": "EN 12492", "dat_proiz": "2021-08-23", "dat_nabave": null, "prva_uporaba": "2022-01-20", "vijek": 10, "vrijednost": 110, "napomena": ""}, {"id": "ZB-KAC-002", "kat": "KAC", "naziv": "Kaciga za quad", "proizvodac": "Maxxis", "model": "", "serijski": "", "zona": "Z6", "mjesto": "Z6-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 130, "napomena": "U torbi na gornjoj polici."}, {"id": "ZB-AKI-001", "kat": "AKI", "naziv": "Akija zimska, nehrđajući okvir", "proizvodac": "", "model": "", "serijski": "", "zona": "Z2", "mjesto": "Z2-R1-P3", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 1800, "napomena": "KOMPLET: okvir, crvena podloga, remenje. Kotač je zasad zasebna oznaka ZB-AKI-003, spojiti."}, {"id": "ZB-AKI-002", "kat": "AKI", "naziv": "Akija plastična, narančasta", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 900, "napomena": ""}, {"id": "ZB-AKI-003", "kat": "AKI", "naziv": "Kotač i nosivi okvir za akiju", "proizvodac": "", "model": "", "serijski": "", "zona": "Z2", "mjesto": "Z2-R1-P4", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 420, "napomena": "Trenutno odvojen od akije kojoj pripada. Spojiti u komplet."}, {"id": "ZB-IMO-001", "kat": "IMO", "naziv": "Spineboard s fiksacijom glave", "proizvodac": "Laerdal", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 340, "napomena": ""}, {"id": "ZB-IMO-002", "kat": "IMO", "naziv": "Nosila sklopiva aluminijska", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 280, "napomena": ""}, {"id": "ZB-PPO-001", "kat": "PPO", "naziv": "Torba prve pomoći za akciju", "proizvodac": "", "model": "", "serijski": "", "zona": "Z0", "mjesto": "Z0-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 260, "napomena": ""}, {"id": "ZB-PPO-002", "kat": "PPO", "naziv": "Torba prve pomoći za akciju", "proizvodac": "", "model": "", "serijski": "", "zona": "Z0", "mjesto": "Z0-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 260, "napomena": ""}, {"id": "ZB-PPO-003", "kat": "PPO", "naziv": "Torba oprema za akciju", "proizvodac": "Petzl", "model": "", "serijski": "", "zona": "Z0", "mjesto": "Z0-R1-P1", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 180, "napomena": ""}, {"id": "ZB-VOD-001", "kat": "VOD", "naziv": "Suho odijelo, veličina L", "proizvodac": "", "model": "", "serijski": "", "zona": "Z3", "mjesto": "Z3-šipka", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 850, "napomena": "Visi uz sam zid, nema protoka zraka. Odmaknuti šipku 30 cm."}, {"id": "ZB-VOD-002", "kat": "VOD", "naziv": "Suho odijelo, veličina M", "proizvodac": "", "model": "", "serijski": "", "zona": "Z3", "mjesto": "Z3-šipka", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 850, "napomena": ""}, {"id": "ZB-VOD-003", "kat": "VOD", "naziv": "Prsluk za spašavanje", "proizvodac": "", "model": "", "serijski": "", "zona": "Z3", "mjesto": "Z3-R1-P2", "status": "NA STANJU", "psa": 1, "norma": "EN ISO 12402", "dat_proiz": "2023-02-14", "dat_nabave": null, "prva_uporaba": "2023-07-11", "vijek": 10, "vrijednost": 160, "napomena": ""}, {"id": "ZB-VOD-004", "kat": "VOD", "naziv": "Bacačka vreća 20 m", "proizvodac": "", "model": "", "serijski": "", "zona": "Z3", "mjesto": "Z3-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 70, "napomena": ""}, {"id": "ZB-ZIM-001", "kat": "ZIM", "naziv": "Skije s vezovima", "proizvodac": "", "model": "", "serijski": "", "zona": "Z4", "mjesto": "Z4-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 600, "napomena": ""}, {"id": "ZB-ZIM-002", "kat": "ZIM", "naziv": "Lopata za snijeg", "proizvodac": "", "model": "", "serijski": "", "zona": "Z4", "mjesto": "Z4-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 55, "napomena": ""}, {"id": "ZB-ZIM-003", "kat": "ZIM", "naziv": "Sonda 240 cm", "proizvodac": "", "model": "", "serijski": "", "zona": "Z4", "mjesto": "Z4-R1-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 65, "napomena": ""}, {"id": "ZB-RAS-001", "kat": "RAS", "naziv": "Čeona svjetiljka", "proizvodac": "Petzl", "model": "Duo", "serijski": "", "zona": "Z0", "mjesto": "Z0-R1-P1", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 95, "napomena": ""}, {"id": "ZB-RAS-002", "kat": "RAS", "naziv": "Reflektor prijenosni s postoljem", "proizvodac": "", "model": "", "serijski": "", "zona": "Z6", "mjesto": "Z6-R1-P4", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 180, "napomena": ""}, {"id": "ZB-KOM-001", "kat": "KOM", "naziv": "Radio stanica ručna", "proizvodac": "", "model": "", "serijski": "", "zona": "Z9", "mjesto": "Z9-stol", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 420, "napomena": "Treba stalno mjesto pod naponom."}, {"id": "ZB-ELE-001", "kat": "ELE", "naziv": "Punjač akumulatorski", "proizvodac": "Einhell", "model": "", "serijski": "", "zona": "Z6", "mjesto": "Z6-R1-P4", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 110, "napomena": ""}, {"id": "ZB-ELE-002", "kat": "ELE", "naziv": "Kabelska motalica 50 m", "proizvodac": "", "model": "", "serijski": "", "zona": "Z6", "mjesto": "Z6-R1-P4", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 65, "napomena": ""}, {"id": "ZB-ALA-001", "kat": "ALA", "naziv": "Hidraulična dizalica, high-lift", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 230, "napomena": ""}, {"id": "ZB-ALA-002", "kat": "ALA", "naziv": "Kofer s alatom", "proizvodac": "", "model": "", "serijski": "", "zona": "Z6", "mjesto": "Z6-R2-P2", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 190, "napomena": ""}, {"id": "ZB-ALA-003", "kat": "ALA", "naziv": "Ljestve aluminijske, produžne", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-zid", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 280, "napomena": "Trenutno stoje u prikolici. Prikolica je transport, ne skladište."}, {"id": "ZB-ALA-004", "kat": "ALA", "naziv": "Usisavač za mokro i suho", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-pod", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 190, "napomena": ""}, {"id": "ZB-VOZ-001", "kat": "VOZ", "naziv": "Prikolica jednoosovinska", "proizvodac": "", "model": "", "serijski": "", "zona": "Z10", "mjesto": "Z10-pod", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 2400, "napomena": ""}, {"id": "ZB-KAM-001", "kat": "KAM", "naziv": "Šator za bivak", "proizvodac": "", "model": "", "serijski": "", "zona": "Z4", "mjesto": "Z4-R1-P1", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 340, "napomena": ""}, {"id": "ZB-SPE-001", "kat": "SPE", "naziv": "Transportna vreća speleo", "proizvodac": "", "model": "", "serijski": "", "zona": "Z5", "mjesto": "Z5-R1-P1", "status": "NA STANJU", "psa": 0, "norma": "", "dat_proiz": null, "dat_nabave": null, "prva_uporaba": null, "vijek": 0, "vrijednost": 85, "napomena": ""}], "potrosno": [{"id": "ZB-POT-001", "naziv": "Baterije AA alkalne", "jed": "kom", "kol": 24, "min_kol": 40, "zona": "Z8", "mjesto": "Z8-R1-P2"}, {"id": "ZB-POT-002", "naziv": "Baterije AAA alkalne", "jed": "kom", "kol": 52, "min_kol": 40, "zona": "Z8", "mjesto": "Z8-R1-P2"}, {"id": "ZB-POT-003", "naziv": "Rukavice nitril L", "jed": "kut", "kol": 1, "min_kol": 4, "zona": "Z0", "mjesto": "Z0-R1-P2"}, {"id": "ZB-POT-004", "naziv": "Zavoj elastični 8 cm", "jed": "kom", "kol": 14, "min_kol": 10, "zona": "Z0", "mjesto": "Z0-R1-P2"}, {"id": "ZB-POT-005", "naziv": "Termo folija", "jed": "kom", "kol": 3, "min_kol": 12, "zona": "Z0", "mjesto": "Z0-R1-P2"}, {"id": "ZB-POT-006", "naziv": "Traka za označavanje", "jed": "rola", "kol": 6, "min_kol": 3, "zona": "Z9", "mjesto": "Z9-stol"}, {"id": "ZB-POT-007", "naziv": "Vijci i pločice, set", "jed": "set", "kol": 2, "min_kol": 2, "zona": "Z8", "mjesto": "Z8-R1-P1"}, {"id": "ZB-POT-008", "naziv": "Sredstvo za pranje opreme", "jed": "l", "kol": 5, "min_kol": 2, "zona": "Z7", "mjesto": "Z7-R1-P3"}], "pregledi": [{"oprema_id": "ZB-UZE-001", "datum": "2026-04-18", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-UZE-002", "datum": "2025-11-30", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-UZE-003", "datum": "2024-10-15", "nalaz": "ISPRAVNO S NAPOMENOM", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-UZE-005", "datum": "2026-06-02", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-POJ-001", "datum": "2024-03-02", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-POJ-002", "datum": "2026-02-09", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KAR-001", "datum": "2026-05-27", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KAR-002", "datum": "2026-05-27", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KAR-003", "datum": "2025-08-22", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KAR-004", "datum": "2025-08-22", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KOL-001", "datum": "2026-03-16", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KOL-002", "datum": "2026-03-16", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-OSI-001", "datum": "2026-01-20", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-OSI-002", "datum": "2023-12-04", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-TRA-002", "datum": "2026-04-18", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-KAC-001", "datum": "2026-06-02", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}, {"oprema_id": "ZB-VOD-003", "datum": "2026-02-09", "nalaz": "ISPRAVNO", "pregledao": "Vedrana Čolić"}], "zone": [{"id": "Z0", "naziv": "Izlaz / akcija", "lokacija": "Regal uz garažna vrata", "zabrana": "Ništa se odavde ne posuđuje. Ni za vježbu, ni za vikend.", "posudiva": 0}, {"id": "Z1", "naziv": "PSA zid", "lokacija": "Perforirani zid", "zabrana": "Ništa kemijsko u istoj prostoriji.", "posudiva": 1}, {"id": "Z2", "naziv": "Transport unesrećenog", "lokacija": "Sivi regali i garaža", "zabrana": "Rastavljeni kompleti. Kotač ide uz svoju akiju.", "posudiva": 1}, {"id": "Z3", "naziv": "Voda", "lokacija": "Prostorija s plavim regalima", "zabrana": "Mokra oprema na čuvanju. Prvo se suši.", "posudiva": 1}, {"id": "Z4", "naziv": "Zima i visina", "lokacija": "Zid i gornje police", "zabrana": "Ljetna oprema.", "posudiva": 1}, {"id": "Z5", "naziv": "Speleo", "lokacija": "Odvojeni regal", "zabrana": "Opća planinarska oprema.", "posudiva": 1}, {"id": "Z6", "naziv": "Tehnika i energija", "lokacija": "Sivi regal uz ured", "zabrana": "Tekstilna oprema.", "posudiva": 1}, {"id": "Z7", "naziv": "Održavanje i kemikalije", "lokacija": "Regal uz ulaz", "zabrana": "NIŠTA TEKSTILNO. Nikakva užad, trake, pojasevi, odijela ni kacige.", "posudiva": 1}, {"id": "Z8", "naziv": "Potrošno i rezervni dijelovi", "lokacija": "Plastični ladičari", "zabrana": "Oprema koja se zadužuje.", "posudiva": 1}, {"id": "Z9", "naziv": "Administracija", "lokacija": "Stol i medicinski ormarić", "zabrana": "Skladištenje opreme.", "posudiva": 1}, {"id": "Z10", "naziv": "Garaža", "lokacija": "Garaža", "zabrana": "Prikolica nije skladište. Ljestve ne žive u prikolici.", "posudiva": 1}], "kategorije": {"UZE": "Užad", "POJ": "Pojasevi", "KAR": "Karabineri i spojnice", "OSI": "Osiguravala, spuštalice, penjalice", "KOL": "Koloturi", "TRA": "Trake i omče", "KAC": "Kacige", "SID": "Sidrišta, klinovi, vijci", "AKI": "Akija i nosila", "IMO": "Imobilizacija", "PPO": "Prva pomoć", "VOD": "Voda i ronjenje", "ZIM": "Zima i snijeg", "SPE": "Speleologija", "RAS": "Rasvjeta", "KOM": "Komunikacije i navigacija", "ELE": "Elektro, agregati, baterije", "ALA": "Alat", "VOZ": "Vozila i prikolice", "KAM": "Kamp, bivak, hrana", "POT": "Potrošni materijal", "ODJ": "Odjeća i osobna oprema"}, "statusi": ["NA STANJU", "ZADUŽENO", "U AKCIJI", "NA SERVISU", "NA PREGLEDU", "KARANTENA", "RASHODOVANO"], "nalazi": ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"], "clanovi": [{"ime": "Vedrana Čolić", "uloga": "oruzar"}, {"ime": "Marko Horvat", "uloga": "clan"}, {"ime": "Ivan Kovačević", "uloga": "clan"}, {"ime": "Ana Novak", "uloga": "clan"}, {"ime": "Petar Babić", "uloga": "clan"}, {"ime": "Luka Jurić", "uloga": "clan"}], "psa_kategorije": ["KAC", "KAR", "KOL", "OSI", "POJ", "SID", "TRA", "UZE"]};
-const DEMO_K = "hgss_demo_baza_v3";
-let MREZA_UKLJUCENA = true;
-let B = null;   // baza
 
-function novaBaza(){
-  const dan = o => { const x=new Date(); x.setDate(x.getDate()+o);
-    return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
-  const b = {
-    oprema: JSON.parse(JSON.stringify(SJEME.oprema)),
-    potrosno: JSON.parse(JSON.stringify(SJEME.potrosno)),
-    zone: SJEME.zone, kategorije: SJEME.kategorije, statusi: SJEME.statusi,
-    nalazi: SJEME.nalazi, clanovi: SJEME.clanovi,
-    pregledi: SJEME.pregledi.map((p,i)=>Object.assign({id:i+1}, p)),
-    dogadaji: [{id:1, oprema_id:"ZB-UZE-004", datum:dan(-3), prijavio:"Vedrana Čolić",
-      opis:"Uže zatečeno neoznačeno i rasuto na polici, povijest nepoznata.",
-      odluka:"Karantena do utvrđivanja porijekla."}],
-    rokovi: [
-      {id:"ZB-KAM-011", naziv:"Energetske pločice za akciju", vrsta:"Hrana", kol:20, rok:dan(38),  zona:"Z0"},
-      {id:"ZB-KAM-012", naziv:"Voda 0.5 l",                   vrsta:"Voda",  kol:24, rok:dan(210), zona:"Z0"},
-      {id:"ZB-PPO-011", naziv:"Analgetik, kutija",            vrsta:"Lijek", kol:2,  rok:dan(-14), zona:"Z0"},
-      {id:"ZB-PPO-012", naziv:"Fiziološka otopina",           vrsta:"Lijek", kol:6,  rok:dan(120), zona:"Z0"},
-      {id:"ZB-KAM-013", naziv:"Instant obroci",               vrsta:"Hrana", kol:8,  rok:dan(-95), zona:"Z0"}],
-    zaduzenja: [
-      {id:1, oprema_id:"ZB-RAS-002", clan:"Marko Horvat", od:dan(-22), rok:dan(-8),
-       vrat:null, izdao:"Vedrana Čolić", svrha:"Vježba noćne orijentacije"},
-      {id:2, oprema_id:"ZB-ALA-002", clan:"Ana Novak", od:dan(-5), rok:dan(9),
-       vrat:null, izdao:"Vedrana Čolić", svrha:"Popravak regala"},
-      {id:3, oprema_id:"ZB-KAM-001", clan:"Luka Jurić", od:dan(-41), rok:dan(-27),
-       vrat:null, izdao:"Vedrana Čolić", svrha:"Bivak vježba"},
-      {id:4, oprema_id:"ZB-ZIM-002", clan:"Petar Babić", od:dan(-70), rok:dan(-56),
-       vrat:dan(-58), izdao:"Vedrana Čolić", zaprimio:"Vedrana Čolić", stanje_povrat:"ISPRAVNO"}],
-    idem: {}, sljed: 5, ja: null
-  };
-  for(const z of b.zaduzenja) if(!z.vrat){
-    const o=b.oprema.find(x=>x.id===z.oprema_id); if(o) o.status="ZADUŽENO";
-  }
-  return b;
-}
+const CFG = window.ORUZARNA || {};
+const BAZA = String(CFG.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+const KLJUC = String(CFG.SUPABASE_KEY || "").trim();
+const POSTAVLJENO = /^https?:\/\//.test(BAZA) && KLJUC.length > 20;
+const ADRESA = location.origin + location.pathname;
 
-function ucitajBazu(){
-  try{ const t=localStorage.getItem(DEMO_K); if(t){ B=JSON.parse(t); return; } }catch(e){}
-  B=novaBaza(); spremiBazu();
-}
-function spremiBazu(){ try{ localStorage.setItem(DEMO_K, JSON.stringify(B)); }catch(e){} }
-function vratiDemo(){
-  potvrdi("Vraćanje demoa", "Sve promjene koje si napravila u demou bit će obrisane, "+
-          "a podaci vraćeni na početno stanje.", "Vrati na početak", ()=>{
-    localStorage.removeItem(DEMO_K);
-    localStorage.removeItem(RED_K); localStorage.removeItem(PALI_K);
-    B=novaBaza(); B.ja=SJEME.clanovi[0]; spremiBazu();
-    osvjezi().then(()=>toast("Demo je vraćen na početno stanje.", "ok"));
-  }, true);
-}
-
-/* ---------- pomocne, iste kao na posluzitelju ---------- */
-const dDemo = x => x ? new Date(x+"T00:00:00") : null;
-const danasIso = () => isoLok(new Date());
-function plusMj(iso, m){
-  const x=dDemo(iso); if(!x) return null;
-  const uk=x.getMonth()+m, g=x.getFullYear()+Math.floor(uk/12), mj=((uk%12)+12)%12;
-  const pr=(g%4===0&&(g%100!==0||g%400===0));
-  const uMj=[31,pr?29:28,31,30,31,30,31,31,30,31,30,31][mj];
+const TODAY = new Date(new Date().toDateString());
+const d = s => s ? new Date(s + "T00:00:00") : null;
+const days = (a, b) => Math.round((a - b) / 86400000);
+const fmt = x => x ? new Date(String(x).slice(0, 10) + "T00:00:00").toLocaleDateString("hr-HR", {day:"2-digit", month:"2-digit", year:"numeric"}) : "-";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isoLok = x => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+function iso(off){ const x = new Date(TODAY); x.setDate(x.getDate() + off); return isoLok(x); }
+function addM(isoD, m){
+  if(!isoD) return null;
+  const x = d(isoD), uk = x.getMonth() + m, g = x.getFullYear() + Math.floor(uk / 12), mj = ((uk % 12) + 12) % 12;
+  const pr = (g % 4 === 0 && (g % 100 !== 0 || g % 400 === 0));
+  const uMj = [31, pr ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mj];
   return isoLok(new Date(g, mj, Math.min(x.getDate(), uMj)));
 }
-const zadnjiPregledOd = id => {
-  const p=B.pregledi.filter(x=>x.oprema_id===id).map(x=>x.datum).sort();
-  return p.length?p[p.length-1]:null;
-};
-function rokRashodaD(o){
-  if(!o.psa || !o.vijek || !o.dat_proiz) return null;
-  return plusMj(o.dat_proiz, o.vijek*12);
+const el = id => document.getElementById(id);
+const val = id => { const e = el(id); return e ? String(e.value).trim() : ""; };
+
+/* ---------- sesija ---------- */
+const SES_K = "oruzarna_sesija_v1", OTV_K = "oruzarna_otvori_v1";
+let SES = null;
+function ucitajSes(){ try{ SES = JSON.parse(localStorage.getItem(SES_K) || "null"); }catch(e){ SES = null; } }
+function spremiSes(s){
+  SES = s;
+  try{ if(s) localStorage.setItem(SES_K, JSON.stringify(s)); else localStorage.removeItem(SES_K); }catch(e){}
 }
-function stanjeD(o){
-  if(!o.psa) return null;
-  const r=rokRashodaD(o), danas=danasIso();
-  if(r && r<=danas) return {k:"bad", t:"Istekao vijek", n:-9999};
-  if(o.vijek && !o.dat_proiz) return {k:"bad", t:"Nema datuma proizvodnje", n:-9998};
-  const zp=zadnjiPregledOd(o.id), sp=zp?plusMj(zp,12):null;
-  if(!sp) return {k:"bad", t:"Nema pregleda", n:-9997};
-  const n=Math.round((dDemo(sp)-dDemo(danas))/86400000);
-  if(n<0) return {k:"bad", t:"Pregled istekao ("+Math.abs(n)+" d)", n};
-  if(n<=45) return {k:"warn", t:"Pregled za "+n+" d", n};
-  if(r && Math.round((dDemo(r)-dDemo(danas))/86400000)<=365)
-    return {k:"warn", t:"Rashod za "+Math.round((dDemo(r)-dDemo(danas))/86400000/30)+" mj", n:n-1000};
-  return {k:"ok", t:"Ispravno", n};
+function izOdgovora(t){
+  return {access_token: t.access_token, refresh_token: t.refresh_token,
+          expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (Number(t.expires_in) || 3600)};
 }
+function mreznaGreska(){ const e = new Error("Nema veze s poslužiteljem. Provjeri mrežu i pokušaj ponovno."); e.mreza = true; return e; }
+function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e; }
 
-/* ---------- odgovori ---------- */
-const Odg = (tijelo, status=200) => ({
-  ok: status<400, status,
-  headers:{ get:()=>null },
-  json: async()=>tijelo,
-});
-const Gre = (poruka, status) => Odg({greska:poruka}, status);
-
-/* ---------- rute ---------- */
-function demoStanje(){
-  const otvorena={};
-  for(const z of B.zaduzenja) if(!z.vrat) otvorena[z.oprema_id]=z;
-  const oprema=B.oprema.map(o=>{
-    const zp=zadnjiPregledOd(o.id), z=otvorena[o.id];
-    const pr=B.pregledi.filter(x=>x.oprema_id===o.id && x.datum===zp)[0];
-    return Object.assign({}, o, {
-      psa: !!o.psa, zadnji_pregled: zp, pregledao: pr?pr.pregledao:"",
-      sljedeci_pregled: zp?plusMj(zp,12):null,
-      rok_rashoda: rokRashodaD(o), stanje: stanjeD(o),
-      zaduzenje: z?{id:z.id, clan:z.clan, od:z.od, rok:z.rok}:null});
-  });
-  return {ja:{ime:B.ja.ime, uloga:B.ja.uloga}, danas:danasIso(),
-    zone:B.zone, kategorije:B.kategorije, statusi:B.statusi, nalazi:B.nalazi,
-    pragovi:{pregled_dana:45, rok_dana:60, zaduzenje_dana:14, skupo_eur:300},
-    clanovi:B.clanovi.map(c=>c.ime), oprema,
-    zaduzenja:B.zaduzenja.slice().reverse(), potrosno:B.potrosno.slice(),
-    rokovi:B.rokovi, pregledi:B.pregledi, dogadaji:B.dogadaji};
+function porukaPrijave(t, status){
+  const kod = t && (t.error_code || t.code), tekst = t && (t.msg || t.message || t.error_description || t.error) || "";
+  if(kod === "email_address_not_authorized") return "Slanje e-pošte još nije postavljeno za ovu adresu. Javi oružaru.";
+  if(kod === "over_email_send_rate_limit" || status === 429) return "Previše poruka u kratkom vremenu. Pričekaj nekoliko minuta pa pokušaj ponovno.";
+  if(kod === "otp_expired" || /expired|invalid/i.test(tekst)) return "Kod ili poveznica više ne vrijedi. Zatraži novu.";
+  if(kod === "signup_disabled" || kod === "otp_disabled") return "Prijava e-poštom nije uključena. Javi oružaru.";
+  if(kod === "validation_failed" || /valid email/i.test(tekst)) return "Adresa e-pošte nije ispravna.";
+  return tekst || ("Prijava nije uspjela (" + status + ").");
 }
-
-function demoRuta(put, metoda, p){
-  const jeOru = B.ja && B.ja.uloga==="oruzar";
-  const nadi = id => B.oprema.find(o=>o.id===id);
-
-  if(put==="/api/poveznica"){
-    // U demou nema e-poste. Poveznica bi u pravoj aplikaciji stigla u sandučić,
-    // pa je ovdje prijava trenutna, uz objašnjenje.
-    const e=(p.email||"").trim().toLowerCase();
-    const c=B.clanovi.find(x=>(x.ime.split(" ")[0]||"").toLowerCase()===e.split("@")[0]) ||
-            B.clanovi[0];
-    B.ja=c; spremiBazu();
-    setTimeout(()=>{ start().then(()=>toast(
-      "U demou nema e-pošte, pa smo te odmah prijavili kao "+c.ime+
-      ". U pravoj aplikaciji stigla bi poveznica na tvoj sandučić.", "ok", 9000)); }, 300);
-    return Odg({ok:true, poruka:"U demou nema e-pošte. Prijavljujem te odmah..."});
-  }
-  if(put==="/api/prijava"){
-    const c=B.clanovi.find(x=>x.ime===p.ime);
-    if(!c || !p.pin) return Gre("Pogrešno ime ili PIN.", 401);
-    B.ja=c; spremiBazu(); return Odg({ime:c.ime, uloga:c.uloga});
-  }
-  if(put==="/api/odjava"){ B.ja=null; spremiBazu(); return Odg({ok:true}); }
-  if(!B.ja) return Gre("Nisi prijavljen.", 401);
-  if(put==="/api/stanje") return Odg(demoStanje());
-
-  // idempotentnost, isto kao na posluzitelju
-  if(p && p.kljuc && B.idem[p.kljuc])
-    return Odg(Object.assign({}, B.idem[p.kljuc], {ponovljeno:true}));
-  const zavrsi = t => { if(p&&p.kljuc){ B.idem[p.kljuc]=t; } spremiBazu(); return Odg(t); };
-
-  if(put==="/api/zaduzi"){
-    const o=nadi(p.oprema_id); if(!o) return Gre("Oprema ne postoji.", 404);
-    const zona=B.zone.find(z=>z.id===o.zona);
-    if(zona && !zona.posudiva)
-      return Gre("Zona "+zona.id+" "+zona.naziv+": oprema za akciju se ne posuđuje. "+
-                 "Ni za vježbu, ni za vikend.", 403);
-    if(o.status!=="NA STANJU")
-      return Gre("Oprema je u statusu "+o.status+" i ne može se zadužiti.", 409);
-    const clan=(p.clan||B.ja.ime);
-    if(!jeOru){
-      if(o.psa) return Gre("PSA opremu izdaje oružar, uz pregled pri izdavanju.", 403);
-      if((o.vrijednost||0)>=300) return Gre("Skupu opremu izdaje oružar.", 403);
-      if(clan!==B.ja.ime) return Gre("Možeš zadužiti samo na svoje ime.", 403);
-    }
-    if(o.psa){ const st=stanjeD(o);
-      if(st && st.k==="bad") return Gre("PSA oprema nije za uporabu: "+st.t+".", 409); }
-    const id=B.sljed++;
-    B.zaduzenja.push({id, oprema_id:o.id, clan, od:danasIso(),
-      rok:p.rok||plusMj(danasIso(),0)||danasIso(), vrat:null, izdao:B.ja.ime, svrha:p.svrha||""});
-    if(!p.rok){ const x=new Date(); x.setDate(x.getDate()+14);
-      B.zaduzenja[B.zaduzenja.length-1].rok=isoLok(x); }
-    o.status="ZADUŽENO";
-    return zavrsi({ok:true, zaduzenje_id:id, rok:B.zaduzenja[B.zaduzenja.length-1].rok});
-  }
-
-  if(put==="/api/razduzi"){
-    const z=B.zaduzenja.find(x=>x.id===p.zaduzenje_id && !x.vrat);
-    if(!z) return Gre("Otvoreno zaduženje nije pronađeno.", 404);
-    const o=nadi(z.oprema_id);
-    if(!jeOru && o.psa) return Gre("PSA opremu zaprima oružar, uz pregled pri povratu.", 403);
-    const st=p.stanje||"ISPRAVNO";
-    z.vrat=danasIso(); z.zaprimio=B.ja.ime; z.stanje_povrat=st;
-    let novi = (o.status==="RASHODOVANO"||o.status==="KARANTENA") ? o.status
-             : st==="ZA SERVIS" ? "NA SERVISU"
-             : st==="ZA RASHOD" ? "KARANTENA" : "NA STANJU";
-    o.status=novi;
-    return zavrsi({ok:true, status:novi});
-  }
-
-  if(put==="/api/pregled"){
-    if(!jeOru) return Gre("Ovo smije samo oružar.", 403);
-    const o=nadi(p.oprema_id); if(!o) return Gre("Oprema ne postoji.", 404);
-    if(!o.psa) return Gre("Pregled se vodi samo za PSA opremu.", 400);
-    if(p.dat_proiz) o.dat_proiz=p.dat_proiz;
-    if(p.vijek!==null && p.vijek!==undefined && p.vijek!=="") o.vijek=Number(p.vijek);
-    B.pregledi.push({id:B.sljed++, oprema_id:o.id, datum:p.datum||danasIso(),
-      pregledao:p.pregledao||B.ja.ime, nalaz:p.nalaz||"ISPRAVNO", napomena:p.napomena||""});
-    if(p.nalaz==="ZA RASHOD" || p.nalaz==="ZA SERVIS"){
-      o.status = p.nalaz==="ZA RASHOD" ? "RASHODOVANO" : "NA SERVISU";
-      for(const z of B.zaduzenja) if(z.oprema_id===o.id && !z.vrat){
-        z.vrat=danasIso(); z.zaprimio=B.ja.ime; z.stanje_povrat=p.nalaz; }
-    }
-    return zavrsi({ok:true});
-  }
-
-  if(put==="/api/dogadaj"){
-    const o=nadi(p.oprema_id); if(!o) return Gre("Oprema ne postoji.", 404);
-    if(!(p.opis||"").trim()) return Gre("Opiši što se dogodilo.", 400);
-    B.dogadaji.push({id:B.sljed++, oprema_id:o.id, datum:p.datum||danasIso(),
-      opis:p.opis, odluka:"Karantena do pregleda.", prijavio:B.ja.ime});
-    if(o.status!=="RASHODOVANO"){
-      o.status="KARANTENA";
-      for(const z of B.zaduzenja) if(z.oprema_id===o.id && !z.vrat){
-        z.vrat=danasIso(); z.zaprimio=B.ja.ime; z.stanje_povrat="PRIJAVLJEN DOGAĐAJ"; }
-    }
-    return zavrsi({ok:true});
-  }
-
-  if(put==="/api/status"){
-    if(!jeOru) return Gre("Ovo smije samo oružar.", 403);
-    const o=nadi(p.oprema_id); if(!o) return Gre("Oprema ne postoji.", 404);
-    if(p.status==="ZADUŽENO") return Gre("Status ZADUŽENO postavlja se zaduživanjem.", 400);
-    if(o.status==="ZADUŽENO") return Gre("Oprema je zadužena. Prvo je zaprimi natrag.", 400);
-    o.status=p.status;
-    return zavrsi({ok:true});
-  }
-
-  if(put==="/api/oprema"){
-    if(!jeOru) return Gre("Ovo smije samo oružar.", 403);
-    const oid=(p.id||"").trim().toUpperCase();
-    if(!oid || !(p.naziv||"").trim()) return Gre("Oznaka i naziv su obavezni.", 400);
-    if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(oid))
-      return Gre("Oznaka smije sadržavati samo velika slova, brojke i crticu.", 400);
-    if(nadi(oid)) return Gre("Oznaka "+oid+" već postoji. Broj se ne reciklira.", 409);
-    if(!B.kategorije[p.kat]) return Gre("Nepoznata kategorija "+p.kat+".", 400);
-    B.oprema.push({id:oid, kat:p.kat, naziv:p.naziv.trim(), proizvodac:p.proizvodac||"",
-      model:p.model||"", serijski:p.serijski||"", zona:p.zona||"Z1", mjesto:p.mjesto||"",
-      status:"NA STANJU", psa:p.psa?1:0, norma:p.norma||"", dat_proiz:p.dat_proiz||null,
-      dat_nabave:null, prva_uporaba:p.prva_uporaba||null, vijek:Number(p.vijek)||0,
-      vrijednost:Number(p.vrijednost)||0, napomena:p.napomena||""});
-    if(p.psa && p.zadnji_pregled)
-      B.pregledi.push({id:B.sljed++, oprema_id:oid, datum:p.zadnji_pregled,
-        pregledao:p.pregledao||B.ja.ime, nalaz:"ISPRAVNO", napomena:"Upisano pri unosu."});
-    return zavrsi({ok:true, id:oid});
-  }
-
-  if(put.startsWith("/api/potrosno/")){
-    const pid=decodeURIComponent(put.split("/").pop());
-    const c=B.potrosno.find(x=>x.id===pid);
-    if(!c) return Gre("Stavka ne postoji.", 404);
-    if("delta" in p) c.kol=Math.max(0, c.kol + Number(p.delta));
-    else if("kol" in p) c.kol=Math.max(0, Number(p.kol));
-    else return Gre("Nedostaje količina ili promjena.", 400);
-    return zavrsi({ok:true, kol:c.kol});
-  }
-
-  return Gre("Nepoznata ruta "+put, 404);
-}
-
-async function demoFetch(put, opcije){
-  if(!MREZA_UKLJUCENA) throw new TypeError("Failed to fetch");   // kao pravi preglednik
-  await new Promise(r=>setTimeout(r, 90));                       // malo kašnjenja, da izgleda stvarno
-  const metoda=(opcije&&opcije.method)||"GET";
-  let tijelo={};
-  try{ if(opcije&&opcije.body) tijelo=JSON.parse(opcije.body); }catch(e){}
-  const o=demoRuta(put, metoda, tijelo);
-  spremiBazu();
-  return o;
-}
-
-/* ---------- traka demoa ---------- */
-function prebaciUlogu(ime){
-  B.ja=B.clanovi.find(c=>c.ime===ime) || B.clanovi[0];
-  spremiBazu(); osvjezi();
-}
-function prebaciMrezu(){
-  MREZA_UKLJUCENA=!MREZA_UKLJUCENA;
-  Object.defineProperty(navigator, "onLine", {configurable:true, get:()=>MREZA_UKLJUCENA});
-  if(MREZA_UKLJUCENA){ render(); sinkroniziraj(); } else { render(); }
-  crtajTraku();
-}
-function crtajTraku(){
-  const t=document.getElementById("demotraka");
-  if(!t) return;
-  t.innerHTML=`
-    <span class="dt-znak">DEMO</span>
-    <span class="dt-txt">Poslužitelj je simuliran u pregledniku. Podaci ostaju na ovom uređaju.</span>
-    <span class="dt-raz"></span>
-    <label class="dt-pol"><span class="dt-pol-t">Prijavljen kao</span>
-      <select onchange="prebaciUlogu(this.value)">
-        ${B&&B.clanovi?B.clanovi.map(c=>`<option value="${c.ime}" ${B.ja&&B.ja.ime===c.ime?"selected":""}
-          >${c.ime} (${c.uloga==="oruzar"?"oružar":"član"})</option>`).join(""):""}
-      </select></label>
-    <button class="dt-gumb ${MREZA_UKLJUCENA?"":"dt-off"}" onclick="prebaciMrezu()">
-      ${MREZA_UKLJUCENA?"Mreža uključena":"Mreža isključena"}</button>
-    <button class="dt-gumb" onclick="vratiDemo()">Vrati na početak</button>`;
-}
-
-/* ---------- sloj podataka ---------- */
-let KAT={}, ZONE=[], CLANOVI=[], STATUSI=[], NALAZI=[], JA=null, PRAGOVI={};
-let S={items:[],loans:[],cons:[],rokovi:[]};
-
-async function api(put, opcije){
+async function authPoziv(put, tijelo, tok){
   let r;
-  try{
-    r=await demoFetch(put, Object.assign({headers:{"Content-Type":"application/json"}}, opcije||{}));
-  }catch(mrezna){
-    const e=new Error("Nema veze s poslužiteljem."); e.mreza=true; throw e;
-  }
-  let t=null;
-  try{ t=await r.json(); }catch(e){}
-  if(!r.ok){
-    if(r.status===401){ JA=null; prikaziPrijavu(); throw new Error("401"); }
-    // 500, 502, 503 i 504 su prolazni. Da se tretiraju kao odbijenica, radnja bi
-    // izasla iz reda, a ponovni pokusaj bi je mogao izvrsiti dvaput.
-    if(r.status>=500){ const e=new Error((t&&t.greska)||"Poslužitelj ne odgovara.");
-      e.mreza=true; throw e; }
-    throw new Error((t&&t.greska)||("Greška "+r.status));
-  }
-  IZ_PREDMEMORIJE = r.headers.get("X-Iz-Predmemorije")==="1";
+  const zagl = {"Content-Type": "application/json", "apikey": KLJUC};
+  if(tok) zagl.Authorization = "Bearer " + tok;
+  try{ r = await fetch(BAZA + "/auth/v1/" + put, {method: "POST", headers: zagl, body: JSON.stringify(tijelo || {})}); }
+  catch(e){ throw mreznaGreska(); }
+  let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
+  if(!r.ok){ const g = new Error(porukaPrijave(t, r.status)); g.status = r.status; throw g; }
   return t;
 }
+let OSVJ = null;
+function osvjeziSes(){
+  if(!SES || !SES.refresh_token) return Promise.reject(nijePrijavljen());
+  if(!OSVJ) OSVJ = (async () => {
+    try{
+      const t = await authPoziv("token?grant_type=refresh_token", {refresh_token: SES.refresh_token});
+      spremiSes(izOdgovora(t));
+    }catch(e){
+      if(e.mreza) throw e;
+      spremiSes(null); throw nijePrijavljen();
+    }finally{ OSVJ = null; }
+  })();
+  return OSVJ;
+}
+async function token(){
+  if(!SES) throw nijePrijavljen();
+  if(SES.expires_at - Date.now() / 1000 < 60) await osvjeziSes();
+  return SES.access_token;
+}
 
-/* ---------- rad bez mreze: red cekanja ---------- */
-const RED_K="hgss_red_v1", PALI_K="hgss_pali_v1";
-let IZ_PREDMEMORIJE=false, SINK_U_TIJEKU=false;
-
-const red=()=>{ try{ return JSON.parse(localStorage.getItem(RED_K)||"[]"); }catch(e){ return []; } };
-const spremiRed=r=>{ try{ localStorage.setItem(RED_K, JSON.stringify(r)); }catch(e){} };
-const pali=()=>{ try{ return JSON.parse(localStorage.getItem(PALI_K)||"[]"); }catch(e){ return []; } };
-const spremiPali=r=>{ try{ localStorage.setItem(PALI_K, JSON.stringify(r)); }catch(e){} };
-const kljucic=()=> (self.crypto&&crypto.randomUUID) ? crypto.randomUUID()
-                   : "k"+Date.now()+"-"+Math.random().toString(36).slice(2);
-const cekaju=()=> new Set(red().map(s=>s.oprema).filter(Boolean));
-
-/* Salje radnju. Ako mreze nema, sprema je u red i vraca {odgodeno:true}.
-   Poslovnu gresku (npr. Zona 0) ne stavlja u red, nego je odmah javlja. */
-async function posalji(put, metoda, tijelo, opis, oprema){
-  const stavka={kljuc:kljucic(), put, metoda, tijelo, opis, oprema:oprema||null,
-                kad:new Date().toISOString()};
-  const sKljucem=Object.assign({}, tijelo, {kljuc:stavka.kljuc});
-  const uRed=()=>{ const r=red(); r.push(stavka); spremiRed(r); return {odgodeno:true}; };
-  if(navigator.onLine===false) return uRed();
+/* ---------- baza (Supabase Data API) ---------- */
+function porukaBaze(t, status){
+  const kod = t && t.code, tekst = t && t.message || "";
+  if(kod === "23505") return "Ta oznaka već postoji. Broj se ne reciklira.";
+  if(kod === "23503") return "Nepoznata zona, kategorija ili oznaka opreme.";
+  if(kod === "23514" || kod === "22P02" || kod === "22007" || kod === "22008") return "Neki podatak nije u ispravnom obliku. Provjeri oznaku, datume i brojeve.";
+  if(kod === "42501" || status === 403) return "Nemaš ovlasti za ovu radnju.";
+  return tekst || ("Greška " + status);
+}
+async function rest(put, opc, ponovi){
+  opc = opc || {};
+  const tk = await token();
+  let r;
   try{
-    return await api(put,{method:metoda, body:JSON.stringify(sKljucem)});
-  }catch(e){
-    if(e.mreza) return uRed();
-    // Istekla sesija: radnja ide u red i posalje se nakon ponovne prijave. Inace bi
-    // nestala bez traga, a korisnik bi mislio da je zabiljezena.
-    if(e.message==="401") return uRed();
-    throw e;
+    r = await fetch(BAZA + "/rest/v1/" + put, {
+      method: opc.method || "GET",
+      headers: Object.assign({"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, opc.headers || {}),
+      body: opc.body !== undefined ? JSON.stringify(opc.body) : undefined});
+  }catch(e){ throw mreznaGreska(); }
+  if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return rest(put, opc, false); }
+  if(r.status === 401) throw nijePrijavljen();
+  let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
+  if(!r.ok){ const g = new Error(porukaBaze(t, r.status)); g.status = r.status; throw g; }
+  return t;
+}
+const rpc = (ime, arg) => rest("rpc/" + ime, {method: "POST", body: arg || {}});
+const upisi = (tablica, redovi) => rest(tablica, {method: "POST", body: redovi, headers: {"Prefer": "return=minimal"}});
+const izmijeni = (tablica, stupac, id, polja) =>
+  rest(tablica + "?" + stupac + "=eq." + encodeURIComponent(id), {method: "PATCH", body: polja, headers: {"Prefer": "return=minimal"}});
+const obrisi = (tablica, id) => rest(tablica + "?id=eq." + encodeURIComponent(id), {method: "DELETE"});
+/* Čita sve redove, stranicu po stranicu (Data API vraća najviše 1000 odjednom). */
+async function sve(tablica, upit){
+  const N = 1000, out = [];
+  for(let od = 0; ; od += N){
+    const dio = await rest(tablica + "?" + upit, {headers: {"Range-Unit": "items", "Range": od + "-" + (od + N - 1)}}) || [];
+    out.push(...dio);
+    if(dio.length < N) break;
   }
+  return out;
 }
 
-async function sinkroniziraj(){
-  if(SINK_U_TIJEKU) return;
-  SINK_U_TIJEKU=true;
-  try{
-    for(;;){
-      const trenutni=red();
-      if(!trenutni.length) break;
-      const s=trenutni[0];
-      try{
-        await api(s.put,{method:s.metoda,
-          body:JSON.stringify(Object.assign({}, s.tijelo, {kljuc:s.kljuc}))});
-      }catch(e){
-        if(e.mreza || e.message==="401") break;
-        const p=pali(); p.push(Object.assign({}, s, {greska:e.message})); spremiPali(p);
-        spremiRed(red().filter(x=>x.kljuc!==s.kljuc));
-        continue;
-      }
-      spremiRed(red().filter(x=>x.kljuc!==s.kljuc));
-    }
-  } finally { SINK_U_TIJEKU=false; }
-  try{ await osvjezi(); }catch(e){}
-}
-
-function odbaciPale(){ spremiPali([]); render(); }
-async function ponoviPale(){
-  const p=pali(); spremiPali([]);
-  // Kljuc se NE mijenja: ako je radnja mozda vec izvrsena, isti kljuc znaci da ce
-  // je posluzitelj prepoznati kao ponovljenu umjesto da je udvostruci.
-  const r=red(); for(const s of p){ delete s.greska; r.push(s); }
-  spremiRed(r); await sinkroniziraj();
-}
-
-function panelMreze(){
-  const r=red(), p=pali();
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">${navigator.onLine===false?"BEZ MREŽE":"NA MREŽI"}</div>
-      <h3>Radnje na čekanju</h3></div><button onclick="closeSheet()">&times;</button></div>
-    <div class="sheet-b">
-      ${IZ_PREDMEMORIJE?`<div class="note w">Prikazano je zadnje spremljeno stanje, ne trenutno.
-        Osvježit će se čim se mreža vrati.</div>`:""}
-      ${r.length?`<h4 style="margin:0 0 6px;font-size:13px">Čeka slanje (${r.length})</h4>
-        <table><tbody>${r.map(s=>`<tr><td class="tname">${esc(s.opis)}</td>
-        <td class="tsub" style="text-align:right">${esc(new Date(s.kad).toLocaleString("hr-HR"))}</td></tr>`).join("")}
-        </tbody></table>`:`<div class="empty">Ništa ne čeka slanje.</div>`}
-      ${p.length?`<h4 style="margin:16px 0 6px;font-size:13px;color:var(--bad-fg)">Odbijeno (${p.length})</h4>
-        <div class="note d">Poslužitelj je ove radnje odbio. Pročitaj razlog, pa ih ponovi ili odbaci.</div>
-        <table><tbody>${p.map(s=>`<tr><td><div class="tname">${esc(s.opis)}</div>
-        <div class="tsub" style="color:var(--bad-fg)">${esc(s.greska||"")}</div></td></tr>`).join("")}
-        </tbody></table>
-        <div class="acts"><button class="btn" onclick="ponoviPale()">Pokušaj ponovno</button>
-          <button class="btn alt" onclick="odbaciPale();closeSheet()">Odbaci</button></div>`:""}
-      ${(r.length&&navigator.onLine!==false)?`<div class="acts">
-        <button class="btn" onclick="sinkroniziraj().then(closeSheet)">Pošalji sada</button></div>`:""}
-    </div>`;
-  document.getElementById("ov").classList.add("on");
-}
-
-let TOAST_BR=0;
-function toast(tekst, vrsta, trajanje){
-  let hr=document.getElementById("toasti");
-  if(!hr){ hr=document.createElement("div"); hr.id="toasti"; hr.className="toasti";
-           document.body.appendChild(hr); }
-  const el=document.createElement("div");
-  el.className="toast"+(vrsta?" t-"+vrsta:"");
-  el.textContent=tekst;
-  hr.appendChild(el);
-  setTimeout(()=>{ el.remove(); }, trajanje || (vrsta==="bad" ? 7000 : 4200));
-}
-
-/* Potvrda bez confirm(): isti obrazac kao ostali dijalozi. */
-function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><h3>${esc(naslov)}</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
-    <div class="sheet-b">
-      <div class="note${opasno?" d":""}">${esc(tekst)}</div>
-      <div class="acts">
-        <button class="btn ${opasno?"dgr":""}" id="pot_da">${esc(oznakaDa)}</button>
-        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
-    </div>`;
-  document.getElementById("ov").classList.add("on");
-  document.getElementById("pot_da").onclick=()=>{ closeSheet(); naDa(); };
-}
-
-function javiOdgodu(o){
-  if(o && o.odgodeno)
-    toast("Nema mreže. Radnja je spremljena i poslat će se čim se mreža vrati.", "warn");
-  else if(o && o.ponovljeno)
-    toast("Ova radnja je već bila zabilježena, nije ponovljena.", "warn");
-}
+/* ---------- stanje ---------- */
+const STATUSI = ["NA STANJU", "ZADUŽENO", "U AKCIJI", "NA SERVISU", "NA PREGLEDU", "KARANTENA", "RASHODOVANO"];
+const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
+const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14};
+let JA = null, KAT = {}, KATPSA = {}, ZONE = [], CL = [];
+let S = {items: [], loans: [], cons: [], rokovi: []};
+let TAB = "ploca", ZADNJE_UCITANO = 0;
+let filt = {q: "", zona: "", kat: "", status: ""}, sortKey = {};
+const jeOruzar = () => !!JA && JA.uloga === "oruzar";
 
 function mapirajOpremu(o){
-  return {id:o.id, kat:o.kat, naziv:o.naziv, proiz:o.proizvodac, model:o.model, ser:o.serijski,
-    zona:o.zona, mjesto:o.mjesto, status:o.status, psa:!!o.psa, norma:o.norma,
-    datProiz:o.dat_proiz, prvaUp:o.prva_uporaba, vijek:o.vijek, vrijednost:o.vrijednost,
-    nap:o.napomena, zadnjiPregled:o.zadnji_pregled, pregledao:o.pregledao,
-    rokRashoda:o.rok_rashoda, sljPregl:o.sljedeci_pregled, stanjeS:o.stanje,
-    kod:o.zaduzenje?o.zaduzenje.clan:null, od:o.zaduzenje?o.zaduzenje.od:null,
-    rok:o.zaduzenje?o.zaduzenje.rok:null, zadId:o.zaduzenje?o.zaduzenje.id:null};
+  return {id: o.id, kat: o.kat, naziv: o.naziv, proiz: o.proizvodac, model: o.model, ser: o.serijski,
+    zona: o.zona, mjesto: o.mjesto, status: o.status, psa: !!o.psa, norma: o.norma,
+    datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0,
+    nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao,
+    rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
+    sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
 }
+const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
+  svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
+  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat});
 
 async function ucitaj(){
-  const st=await api("/api/stanje");
-  JA=st.ja; KAT=st.kategorije; STATUSI=st.statusi; NALAZI=st.nalazi; CLANOVI=st.clanovi;
-  PRAGOVI=st.pragovi||{};
-  ZONE=st.zone.map(z=>({id:z.id,n:z.naziv,loc:z.lokacija,no:z.zabrana,posudiva:!!z.posudiva}));
-  S.items=st.oprema.map(mapirajOpremu);
-  S.loans=st.zaduzenja.map(z=>({id:z.id,opr:z.oprema_id,clan:z.clan,od:z.od,rok:z.rok,
-    vrat:z.vrat,izdao:z.izdao,nap:z.svrha}));
-  S.cons=st.potrosno.map(c=>({id:c.id,naziv:c.naziv,jed:c.jed,kol:c.kol,min:c.min_kol,zona:c.zona}));
-  S.rokovi=st.rokovi.map(r=>({id:r.id,naziv:r.naziv,vrsta:r.vrsta,kol:r.kol,rok:r.rok,zona:r.zona}));
-  S.pregledi=st.pregledi||[]; S.dogadaji=st.dogadaji||[];
+  const [zone, kat, oprema, otvorena, povijest, pot, rok] = await Promise.all([
+    sve("zone", "select=*&order=redoslijed,id"),
+    sve("kategorije", "select=*&order=kod"),
+    sve("oprema_stanje", "select=*&order=id"),
+    sve("zaduzenja", "select=*&status=in.(ZAHTJEV,AKTIVNO)&order=id"),
+    rest("zaduzenja?select=*&status=in.(VRACENO,ODBIJENO,OTKAZANO)&order=id.desc&limit=200"),
+    sve("potrosno", "select=*&order=id"),
+    sve("rokovi", "select=*&order=rok,id")]);
+  ZONE = zone.map(z => ({id: z.id, n: z.naziv, loc: z.lokacija, no: z.zabrana, posudiva: !!z.posudiva}));
+  KAT = {}; KATPSA = {};
+  kat.forEach(k => { KAT[k.kod] = k.naziv; KATPSA[k.kod] = !!k.psa; });
+  S.items = oprema.map(mapirajOpremu);
+  S.loans = otvorena.concat(povijest || []).map(mapirajZad);
+  S.cons = pot.map(c => ({id: c.id, naziv: c.naziv, jed: c.jed, kol: c.kol, min: c.min_kol, zona: c.zona || "", mjesto: c.mjesto || ""}));
+  S.rokovi = rok.map(r => ({id: r.id, naziv: r.naziv, vrsta: r.vrsta, kol: r.kol, rok: r.rok, zona: r.zona || ""}));
+  CL = jeOruzar() ? await sve("clanovi", "select=*&order=ime") : [];
+  ZADNJE_UCITANO = Date.now();
 }
-
 async function osvjezi(){ await ucitaj(); render(); }
-
+async function rucnoOsvjezi(){
+  const g = el("hosv"); if(g){ g.disabled = true; g.textContent = "Učitavam..."; }
+  try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
+  finally{ if(g){ g.disabled = false; g.textContent = "Osvježi"; } }
+}
 function greska(e){
-  if(e && e.message==="401") return;
+  if(e && e.odjava){ JA = null; closeSheet(); prikaziPrijavu("Sesija je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
-
-const jeOruzar=()=>JA && JA.uloga==="oruzar";
-
-/* ---------- prijava ---------- */
-let NACIN_PRIJAVE="posta";
-function prikaziPrijavu(poruka, uspjeh){
-  document.getElementById("app").style.display="none";
-  const p=document.getElementById("prijava");
-  p.style.display="flex";
-  const glava=`
-      <div class="prijava-logo">HGSS</div>
-      <h1>Oružarna Zlatar Bistrica</h1>
-      ${poruka?`<div class="prijava-err">${esc(poruka)}</div>`:""}
-      ${uspjeh?`<div class="prijava-ok">${esc(uspjeh)}</div>`:""}`;
-  p.innerHTML = NACIN_PRIJAVE==="posta" ? `
-    <form class="prijava-box" onsubmit="traziPoveznicu(event)">
-      ${glava}
-      <p>Upiši svoju adresu e-pošte. Poslat ćemo ti poveznicu za prijavu.</p>
-      <label>E-pošta</label>
-      <input type="email" id="p_email" autocomplete="email" inputmode="email"
-             autocapitalize="off" spellcheck="false" required>
-      <button class="btn" type="submit" id="p_gumb">Pošalji mi poveznicu</button>
-      <div class="prijava-alt">
-        <a href="#" onclick="NACIN_PRIJAVE='pin';prikaziPrijavu();return false">
-          Nemam pristup pošti, prijava PIN-om</a></div>
-    </form>` : `
-    <form class="prijava-box" onsubmit="posaljiPrijavu(event)">
-      ${glava}
-      <p>Rezervni način prijave, za kad ti pošta nije pri ruci.</p>
-      <label>Ime i prezime</label>
-      <input type="text" id="p_ime" autocomplete="username" required>
-      <label>PIN</label>
-      <input type="password" id="p_pin" inputmode="numeric"
-             autocomplete="current-password" required>
-      <button class="btn" type="submit">Prijava</button>
-      <div class="prijava-alt">
-        <a href="#" onclick="NACIN_PRIJAVE='posta';prikaziPrijavu();return false">
-          Pošalji mi poveznicu na e-poštu</a></div>
-    </form>`;
-  const prvi=document.getElementById(NACIN_PRIJAVE==="posta"?"p_email":"p_ime");
-  if(prvi) prvi.focus();
-}
-
-async function traziPoveznicu(ev){
-  ev.preventDefault();
-  const email=document.getElementById("p_email").value.trim();
-  const gumb=document.getElementById("p_gumb");
-  if(gumb){ gumb.disabled=true; gumb.textContent="Šaljem..."; }
+/* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka. */
+async function radnja(posao, poruka, ostaviList){
   try{
-    const o=await api("/api/poveznica",{method:"POST",body:JSON.stringify({email})});
-    prikaziPrijavu(null, (o&&o.poruka)||"Poveznica je poslana.");
-  }catch(e){
-    prikaziPrijavu(e.mreza?"Nema veze s poslužiteljem. Pokušaj ponovno.":e.message);
-  }
-}
-async function posaljiPrijavu(ev){
-  ev.preventDefault();
-  const ime=document.getElementById("p_ime").value.trim();
-  const pin=document.getElementById("p_pin").value.trim();
-  try{
-    await api("/api/prijava",{method:"POST",body:JSON.stringify({ime,pin})});
-    document.getElementById("prijava").style.display="none";
-    document.getElementById("app").style.display="block";
+    await posao();
+    if(!ostaviList) closeSheet();
     await osvjezi();
-  }catch(e){ prikaziPrijavu(e.message==="401"?"Pogrešno ime ili PIN.":e.message); }
+    if(poruka) toast(poruka, "ok");
+    return true;
+  }catch(e){ greska(e); return false; }
 }
-async function odjava(){
-  const nc=red().length;
-  if(nc){
-    potvrdi("Odjava", nc+" radnji još čeka slanje. Ako se sada odjaviš, bit će odbačene.",
-            "Ipak se odjavi", ()=>odjavaSad(), true);
-    return;
-  }
-  await odjavaSad();
-}
-async function odjavaSad(){
-  try{ await demoFetch("/api/odjava",{method:"POST"}); }catch(e){}
-  try{
-    if(self.caches) for(const k of await caches.keys())
-      if(k.startsWith("podaci-")) await caches.delete(k);
-  }catch(e){}
-  localStorage.removeItem(RED_K); localStorage.removeItem(PALI_K);
-  S={items:[],loans:[],cons:[],rokovi:[]}; JA=null;
-  prikaziPrijavu();
-}
-
-async function start(){
-  try{
-    await ucitaj();
-    document.getElementById("prijava").style.display="none";
-    document.getElementById("app").style.display="block";
-    render();
-  }catch(e){ prikaziPrijavu(); }
-}
-
-const isoLok=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
-function iso(off){const x=new Date(TODAY);x.setDate(x.getDate()+off);return isoLok(x);}
 
 /* ---------- izvedena stanja ---------- */
 /* Rok rashoda teče od DATUMA PROIZVODNJE, ne od prve uporabe.
-   Petzl i ostali proizvođači: tekstil i plastika najviše 10 godina od proizvodnje,
-   metal bez ograničenja. Datum prve uporabe prati se zasebno, za trajanje uporabe. */
-function rashod(it){ return it.rokRashoda || null; }
-function sljPregled(it){ return it.sljPregl || null; }
+   Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
+const rashod = it => it.rokRashoda || null;
+const sljPregled = it => it.sljPregl || null;
 function psaStanje(it){
-  if(!it.psa)return null;
-  if(it.stanjeS) return it.stanjeS;
-  const r=rashod(it);
-  if(r&&d(r)<=TODAY)return{k:"bad",t:"Istekao vijek",n:-9999};
-  if(it.vijek&&!it.datProiz)return{k:"bad",t:"Nema datuma proizvodnje",n:-9998};
-  const s=sljPregled(it);
-  if(!s)return{k:"bad",t:"Nema pregleda",n:-9997};
-  const n=days(d(s),TODAY);
-  if(n<0)return{k:"bad",t:"Pregled istekao ("+Math.abs(n)+" d)",n};
-  if(n<=45)return{k:"warn",t:"Pregled za "+n+" d",n};
-  if(r&&days(d(r),TODAY)<=365)return{k:"warn",t:"Rashod za "+Math.round(days(d(r),TODAY)/30)+" mj",n:n-1000};
-  return{k:"ok",t:"Ispravno",n};
+  if(!it.psa) return null;
+  const r = rashod(it);
+  if(r && d(r) <= TODAY) return {k: "bad", t: "Istekao vijek", n: -9999};
+  if(it.vijek && !it.datProiz) return {k: "bad", t: "Nema datuma proizvodnje", n: -9998};
+  const s = sljPregled(it);
+  if(!s) return {k: "bad", t: "Nema pregleda", n: -9997};
+  const n = days(d(s), TODAY);
+  if(n < 0) return {k: "bad", t: "Pregled istekao (" + Math.abs(n) + " d)", n};
+  if(n <= PRAG.pregled_dana) return {k: "warn", t: "Pregled za " + n + " d", n};
+  if(r && days(d(r), TODAY) <= 365) return {k: "warn", t: "Rashod za " + Math.round(days(d(r), TODAY) / 30) + " mj", n: n - 1000};
+  return {k: "ok", t: "Ispravno", n};
 }
-const openLoans=()=>S.loans.filter(l=>!l.vrat);
-const lateLoans=()=>openLoans().filter(l=>d(l.rok)<TODAY);
-const psaAlerts=()=>S.items.filter(i=>i.psa).map(i=>({i,s:psaStanje(i)}))
-  .filter(x=>x.s.k!=="ok").sort((a,b)=>a.s.n-b.s.n);
-const toOrder=()=>S.cons.filter(c=>c.kol<=c.min);
-const expAlerts=()=>S.rokovi.map(r=>({r,n:days(d(r.rok),TODAY)})).filter(x=>x.n<=60).sort((a,b)=>a.n-b.n);
-const quarantine=()=>S.items.filter(i=>i.status==="KARANTENA");
-const byId=id=>S.items.find(i=>i.id===id);
-const potreba=c=>Math.max(0,c.min-c.kol);
-const mojaZad=()=>openLoans().filter(l=>JA&&l.clan===JA.ime).sort((a,b)=>d(a.rok)-d(b.rok));
-/* Povrat u sučelju: oružar zaprima sve, član vraća samo svoje i samo ako nije PSA. */
-function smijemVratiti(l){ const it=byId(l.opr);
-  return jeOruzar() || (JA && l.clan===JA.ime && !(it&&it.psa)); }
-function gumbPovrat(l,klasa){
-  if(!smijemVratiti(l)) return "";
-  return `<button class="btn sm ${klasa||""}" onclick="event.stopPropagation();povratForm(${l.id},'${esc(l.opr)}')">${jeOruzar()?"Zaprimi":"Vrati"}</button>`; }
+const byId = id => S.items.find(i => i.id === id);
+const aktivna = () => S.loans.filter(l => l.status === "AKTIVNO");
+const zahtjevi = () => S.loans.filter(l => l.status === "ZAHTJEV");
+const kasne = () => aktivna().filter(l => d(l.rok) < TODAY);
+const moja = l => !!JA && l.clanId === JA.id;
+const psaAlerts = () => S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)}))
+  .filter(x => x.s.k !== "ok").sort((a, b) => a.s.n - b.s.n);
+const toOrder = () => S.cons.filter(c => c.kol <= c.min);
+const potreba = c => Math.max(0, c.min - c.kol);
+const expAlerts = () => S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).filter(x => x.n <= PRAG.rok_dana).sort((a, b) => a.n - b.n);
+const quarantine = () => S.items.filter(i => i.status === "KARANTENA");
+const zonaOd = id => ZONE.find(z => z.id === id);
+/* Može li se komad trenutno tražiti ili izdati, i ako ne, zašto. */
+function zapreka(i){
+  const z = zonaOd(i.zona);
+  if(z && !z.posudiva) return "Zona " + z.id + " se ne posuđuje";
+  if(i.status !== "NA STANJU") return "Status: " + i.status;
+  const ps = psaStanje(i);
+  if(ps && ps.k === "bad") return "PSA nije za uporabu: " + ps.t;
+  return "";
+}
 
 /* ---------- QR enkoder: byte mode, razina korekcije Q, verzije 1-10 ----------
    Provjereno dekodiranjem 90 generiranih kodova. Bez vanjskih biblioteka. */
@@ -1176,620 +765,1153 @@ function qr(text, cls){
     <path d="${p}" fill="#000"/></svg>`;
 }
 
-/* ---------- navigacija ---------- */
-let TAB="ploca",sortKey={},filt={q:"",zona:"",kat:"",status:""};
-function render(){
-  const tabs=[
-    ["ploca","Ploča",jeOruzar()
-      ? new Set([...psaAlerts().map(x=>x.i.id),...quarantine().map(i=>i.id),...lateLoans().map(l=>l.opr)]).size
-      : mojaZad().filter(l=>d(l.rok)<TODAY).length],
-    ["oprema","Oprema",0],
-    ["psa","PSA karton",psaAlerts().length],
-    ["zaduzenja","Zaduženja",lateLoans().length],
-    ["nabava","Nabava i rokovi",toOrder().length+expAlerts().filter(x=>x.n<0).length],
-    ["zone","Zone",0],
-    ["naljepnice","Naljepnice",0]];
-  if(jeOruzar()) tabs.push(["novo","Unos",0]);
-  document.getElementById("nav").innerHTML=tabs.map(([k,l,n])=>
-    `<button class="${TAB===k?"on":""}" onclick="go('${k}')">${l}${n>0?`<span class="n">${n}</span>`:""}</button>`).join("");
-  const hm=document.getElementById("hmreza");
-  if(hm){
-    const nc=red().length, np=pali().length, offline=navigator.onLine===false;
-    hm.className="hbtn"+(np?" hmreza-lose":(nc||offline?" hmreza-ceka":""));
-    hm.textContent = np ? (np+" odbijeno")
-      : nc ? (nc+" čeka slanje")
-      : offline ? "bez mreže"
-      : IZ_PREDMEMORIJE ? "spremljeno stanje" : "na mreži";
+/* ---------- pomoćno za sučelje ---------- */
+let TOAST_HR = null;
+function toast(tekst, vrsta, trajanje){
+  if(!TOAST_HR){ TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti"; document.body.appendChild(TOAST_HR); }
+  const e = document.createElement("div");
+  e.className = "toast" + (vrsta ? " t-" + vrsta : "");
+  e.textContent = tekst;
+  TOAST_HR.appendChild(e);
+  setTimeout(() => e.remove(), trajanje || (vrsta === "bad" ? 7000 : 4200));
+}
+function list(html){ ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on"); }
+function closeSheet(){ ugasiKameru(); el("ov").classList.remove("on"); }
+const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
+  <button onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
+function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
+  list(`${glava("", naslov)}
+    <div class="sheet-b">
+      <div class="note${opasno ? " d" : ""}">${esc(tekst)}</div>
+      <div class="acts">
+        <button class="btn ${opasno ? "dgr" : ""}" id="pot_da">${esc(oznakaDa)}</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+  el("pot_da").onclick = () => { closeSheet(); naDa(); };
+}
+function statusPill(i){
+  const m = {"NA STANJU": "p-ok", "ZADUŽENO": "p-info", "U AKCIJI": "p-info", "NA SERVISU": "p-warn",
+    "NA PREGLEDU": "p-warn", "KARANTENA": "p-bad", "RASHODOVANO": "p-mute"};
+  return `<span class="pill ${m[i.status] || "p-mute"}">${esc(i.status)}</span>`;
+}
+const psaPill = ps => ps ? `<span class="pill ${ps.k === "ok" ? "p-ok" : ps.k === "warn" ? "p-warn" : "p-bad"}">${esc(ps.t)}</span>` : "";
+const zoneOpcije = (odabrana, prazna) => (prazna ? `<option value="">${esc(prazna)}</option>` : "") +
+  ZONE.map(z => `<option value="${esc(z.id)}" ${odabrana === z.id ? "selected" : ""}>${esc(z.id)} &middot; ${esc(z.n)}</option>`).join("");
+
+/* ---------- prijava ---------- */
+function zaslon(html){
+  el("app").style.display = "none";
+  const p = el("prijava"); p.style.display = "flex"; p.innerHTML = html;
+}
+const logo = `<div class="prijava-logo">HGSS</div><h1>Oružarna Zlatar Bistrica</h1>`;
+function prikaziPostavljanje(){
+  zaslon(`<div class="prijava-box">${logo}
+    <p>Aplikacija još nije povezana s bazom. U datoteku <b>config.js</b> treba upisati adresu Supabase projekta i javni ključ.
+    Upute korak po korak su u datoteci <b>POSTAVLJANJE.md</b> u repozitoriju.</p></div>`);
+}
+let PRIJAVA_EMAIL = "";
+function prikaziPrijavu(poruka, uspjeh){
+  PRIJAVA_EMAIL = "";
+  zaslon(`<form class="prijava-box" onsubmit="traziPoveznicu(event)">${logo}
+      ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
+      ${uspjeh ? `<div class="prijava-ok">${esc(uspjeh)}</div>` : ""}
+      <p>Upiši adresu e-pošte s kojom te je oružar dodao. Poslat ćemo ti poveznicu za prijavu.</p>
+      <label for="p_email">E-pošta</label>
+      <input type="email" id="p_email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
+      <button class="btn" type="submit" id="p_gumb">Pošalji mi poveznicu</button>
+    </form>`);
+  const prvi = el("p_email"); if(prvi) prvi.focus();
+}
+function prikaziKod(email, poruka){
+  PRIJAVA_EMAIL = email;
+  zaslon(`<form class="prijava-box" onsubmit="potvrdiKod(event)">${logo}
+      ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
+      <div class="prijava-ok">Poruka je poslana na ${esc(email)}. Otvori poveznicu iz poruke na ovom uređaju.</div>
+      <p>Ako se poveznica otvori u drugom pregledniku, ovdje upiši kod iz iste poruke.</p>
+      <label for="p_kod">Kod iz poruke</label>
+      <input type="text" id="p_kod" inputmode="numeric" autocomplete="one-time-code" spellcheck="false">
+      <button class="btn" type="submit" id="p_gumb">Prijavi me kodom</button>
+      <div class="prijava-alt"><a href="#" onclick="prikaziPrijavu();return false">Druga adresa ili nova poruka</a></div>
+    </form>`);
+  const k = el("p_kod"); if(k) k.focus();
+}
+async function traziPoveznicu(ev){
+  ev.preventDefault();
+  const email = val("p_email").toLowerCase(), g = el("p_gumb");
+  if(!email) return;
+  if(g){ g.disabled = true; g.textContent = "Šaljem..."; }
+  try{
+    await authPoziv("otp?redirect_to=" + encodeURIComponent(ADRESA), {email, create_user: true});
+    prikaziKod(email);
+  }catch(e){ prikaziPrijavu(e.message); }
+}
+async function potvrdiKod(ev){
+  ev.preventDefault();
+  const kod = val("p_kod").replace(/\s+/g, ""), g = el("p_gumb");
+  if(!kod) return;
+  if(g){ g.disabled = true; g.textContent = "Provjeravam..."; }
+  try{
+    const t = await authPoziv("verify", {type: "email", email: PRIJAVA_EMAIL, token: kod});
+    spremiSes(izOdgovora(t));
+    await start();
+  }catch(e){ prikaziKod(PRIJAVA_EMAIL, e.message); }
+}
+function prikaziBezPristupa(){
+  zaslon(`<div class="prijava-box">${logo}
+    <div class="prijava-err">Ova adresa e-pošte nije na popisu članova oružarne.</div>
+    <p>Javi oružaru adresu s kojom se prijavljuješ, pa pokušaj ponovno kad te doda.</p>
+    <button class="btn" onclick="start()">Pokušaj ponovno</button>
+    <div class="prijava-alt"><a href="#" onclick="odjavaSad();return false">Odjava</a></div></div>`);
+}
+function odjava(){ potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad); }
+async function odjavaSad(){
+  const tk = SES && SES.access_token;
+  spremiSes(null);
+  if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
+  S = {items: [], loans: [], cons: [], rokovi: []}; JA = null; CL = [];
+  prikaziPrijavu();
+}
+
+/* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #. */
+function procitajAdresu(){
+  const h = location.hash.replace(/^#/, "");
+  if(!h) return null;
+  const p = new URLSearchParams(h);
+  let ishod = null;
+  if(p.get("access_token") && p.get("refresh_token")){
+    spremiSes(izOdgovora({access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
+      expires_at: Number(p.get("expires_at")) || 0, expires_in: p.get("expires_in")}));
+  }else if(p.get("error") || p.get("error_code")){
+    ishod = porukaPrijave({error_code: p.get("error_code"), message: (p.get("error_description") || "").replace(/\+/g, " ")}, 400);
+  }else if(p.get("o")){
+    try{ localStorage.setItem(OTV_K, ocistiKod(p.get("o"))); }catch(e){}
+  }else return null;
+  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){ location.hash = ""; }
+  return ishod;
+}
+
+async function start(){
+  if(!POSTAVLJENO){ prikaziPostavljanje(); return; }
+  if(!SES){ prikaziPrijavu(); return; }
+  zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
+  try{
+    const profil = await rpc("moj_profil");
+    JA = profil && profil[0] ? profil[0] : null;
+    if(!JA){ prikaziBezPristupa(); return; }
+    await ucitaj();
+  }catch(e){
+    if(e.odjava){ prikaziPrijavu("Sesija je istekla. Prijavi se ponovno."); return; }
+    zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
+      <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
+    return;
   }
-  crtajTraku();
-  const hj=document.getElementById("hja");
-  if(hj) hj.textContent=JA?(JA.ime+" · "+(JA.uloga==="oruzar"?"oružar":"član")):"";
-  document.getElementById("view").innerHTML=({ploca:vPloca,oprema:vOprema,psa:vPsa,
-    zaduzenja:vZad,nabava:vNabava,zone:vZone,naljepnice:vNaljepnice,novo:vNovo})[TAB]();
+  el("prijava").style.display = "none";
+  el("app").style.display = "block";
+  render();
+  let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
+  if(ceka) openItem(ceka);
+}
+
+/* ---------- okvir ---------- */
+function render(){
+  const or = jeOruzar();
+  const hitno = or
+    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kasne().map(l => l.opr)]).size + zahtjevi().length
+    : aktivna().filter(l => moja(l) && d(l.rok) < TODAY).length;
+  const tabs = [["ploca", "Ploča", hitno], ["oprema", "Oprema", 0], ["psa", "PSA karton", or ? psaAlerts().length : 0],
+    ["zaduzenja", or ? "Zaduženja" : "Moja zaduženja", or ? zahtjevi().length + kasne().length : 0],
+    ["nabava", "Nabava i rokovi", or ? toOrder().length + expAlerts().filter(x => x.n < 0).length : 0],
+    ["zone", "Zone", 0]];
+  if(or) tabs.push(["naljepnice", "Naljepnice", 0], ["novo", "Unos", 0], ["clanovi", "Članovi", 0]);
+  if(!tabs.some(t => t[0] === TAB)) TAB = "ploca";
+  el("nav").innerHTML = tabs.map(([k, l, n]) =>
+    `<button class="${TAB === k ? "on" : ""}" onclick="go('${k}')">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
+  el("hja").textContent = JA ? (JA.ime + " · " + (or ? "oružar" : "član")) : "";
+  el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, psa: vPsa, zaduzenja: vZad, nabava: vNabava,
+    zone: vZone, naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi})[TAB]();
   ukrasi();
 }
-/* dizajn: oznake stupaca za prikaz kartica na mobitelu, boja ruba po hitnosti */
+function go(t){ TAB = t; render(); window.scrollTo(0, 0); }
+/* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */
 function ukrasi(){
-  document.querySelectorAll("#view table").forEach(t=>{
-    const hs=[...t.querySelectorAll("thead th")].map(h=>h.textContent.trim());
-    t.querySelectorAll("tbody tr").forEach(tr=>{
-      let imaId=false, imaMain=false;
-      [...tr.children].forEach((td,ix)=>{
-        const l=hs[ix]||"", txt=td.textContent.trim();
+  document.querySelectorAll("#view table").forEach(t => {
+    const hs = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach(tr => {
+      let imaId = false, imaMain = false;
+      [...tr.children].forEach((td, ix) => {
+        const l = hs[ix] || "", txt = td.textContent.trim();
         if(td.querySelector("input[type=checkbox]")) td.classList.add("c-chk");
         else if(!l) td.classList.add("c-act");
-        else if(!imaId && ix<2 && td.classList.contains("mono")){ td.classList.add("c-id"); imaId=true; }
-        else if(!imaMain && (td.classList.contains("tname")||td.querySelector(".tname"))){ td.classList.add("c-main"); imaMain=true; }
+        else if(!imaId && ix < 2 && td.classList.contains("mono")){ td.classList.add("c-id"); imaId = true; }
+        else if(!imaMain && (td.classList.contains("tname") || td.querySelector(".tname"))){ td.classList.add("c-main"); imaMain = true; }
         else if(/^(Stanje|Status)$/.test(l)) td.classList.add("c-stat");
-        else { td.dataset.l=l; if(txt==="-"||txt==="") td.classList.add("c-prazno"); }
+        else { td.dataset.l = l; if(txt === "-" || txt === "") td.classList.add("c-prazno"); }
       });
       if(tr.querySelector(".pill.p-bad")) tr.classList.add("s-bad");
       else if(tr.querySelector(".pill.p-warn")) tr.classList.add("s-warn");
     });
   });
-  const nav=document.getElementById("nav"), on=nav&&nav.querySelector("button.on");
-  if(on) nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
+  const nav = el("nav"), on = nav && nav.querySelector("button.on");
+  if(on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
 }
-function go(t){TAB=t;render();window.scrollTo(0,0);}
 
 /* ---------- ploča ---------- */
-function vPloca(){
-  const uk=S.items.length, vani=openLoans().length, kasni=lateLoans().length;
-  const pa=psaAlerts(), kar=quarantine(), nab=toOrder(), exp=expAlerts();
-  const vrij=S.items.reduce((a,b)=>a+(b.vrijednost||0),0);
-  const kriticno=pa.filter(x=>x.s.k==="bad").length;
+function redZahtjeva(l){
+  const it = byId(l.opr), zap = it ? zapreka(it) : "Oprema ne postoji";
+  return `<div class="zrow">
+    <div class="zrow-m" onclick="openItem('${esc(l.opr)}')">
+      <span class="arow-t">${esc(it ? it.naziv : l.opr)}</span>
+      <span class="arow-s"><span class="mono">${esc(l.opr)}</span> &middot; ${esc(l.clan)} &middot; do ${fmt(l.rok)}${l.svrha ? " &middot; " + esc(l.svrha) : ""}</span>
+      ${zap ? `<span class="arow-s" style="color:var(--bad-fg)">${esc(zap)}</span>` : ""}
+    </div>
+    <div class="zrow-a">
+      <button class="btn sm" ${zap ? "disabled" : ""} onclick="odobriForm(${l.id})">Odobri</button>
+      <button class="btn sm alt" onclick="odbijForm(${l.id})">Odbij</button>
+    </div></div>`;
+}
+function redMojeg(l){
+  const it = byId(l.opr);
+  let pill, sub;
+  if(l.status === "AKTIVNO"){
+    const n = days(d(l.rok), TODAY);
+    pill = `<span class="pill ${n < 0 ? "p-bad" : n <= 3 ? "p-warn" : "p-info"}">${n < 0 ? "Kasni " + Math.abs(n) + " d" : n === 0 ? "Rok je danas" : "Još " + n + " d"}</span>`;
+    sub = "rok " + fmt(l.rok);
+  }else if(l.status === "ZAHTJEV"){
+    pill = `<span class="pill p-warn">Čeka odobrenje</span>`; sub = "traženo do " + fmt(l.rok);
+  }else if(l.status === "ODBIJENO"){
+    pill = `<span class="pill p-bad">Odbijeno</span>`; sub = l.razlog || "bez obrazloženja";
+  }else{
+    pill = `<span class="pill p-mute">${l.status === "OTKAZANO" ? "Otkazano" : "Vraćeno"}</span>`; sub = l.vrat ? "vraćeno " + fmt(l.vrat) : "";
+  }
+  const kl = l.status === "ODBIJENO" || (l.status === "AKTIVNO" && d(l.rok) < TODAY) ? "bad" : "";
+  return `<button class="arow ${kl}" onclick="openItem('${esc(l.opr)}')">
+    <span class="arow-m"><span class="arow-t">${esc(it ? it.naziv : l.opr)}</span>
+      <span class="arow-s"><span class="mono">${esc(l.opr)}</span>${sub ? " &middot; " + esc(sub) : ""}</span></span>
+    <span class="arow-p">${pill}</span><span class="chev">&rsaquo;</span></button>`;
+}
+function vPloca(){ return jeOruzar() ? vPlocaOruzar() : vPlocaClan(); }
 
-  const row=(l,r)=>`<tr><td>${l}</td><td style="text-align:right">${r}</td></tr>`;
+function vPlocaClan(){
+  const uk = S.items.filter(i => i.status !== "RASHODOVANO").length;
+  const slob = S.items.filter(i => !zapreka(i)).length;
+  const mojaA = aktivna().filter(moja).sort((a, b) => d(a.rok) - d(b.rok));
+  const mojiZ = zahtjevi().filter(moja);
+  const odbijeni = S.loans.filter(l => moja(l) && l.status === "ODBIJENO" && l.odluceno && days(TODAY, new Date(l.odluceno)) <= 14);
+  const kar = quarantine();
   return `
   <div class="kpis">
-    <div class="kpi" onclick="go('oprema')"><div class="lab">Komada u evidenciji</div><div class="val">${uk}</div>
-      <div class="foot">${S.items.filter(i=>i.psa).length} komada PSA</div></div>
-    <div class="kpi ${kasni?"r":"g"}" onclick="go('zaduzenja')"><div class="lab">Vani kod članova</div><div class="val">${vani}</div>
-      <div class="foot">${kasni} preko roka</div></div>
-    <div class="kpi ${kriticno?"r":"a"}" onclick="go('psa')"><div class="lab">PSA upozorenja</div><div class="val">${pa.length}</div>
+    <div class="kpi" onclick="go('oprema')"><div class="lab">Oprema u oružarni</div><div class="val">${uk}</div>
+      <div class="foot">${slob} trenutno dostupno</div></div>
+    <div class="kpi ${mojaA.some(l => d(l.rok) < TODAY) ? "r" : "g"}" onclick="go('zaduzenja')"><div class="lab">Kod mene</div><div class="val">${mojaA.length}</div>
+      <div class="foot">${mojaA.filter(l => d(l.rok) < TODAY).length} preko roka</div></div>
+    <div class="kpi ${mojiZ.length ? "a" : ""}" onclick="go('zaduzenja')"><div class="lab">Moji zahtjevi</div><div class="val">${mojiZ.length}</div>
+      <div class="foot">čeka odobrenje</div></div>
+  </div>
+  <div class="card">
+    <h2>Kod mene</h2>
+    <p class="sub">${mojaA.length ? "Oprema zadužena na tvoje ime. Povrat zaprima oružar." : "Na tvoje ime trenutno nije ništa zaduženo."}</p>
+    ${mojaA.length ? `<div class="alist">${mojaA.map(redMojeg).join("")}</div>` : ""}
+  </div>
+  <div class="card">
+    <h2>Moji zahtjevi</h2>
+    <p class="sub">Opremu tražiš na njezinoj kartici. Zaduženje vrijedi tek kad ga oružar odobri.</p>
+    ${mojiZ.length || odbijeni.length ? `<div class="alist">${mojiZ.concat(odbijeni).map(redMojeg).join("")}</div>`
+      : `<button class="btn alt" onclick="go('oprema')">Pronađi opremu</button>
+         <button class="btn alt" onclick="scanPrompt()">Skeniraj naljepnicu</button>`}
+  </div>
+  ${kar.length ? `<div class="note d"><b>${kar.length} komad${kar.length > 1 ? "a" : ""} u karanteni.</b>
+    Ne koristiti dok oružar ne pregleda. ${kar.map(i => esc(i.id)).join(", ")}</div>` : ""}`;
+}
+
+function vPlocaOruzar(){
+  const ziva = S.items.filter(i => i.status !== "RASHODOVANO");
+  const pa = psaAlerts(), kar = quarantine(), nab = toOrder(), exp = expAlerts(), zah = zahtjevi(), vani = aktivna();
+  const vrij = ziva.reduce((a, b) => a + (b.vrijednost || 0), 0);
+  const kriticno = pa.filter(x => x.s.k === "bad").length;
+  const prazno = !S.items.length && !S.cons.length && !S.rokovi.length;
+  return `
+  <div class="kpis">
+    <div class="kpi" onclick="go('oprema')"><div class="lab">Komada u evidenciji</div><div class="val">${ziva.length}</div>
+      <div class="foot">${ziva.filter(i => i.psa).length} komada PSA</div></div>
+    <div class="kpi ${zah.length ? "a" : "g"}" onclick="go('zaduzenja')"><div class="lab">Zahtjevi</div><div class="val">${zah.length}</div>
+      <div class="foot">čeka tvoju odluku</div></div>
+    <div class="kpi ${kasne().length ? "r" : "g"}" onclick="go('zaduzenja')"><div class="lab">Vani kod članova</div><div class="val">${vani.length}</div>
+      <div class="foot">${kasne().length} preko roka</div></div>
+    <div class="kpi ${kriticno ? "r" : pa.length ? "a" : "g"}" onclick="go('psa')"><div class="lab">PSA upozorenja</div><div class="val">${pa.length}</div>
       <div class="foot">${kriticno} kritično</div></div>
-    <div class="kpi ${nab.length?"a":"g"}" onclick="go('nabava')"><div class="lab">Za nabavu</div><div class="val">${nab.length}</div>
+    <div class="kpi ${nab.length ? "a" : "g"}" onclick="go('nabava')"><div class="lab">Za nabavu</div><div class="val">${nab.length}</div>
       <div class="foot">stavki ispod minimuma</div></div>
-    ${jeOruzar()?`<div class="kpi"><div class="lab">Vrijednost opreme</div><div class="val">${(vrij/1000).toFixed(1)}k</div>
-      <div class="foot">EUR, procjena</div></div>`:""}
+    <div class="kpi"><div class="lab">Vrijednost opreme</div><div class="val">${vrij >= 1000 ? (vrij / 1000).toFixed(1) + "k" : Math.round(vrij)}</div>
+      <div class="foot">EUR, procjena</div></div>
   </div>
 
-  ${(()=>{ const m=mojaZad(); if(jeOruzar() && !m.length) return "";
-    return `<div class="card">
-    <h2>Moja zaduženja</h2>
-    <p class="sub">${m.length?"Ono što je trenutno na tvoje ime. Klik na redak otvara karticu.":"Na tvoje ime trenutno nije ništa zaduženo."}</p>
-    ${m.length?`<div class="alist">${m.map(l=>{const it=byId(l.opr), n=days(d(l.rok),TODAY), late=n<0;
-      return `<button class="arow ${late?"bad":""}" style="${late?"":"border-left-color:var(--navy2)"}" onclick="openItem('${esc(l.opr)}')">
-        <span class="arow-m"><span class="arow-t">${esc(it?it.naziv:l.opr)}</span>
-          <span class="arow-s"><span class="mono">${esc(l.opr)}</span> &middot; rok ${fmt(l.rok)}</span></span>
-        <span class="arow-p"><span class="pill ${late?"p-bad":n<=3?"p-warn":"p-info"}">${late?"Kasni "+Math.abs(n)+" d":n===0?"Rok je danas":"Još "+n+" d"}</span></span>
-        <span class="chev">&rsaquo;</span></button>`;}).join("")}</div>`
-      :`<button class="btn alt" onclick="scanPrompt()">Skeniraj opremu koju uzimaš</button>`}
-  </div>`;})()}
+  ${prazno ? `<div class="card">
+    <h2>Inventar je prazan</h2>
+    <p class="sub">Kreni s unosom opreme. Komad po komad na kartici Unos, ili odjednom iz tablice (CSV).
+      Članove koji smiju ući u aplikaciju dodaješ na kartici Članovi.</p>
+    <button class="btn" onclick="go('novo')">Unesi prvi komad</button>
+    <button class="btn alt" onclick="go('clanovi')">Dodaj članove</button>
+  </div>` : ""}
 
-  ${kar.length?`<div class="note d"><b>${kar.length} komad${kar.length>1?"a":""} u karanteni.</b>
-    Fizički odvojeno, ne koristiti dok oružar ne pregleda. ${kar.map(i=>esc(i.id)).join(", ")}</div>`:""}
+  ${zah.length ? `<div class="card">
+    <h2>Zahtjevi na čekanju</h2>
+    <p class="sub">Član je zatražio opremu. Zaduženje počinje teći kad odobriš.</p>
+    <div class="alist">${zah.map(redZahtjeva).join("")}</div>
+  </div>` : ""}
 
-  ${jeOruzar()?`<div class="card">
+  ${kar.length ? `<div class="note d"><b>${kar.length} komad${kar.length > 1 ? "a" : ""} u karanteni.</b>
+    Fizički odvojeno, ne koristiti dok ne pregledaš. ${kar.map(i => esc(i.id)).join(", ")}</div>` : ""}
+
+  ${prazno ? "" : `<div class="card">
     <h2>Zahtijeva radnju</h2>
     <p class="sub">Grupirano po vrsti posla, najhitnije prvo. Klik na redak otvara karticu.</p>
-    ${(()=>{
-      const G={sig:{t:"Povući iz uporabe ili pregledati",r:[]},kas:{t:"Kasni povrati",r:[]},
-        rok:{t:"Rokovi trajanja",r:[]},pre:{t:"Pregled uskoro",r:[]},nab:{t:"Za nabavu",r:[]}};
-      const dodaj=(g,o)=>{const p=G[g].r.find(x=>x.id===o.id);
-        if(p){p.pills.push(...o.pills);p.bad=p.bad||o.bad;} else G[g].r.push(o);};
-      const pl=(k,t)=>`<span class="pill p-${k}">${esc(t)}</span>`;
-      pa.filter(x=>x.s.k==="bad").forEach(x=>dodaj("sig",{bad:1,pills:[pl("bad",x.s.t)],id:x.i.id,n:x.i.naziv,a:"Povući iz uporabe ili pregledati"}));
-      kar.forEach(i=>dodaj("sig",{bad:1,pills:[pl("bad","Karantena")],id:i.id,n:i.naziv,a:"Pregledati i odlučiti"}));
-      lateLoans().forEach(l=>{const it=byId(l.opr);dodaj("kas",{bad:1,
-        pills:[pl("bad","Kasni "+Math.abs(days(d(l.rok),TODAY))+" d")],
-        id:l.opr,n:(it?it.naziv:l.opr),a:"Podsjetiti: "+l.clan});});
-      exp.filter(x=>x.n<0).forEach(x=>dodaj("rok",{bad:1,pills:[pl("bad","Isteklo")],id:x.r.id,n:x.r.naziv,a:"Izbaciti i nadopuniti"}));
-      exp.filter(x=>x.n>=0).forEach(x=>dodaj("rok",{pills:[pl("warn","Ističe za "+x.n+" d")],id:x.r.id,n:x.r.naziv,a:"Naručiti zamjenu"}));
-      pa.filter(x=>x.s.k==="warn").forEach(x=>dodaj("pre",{pills:[pl("warn",x.s.t)],id:x.i.id,n:x.i.naziv,a:"Zakazati pregled"}));
-      nab.forEach(c=>dodaj("nab",{pills:[pl("warn",potreba(c)?"Naručiti "+potreba(c)+" "+c.jed:"Na minimumu")],id:c.id,n:c.naziv,a:"Na listu za nabavu"}));
-      const gs=Object.values(G).filter(g=>g.r.length);
-      if(!gs.length)return `<div class="empty">Nema otvorenih stavki. Sve je na svom mjestu.</div>`;
-      return gs.map(g=>`<div class="grp">
-        <div class="grp-h"><span class="gd ${g.r.some(r=>r.bad)?"bad":""}"></span>${esc(g.t)}<span class="gn">${g.r.length}</span></div>
-        <div class="alist">${g.r.map(r=>`<button class="arow ${r.bad?"bad":""}" onclick="openItem('${esc(r.id)}')">
+    ${(() => {
+      const G = {sig: {t: "Povući iz uporabe ili pregledati", r: []}, kas: {t: "Kasni povrati", r: []},
+        rok: {t: "Rokovi trajanja", r: []}, pre: {t: "Pregled uskoro", r: []}, nab: {t: "Za nabavu", r: []}};
+      const dodaj = (g, o) => { const p = G[g].r.find(x => x.id === o.id);
+        if(p){ p.pills.push(...o.pills); p.bad = p.bad || o.bad; } else G[g].r.push(o); };
+      const pl = (k, t) => `<span class="pill p-${k}">${esc(t)}</span>`;
+      pa.filter(x => x.s.k === "bad").forEach(x => dodaj("sig", {bad: 1, pills: [pl("bad", x.s.t)], id: x.i.id, n: x.i.naziv, a: "Povući iz uporabe ili pregledati"}));
+      kar.forEach(i => dodaj("sig", {bad: 1, pills: [pl("bad", "Karantena")], id: i.id, n: i.naziv, a: "Pregledati i odlučiti"}));
+      kasne().forEach(l => { const it = byId(l.opr); dodaj("kas", {bad: 1,
+        pills: [pl("bad", "Kasni " + Math.abs(days(d(l.rok), TODAY)) + " d")], id: l.opr, n: (it ? it.naziv : l.opr), a: "Podsjetiti: " + l.clan}); });
+      exp.filter(x => x.n < 0).forEach(x => dodaj("rok", {bad: 1, pills: [pl("bad", "Isteklo")], id: x.r.id, n: x.r.naziv, a: "Izbaciti i nadopuniti", nab: 1}));
+      exp.filter(x => x.n >= 0).forEach(x => dodaj("rok", {pills: [pl("warn", "Ističe za " + x.n + " d")], id: x.r.id, n: x.r.naziv, a: "Naručiti zamjenu", nab: 1}));
+      pa.filter(x => x.s.k === "warn").forEach(x => dodaj("pre", {pills: [pl("warn", x.s.t)], id: x.i.id, n: x.i.naziv, a: "Zakazati pregled"}));
+      nab.forEach(c => dodaj("nab", {pills: [pl("warn", potreba(c) ? "Naručiti " + potreba(c) + " " + c.jed : "Na minimumu")], id: c.id, n: c.naziv, a: "Na listu za nabavu", nab: 1}));
+      const gs = Object.values(G).filter(g => g.r.length);
+      if(!gs.length) return `<div class="empty">Nema otvorenih stavki. Sve je na svom mjestu.</div>`;
+      return gs.map(g => `<div class="grp">
+        <div class="grp-h"><span class="gd ${g.r.some(r => r.bad) ? "bad" : ""}"></span>${esc(g.t)}<span class="gn">${g.r.length}</span></div>
+        <div class="alist">${g.r.map(r => `<button class="arow ${r.bad ? "bad" : ""}" onclick="${r.nab ? "go('nabava')" : "openItem('" + esc(r.id) + "')"}">
           <span class="arow-m"><span class="arow-t">${esc(r.n)}</span>
             <span class="arow-s"><span class="mono">${esc(r.id)}</span> &middot; ${esc(r.a)}</span></span>
           <span class="arow-p">${r.pills.join("")}</span><span class="chev">&rsaquo;</span></button>`).join("")}</div>
-      </div>`).join("");})()}
-  </div>`:""}
+      </div>`).join(""); })()}
+  </div>
 
   <div class="card">
     <h2>Trenutno vani</h2>
-    <p class="sub">${jeOruzar()?"Objavi ovo u grupi jednom mjesečno. Javna vidljivost rješava većinu kasnih povrata.":"Tko trenutno ima što i do kada."}</p>
-    ${openLoans().length?`<table><thead><tr><th>Oznaka</th><th>Oprema</th><th>Član</th>
-      <th class="num">Dana vani</th><th>Rok</th><th>Status</th><th></th></tr></thead><tbody>
-      ${openLoans().sort((a,b)=>d(a.rok)-d(b.rok)).map(l=>{const it=byId(l.opr);
-        const dl=days(TODAY,d(l.od)),late=d(l.rok)<TODAY;
-        return `<tr><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it?it.naziv:"-")}</td>
-        <td>${esc(l.clan)}</td><td class="num">${dl}</td><td>${fmt(l.rok)}</td>
-        <td><span class="pill ${late?"p-bad":"p-info"}">${late?"kasni":"u roku"}</span></td>
-        <td style="text-align:right">${gumbPovrat(l,"alt")}</td></tr>`;
-      }).join("")}</tbody></table>`:`<div class="empty">Ništa nije vani.</div>`}
-  </div>`;
+    <p class="sub">Tko trenutno ima što i do kada.</p>
+    ${tablicaVani(vani)}
+  </div>`}`;
+}
+function tablicaVani(vani){
+  if(!vani.length) return `<div class="empty">Ništa nije vani.</div>`;
+  return `<table><thead><tr><th>Oznaka</th><th>Oprema</th><th>Član</th><th>Izdano</th>
+    <th>Rok</th><th class="num">Dana</th><th>Status</th><th></th></tr></thead><tbody>
+    ${vani.slice().sort((a, b) => d(a.rok) - d(b.rok)).map(l => { const it = byId(l.opr), late = d(l.rok) < TODAY;
+      return `<tr class="click" onclick="openItem('${esc(l.opr)}')"><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it ? it.naziv : "-")}</td>
+      <td>${esc(l.clan)}</td><td>${fmt(l.od)}</td><td>${fmt(l.rok)}</td>
+      <td class="num">${days(TODAY, d(l.od))}</td>
+      <td><span class="pill ${late ? "p-bad" : "p-info"}">${late ? "Kasni " + Math.abs(days(d(l.rok), TODAY)) + " d" : "u roku"}</span></td>
+      <td style="text-align:right">${jeOruzar() ? `<button class="btn sm alt" onclick="event.stopPropagation();povratForm(${l.id})">Zaprimi</button>` : ""}</td></tr>`;
+    }).join("")}</tbody></table>`;
 }
 
 /* ---------- oprema ---------- */
 function vOprema(){
-  let list=S.items.filter(i=>{
-    if(filt.zona&&i.zona!==filt.zona)return false;
-    if(filt.kat&&i.kat!==filt.kat)return false;
-    if(filt.status&&i.status!==filt.status)return false;
-    if(filt.q){const q=filt.q.toLowerCase();
-      if(!((i.id+" "+i.naziv+" "+(i.proiz||"")+" "+(i.model||"")+" "+(i.mjesto||"")).toLowerCase().includes(q)))return false;}
-    return true;});
-  const k=sortKey.oprema||"id";
-  list.sort((a,b)=>String(a[k]||"").localeCompare(String(b[k]||""),"hr"));
-
+  const list = S.items.filter(i => {
+    if(filt.zona && i.zona !== filt.zona) return false;
+    if(filt.kat && i.kat !== filt.kat) return false;
+    if(filt.status ? i.status !== filt.status : i.status === "RASHODOVANO") return false;
+    if(filt.q){ const q = filt.q.toLowerCase();
+      if(!((i.id + " " + i.naziv + " " + (i.proiz || "") + " " + (i.model || "") + " " + (i.mjesto || "")).toLowerCase().includes(q))) return false; }
+    return true; });
+  const k = sortKey.oprema || "id";
+  list.sort((a, b) => String(a[k] || "").localeCompare(String(b[k] || ""), "hr"));
+  if(!S.items.length) return `<div class="card"><h2>Popis opreme</h2>
+    <div class="empty">Inventar je još prazan.${jeOruzar() ? "" : " Oružar ga upravo popunjava."}</div>
+    ${jeOruzar() ? `<button class="btn" onclick="go('novo')">Unesi opremu</button>` : ""}</div>`;
   return `<div class="card">
     <h2>Popis opreme</h2>
-    <p class="sub">${list.length} od ${S.items.length} komada. Klik na redak otvara karticu s QR kodom.</p>
+    <p class="sub">${list.length} komada${filt.status ? "" : " (bez rashodovanih)"}. Klik na redak otvara karticu.</p>
     <div class="bar">
       <input class="search" type="text" placeholder="Traži po oznaci, nazivu, proizvođaču ili mjestu"
         value="${esc(filt.q)}" oninput="traziOpremu(this)">
-      <select onchange="filt.zona=this.value;render()"><option value="">Sve zone</option>
-        ${ZONE.map(z=>`<option value="${z.id}" ${filt.zona===z.id?"selected":""}>${z.id} ${esc(z.n)}</option>`).join("")}</select>
+      <select onchange="filt.zona=this.value;render()">${zoneOpcije(filt.zona, "Sve zone")}</select>
       <select onchange="filt.kat=this.value;render()"><option value="">Sve kategorije</option>
-        ${Object.entries(KAT).map(([c,n])=>`<option value="${c}" ${filt.kat===c?"selected":""}>${c} ${esc(n)}</option>`).join("")}</select>
+        ${Object.entries(KAT).map(([c, n]) => `<option value="${esc(c)}" ${filt.kat === c ? "selected" : ""}>${esc(c)} &middot; ${esc(n)}</option>`).join("")}</select>
       <select onchange="filt.status=this.value;render()"><option value="">Svi statusi</option>
-        ${STATUSI.map(s=>
-          `<option ${filt.status===s?"selected":""}>${s}</option>`).join("")}</select>
+        ${STATUSI.map(s => `<option ${filt.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
       <button class="btn alt" onclick="filt={q:'',zona:'',kat:'',status:''};render()">Poništi</button>
+      ${jeOruzar() ? `<button class="btn alt" onclick="izvoz()">Izvoz (CSV)</button>` : ""}
     </div>
-    ${list.length?`<table><thead><tr>
+    ${list.length ? `<table><thead><tr>
       <th onclick="sortKey.oprema='id';render()">Oznaka</th>
       <th onclick="sortKey.oprema='naziv';render()">Naziv</th>
       <th onclick="sortKey.oprema='kat';render()">Kategorija</th>
       <th onclick="sortKey.oprema='mjesto';render()">Mjesto</th>
       <th onclick="sortKey.oprema='status';render()">Status</th>
       <th>PSA</th></tr></thead><tbody>
-      ${list.map(i=>{const ps=psaStanje(i);
-        return `<tr class="click" onclick="openItem('${esc(i.id)}')">
+      ${list.map(i => `<tr class="click" onclick="openItem('${esc(i.id)}')">
         <td class="mono">${esc(i.id)}</td>
         <td><div class="tname">${esc(i.naziv)}</div>
-          ${i.proiz?`<div class="tsub">${esc(i.proiz)}${i.model?" "+esc(i.model):""}</div>`:""}</td>
-        <td class="tsub">${esc(KAT[i.kat]||i.kat)}</td>
-        <td><div class="mono">${esc(i.mjesto||"-")}</div><div class="tsub">${esc(i.zona)}</div></td>
-        <td>${statusPill(i)}${cekaju().has(i.id)?' <span class="pill p-warn">čeka slanje</span>':""}</td>
-        <td>${ps?`<span class="pill ${ps.k==="ok"?"p-ok":ps.k==="warn"?"p-warn":"p-bad"}">${esc(ps.t)}</span>`:
-          `<span class="tsub">-</span>`}</td></tr>`;}).join("")}
-      </tbody></table>`:`<div class="empty">Nema rezultata za zadane filtre.</div>`}
+          ${i.proiz ? `<div class="tsub">${esc(i.proiz)}${i.model ? " " + esc(i.model) : ""}</div>` : ""}</td>
+        <td class="tsub">${esc(KAT[i.kat] || i.kat)}</td>
+        <td><div class="mono">${esc(i.mjesto || "-")}</div><div class="tsub">${esc(i.zona)}</div></td>
+        <td>${statusPill(i)}</td>
+        <td>${i.psa ? psaPill(psaStanje(i)) : `<span class="tsub">-</span>`}</td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">Nema rezultata za zadane filtre.</div>`}
   </div>`;
 }
-function traziOpremu(el){
-  filt.q=el.value; const p=el.selectionStart; render();
-  const n=document.querySelector(".search");
-  if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} }
-}
-function statusPill(i){
-  const m={"NA STANJU":"p-ok","ZADUŽENO":"p-info","U AKCIJI":"p-info","NA SERVISU":"p-warn",
-    "NA PREGLEDU":"p-warn","KARANTENA":"p-bad","RASHODOVANO":"p-mute"};
-  return `<span class="pill ${m[i.status]||"p-mute"}">${esc(i.status)}</span>`;
+function traziOpremu(e){
+  filt.q = e.value; const p = e.selectionStart; render();
+  const n = document.querySelector(".search");
+  if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(x){} }
 }
 
 /* ---------- PSA ---------- */
 function vPsa(){
-  const list=S.items.filter(i=>i.psa).map(i=>({i,s:psaStanje(i)})).sort((a,b)=>a.s.n-b.s.n);
-  const bad=list.filter(x=>x.s.k==="bad").length, warn=list.filter(x=>x.s.k==="warn").length;
+  const list = S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)})).sort((a, b) => a.s.n - b.s.n);
+  const bad = list.filter(x => x.s.k === "bad").length, warn = list.filter(x => x.s.k === "warn").length;
   return `
   <div class="note"><b>Rok rashoda teče od datuma proizvodnje, ne od nabave ni od prve uporabe.</b>
    Tekstil i plastika (užad, trake, pojasevi, kacige) imaju najviše 10 godina od proizvodnje.
-   Metal (karabineri, koloture, penjalice) nema rok, ali ima obavezan godišnji pregled kao i sve ostalo.
-   Datum prve uporabe vodi se zasebno, jer intenzivna uporaba skraćuje vijek i prije isteka 10 godina.</div>
+   Metal (karabineri, koloture, penjalice) nema rok, ali ima obavezan godišnji pregled kao i sve ostalo.</div>
   <div class="kpis">
     <div class="kpi"><div class="lab">Komada PSA</div><div class="val">${list.length}</div></div>
-    <div class="kpi ${bad?"r":"g"}"><div class="lab">Kritično</div><div class="val">${bad}</div>
+    <div class="kpi ${bad ? "r" : "g"}"><div class="lab">Kritično</div><div class="val">${bad}</div>
       <div class="foot">istekao pregled ili vijek</div></div>
-    <div class="kpi ${warn?"a":"g"}"><div class="lab">Uskoro</div><div class="val">${warn}</div>
-      <div class="foot">pregled u 45 dana</div></div>
+    <div class="kpi ${warn ? "a" : "g"}"><div class="lab">Uskoro</div><div class="val">${warn}</div>
+      <div class="foot">pregled u ${PRAG.pregled_dana} dana</div></div>
   </div>
   <div class="card">
     <h2>Karton osobne zaštitne opreme</h2>
-    <p class="sub">Poredano po hitnosti. Klik na redak otvara karticu${jeOruzar()?", u njoj se upisuje pregled":""}.</p>
-    <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Norma</th><th>Proizvedeno</th><th>Prva uporaba</th>
+    <p class="sub">Poredano po hitnosti. Klik na redak otvara karticu${jeOruzar() ? ", u njoj se upisuje pregled" : ""}.</p>
+    ${list.length ? `<table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Norma</th><th>Proizvedeno</th><th>Prva uporaba</th>
       <th>Rok rashoda</th><th>Zadnji pregled</th><th>Sljedeći</th><th>Stanje</th></tr></thead><tbody>
-    ${list.map(({i,s})=>{const r=rashod(i),sp=sljPregled(i);
+    ${list.map(({i, s}) => { const r = rashod(i), sp = sljPregled(i);
       return `<tr class="click" onclick="openItem('${esc(i.id)}')">
       <td class="mono">${esc(i.id)}</td>
-      <td><div class="tname">${esc(i.naziv)}</div>${i.proiz?`<div class="tsub">${esc(i.proiz)}</div>`:""}</td>
-      <td class="tsub">${esc(i.norma||"-")}</td>
-      <td>${i.datProiz?fmt(i.datProiz):(i.vijek?`<span class="pill p-bad">nedostaje</span>`:`<span class="tsub">-</span>`)}</td>
+      <td><div class="tname">${esc(i.naziv)}</div>${i.proiz ? `<div class="tsub">${esc(i.proiz)}</div>` : ""}</td>
+      <td class="tsub">${esc(i.norma || "-")}</td>
+      <td>${i.datProiz ? fmt(i.datProiz) : (i.vijek ? `<span class="pill p-bad">nedostaje</span>` : `<span class="tsub">-</span>`)}</td>
       <td>${fmt(i.prvaUp)}</td>
-      <td>${r?fmt(r):`<span class="tsub">${i.vijek?"-":"metal, bez roka"}</span>`}</td>
+      <td>${r ? fmt(r) : `<span class="tsub">${i.vijek ? "-" : "metal, bez roka"}</span>`}</td>
       <td>${fmt(i.zadnjiPregled)}</td>
-      <td>${sp?fmt(sp):"-"}</td>
-      <td><span class="pill ${s.k==="ok"?"p-ok":s.k==="warn"?"p-warn":"p-bad"}">${esc(s.t)}</span></td></tr>`;
-    }).join("")}</tbody></table>
+      <td>${sp ? fmt(sp) : "-"}</td>
+      <td>${psaPill(s)}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">Još nema upisane PSA opreme.</div>`}
   </div>`;
 }
 
 /* ---------- zaduženja ---------- */
 function vZad(){
-  const op=openLoans(),cl=S.loans.filter(l=>l.vrat);
+  const or = jeOruzar();
+  const zah = zahtjevi(), op = aktivna();
+  const stara = S.loans.filter(l => l.status !== "ZAHTJEV" && l.status !== "AKTIVNO");
+  const opisStanja = l => l.status === "VRACENO" ? ((l.vrat && d(l.vrat) > d(l.rok)) ? ["p-warn", "vraćeno s kašnjenjem"] : ["p-ok", "vraćeno"])
+    : l.status === "ODBIJENO" ? ["p-bad", "odbijeno"] : ["p-mute", "otkazano"];
   return `
   <div class="note w"><b>Zona 0 se ne posuđuje.</b> Oprema za akciju ne ide na vježbu, ne ide nikome doma,
    ne ide "samo na vikend". Ako se to jednom dopusti, Zona 0 prestaje biti pouzdana.</div>
   <div class="card">
-    <h2>Otvorena zaduženja</h2>
-    <p class="sub">${op.length} komada vani, ${lateLoans().length} preko roka.</p>
-    ${op.length?`<table><thead><tr><th>Oznaka</th><th>Oprema</th><th>Član</th><th>Izdano</th>
-      <th>Rok</th><th class="num">Dana</th><th>Status</th><th></th></tr></thead><tbody>
-      ${op.sort((a,b)=>d(a.rok)-d(b.rok)).map(l=>{const it=byId(l.opr),late=d(l.rok)<TODAY;
-        return `<tr><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it?it.naziv:"-")}</td>
-        <td>${esc(l.clan)}</td><td>${fmt(l.od)}</td><td>${fmt(l.rok)}</td>
-        <td class="num">${days(TODAY,d(l.od))}</td>
-        <td><span class="pill ${late?"p-bad":"p-info"}">${late?"KASNI "+Math.abs(days(d(l.rok),TODAY))+" d":"u roku"}</span></td>
-        <td style="text-align:right">${gumbPovrat(l)}</td></tr>`;
-      }).join("")}</tbody></table>`:`<div class="empty">Ništa nije vani.</div>`}
+    <h2>${or ? "Zahtjevi na čekanju" : "Moji zahtjevi"}</h2>
+    <p class="sub">${or ? "Odobri ili odbij. Kad odobriš jedan zahtjev, ostali za isti komad se sami odbijaju." : "Zaduženje vrijedi tek kad ga oružar odobri."}</p>
+    ${zah.length ? `<div class="alist">${zah.map(or ? redZahtjeva : redMojeg).join("")}</div>` : `<div class="empty">Nema zahtjeva na čekanju.</div>`}
+  </div>
+  <div class="card">
+    <h2>${or ? "Otvorena zaduženja" : "Kod mene"}</h2>
+    <p class="sub">${op.length} komada vani, ${kasne().length} preko roka.${or ? "" : " Povrat zaprima oružar."}</p>
+    ${or ? tablicaVani(op) : (op.length ? `<div class="alist">${op.slice().sort((a, b) => d(a.rok) - d(b.rok)).map(redMojeg).join("")}</div>` : `<div class="empty">Ništa nije na tvoje ime.</div>`)}
   </div>
   <div class="card">
     <h2>Povijest</h2>
-    <p class="sub">Zatvorena zaduženja se ne brišu. To je povijest korištenja opreme.</p>
-    ${cl.length?`<table><thead><tr><th>Oznaka</th><th>Oprema</th><th>Član</th><th>Izdano</th>
-      <th>Vraćeno</th><th>Status</th></tr></thead><tbody>
-      ${cl.sort((a,b)=>d(b.vrat)-d(a.vrat)).map(l=>{const it=byId(l.opr),late=d(l.vrat)>d(l.rok);
-        return `<tr><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it?it.naziv:"-")}</td>
-        <td>${esc(l.clan)}</td><td>${fmt(l.od)}</td><td>${fmt(l.vrat)}</td>
-        <td><span class="pill ${late?"p-warn":"p-ok"}">${late?"vraćeno s kašnjenjem":"vraćeno u roku"}</span></td></tr>`;
-      }).join("")}</tbody></table>`:`<div class="empty">Još nema zatvorenih zaduženja.</div>`}
+    <p class="sub">Zatvorena zaduženja i odbijeni zahtjevi se ne brišu.${stara.length >= 200 ? " Prikazano zadnjih 200." : ""}</p>
+    ${stara.length ? `<table><thead><tr><th>Oznaka</th><th>Oprema</th>${or ? "<th>Član</th>" : ""}<th>Izdano</th>
+      <th>Vraćeno</th><th>Napomena</th><th>Status</th></tr></thead><tbody>
+      ${stara.map(l => { const it = byId(l.opr), [k, t] = opisStanja(l);
+        return `<tr class="click" onclick="openItem('${esc(l.opr)}')"><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it ? it.naziv : "-")}</td>
+        ${or ? `<td>${esc(l.clan)}</td>` : ""}<td>${fmt(l.od)}</td><td>${fmt(l.vrat)}</td>
+        <td class="tsub">${esc(l.status === "ODBIJENO" ? (l.razlog || "-") : (l.stanje && l.stanje !== "ISPRAVNO" ? l.stanje : (l.svrha || "-")))}</td>
+        <td><span class="pill ${k}">${t}</span></td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">Još nema zatvorenih zaduženja.</div>`}
   </div>`;
 }
 
 /* ---------- nabava i rokovi ---------- */
 function vNabava(){
-  const ord=toOrder(),exp=expAlerts();
+  const or = jeOruzar(), ord = toOrder(), exp = expAlerts();
   return `
   <div class="card">
     <h2>Potrošni materijal</h2>
-    <p class="sub">Stavka ispod minimalne zalihe automatski ulazi na listu za nabavu. Nabava se radi jednom mjesečno, ne po hitnoj.</p>
-    <table><thead><tr><th>Šifra</th><th>Naziv</th><th class="num">Na stanju</th><th class="num">Minimum</th>
+    <p class="sub">Stavka na minimalnoj zalihi ili ispod nje ulazi na listu za nabavu.</p>
+    ${or ? `<div class="bar"><button class="btn" onclick="potrosnoForm()">Dodaj stavku</button></div>` : ""}
+    ${S.cons.length ? `<table><thead><tr><th>Šifra</th><th>Naziv</th><th class="num">Na stanju</th><th class="num">Minimum</th>
       <th class="num">Naručiti</th><th>Zona</th><th>Status</th><th></th></tr></thead><tbody>
-    ${S.cons.sort((a,b)=>(a.kol-a.min)-(b.kol-b.min)).map(c=>{const low=c.kol<=c.min;
+    ${S.cons.slice().sort((a, b) => (a.kol - a.min) - (b.kol - b.min)).map(c => { const low = c.kol <= c.min;
       return `<tr><td class="mono">${esc(c.id)}</td><td class="tname">${esc(c.naziv)}</td>
       <td class="num">${c.kol} ${esc(c.jed)}</td><td class="num">${c.min}</td>
-      <td class="num"><b>${low?potreba(c):0}</b></td><td class="tsub">${esc(c.zona)}</td>
-      <td><span class="pill ${low?(potreba(c)?"p-bad":"p-warn"):"p-ok"}">${low?(potreba(c)?"NARUČITI":"NA MINIMUMU"):"OK"}</span></td>
-      <td style="text-align:right">
-        <button class="btn sm alt" onclick="adj('${esc(c.id)}',-1)">−</button>
-        <button class="btn sm alt" onclick="adj('${esc(c.id)}',1)">+</button></td></tr>`;
-    }).join("")}</tbody></table>
-    ${ord.length?`<div class="note w" style="margin:13px 0 0"><b>Lista za nabavu:</b> ${
-      ord.map(c=>esc(c.naziv)+" ("+(potreba(c)?potreba(c)+" "+esc(c.jed):"na minimumu")+")").join(", ")}</div>`:""}
+      <td class="num"><b>${low ? potreba(c) : 0}</b></td><td class="tsub">${esc(c.zona || "-")}</td>
+      <td><span class="pill ${low ? (potreba(c) ? "p-bad" : "p-warn") : "p-ok"}">${low ? (potreba(c) ? "NARUČITI" : "NA MINIMUMU") : "OK"}</span></td>
+      <td style="text-align:right">${or ? `
+        <button class="btn sm alt" onclick="adj('${esc(c.id)}',-1)" aria-label="Smanji">&minus;</button>
+        <button class="btn sm alt" onclick="adj('${esc(c.id)}',1)" aria-label="Povećaj">+</button>
+        <button class="btn sm alt" onclick="potrosnoForm('${esc(c.id)}')">Uredi</button>` : ""}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">Još nema upisanog potrošnog materijala.</div>`}
+    ${ord.length ? `<div class="note w" style="margin:13px 0 0"><b>Lista za nabavu:</b> ${
+      ord.map(c => esc(c.naziv) + " (" + (potreba(c) ? potreba(c) + " " + esc(c.jed) : "na minimumu") + ")").join(", ")}</div>` : ""}
   </div>
   <div class="card">
     <h2>Rokovi trajanja</h2>
-    <p class="sub">Hrana, lijekovi i sve što ima rok. Upozorenje 60 dana prije isteka.</p>
-    <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Vrsta</th><th class="num">Kol.</th>
-      <th>Rok</th><th class="num">Dana</th><th>Status</th></tr></thead><tbody>
-    ${S.rokovi.map(r=>({r,n:days(d(r.rok),TODAY)})).sort((a,b)=>a.n-b.n).map(({r,n})=>
+    <p class="sub">Hrana, lijekovi i sve što ima rok. Upozorenje ${PRAG.rok_dana} dana prije isteka.</p>
+    ${or ? `<div class="bar"><button class="btn" onclick="rokForm()">Dodaj stavku</button></div>` : ""}
+    ${S.rokovi.length ? `<table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Vrsta</th><th class="num">Kol.</th>
+      <th>Rok</th><th class="num">Dana</th><th>Status</th><th></th></tr></thead><tbody>
+    ${S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).sort((a, b) => a.n - b.n).map(({r, n}) =>
       `<tr><td class="mono">${esc(r.id)}</td><td class="tname">${esc(r.naziv)}</td>
-      <td class="tsub">${esc(r.vrsta)}</td><td class="num">${r.kol}</td><td>${fmt(r.rok)}</td>
+      <td class="tsub">${esc(r.vrsta || "-")}</td><td class="num">${r.kol}</td><td>${fmt(r.rok)}</td>
       <td class="num">${n}</td>
-      <td><span class="pill ${n<0?"p-bad":n<=60?"p-warn":"p-ok"}">${n<0?"ISTEKLO":n<=60?"USKORO":"OK"}</span></td></tr>`
-    ).join("")}</tbody></table>
-    ${exp.filter(x=>x.n<0).length?`<div class="note d" style="margin:13px 0 0">
-      <b>Isteklo, izbaciti danas:</b> ${exp.filter(x=>x.n<0).map(x=>esc(x.r.naziv)).join(", ")}</div>`:""}
+      <td><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "ISTEKLO" : n <= PRAG.rok_dana ? "USKORO" : "OK"}</span></td>
+      <td style="text-align:right">${or ? `<button class="btn sm alt" onclick="rokForm('${esc(r.id)}')">Uredi</button>` : ""}</td></tr>`
+    ).join("")}</tbody></table>` : `<div class="empty">Još nema upisanih stavki s rokom trajanja.</div>`}
+    ${exp.filter(x => x.n < 0).length ? `<div class="note d" style="margin:13px 0 0">
+      <b>Isteklo, izbaciti danas:</b> ${exp.filter(x => x.n < 0).map(x => esc(x.r.naziv)).join(", ")}</div>` : ""}
   </div>`;
+}
+function sljedecaOznaka(popis, prefiks){
+  const n = popis.filter(x => x.id.startsWith(prefiks)).reduce((m, x) => Math.max(m, parseInt(x.id.slice(-3), 10) || 0), 0) + 1;
+  return prefiks + String(n).padStart(3, "0");
+}
+function potrosnoForm(id){
+  const c = id ? S.cons.find(x => x.id === id) : null;
+  list(`${glava(c ? c.id : "", c ? "Uredi stavku" : "Nova stavka potrošnog materijala")}
+    <div class="sheet-b"><div class="frm">
+      <div class="f"><label>Šifra</label><input type="text" id="t_id" value="${esc(c ? c.id : sljedecaOznaka(S.cons, "ZB-POT-"))}" ${c ? "disabled" : ""}></div>
+      <div class="f"><label>Jedinica</label><input type="text" id="t_jed" value="${esc(c ? c.jed : "kom")}"></div>
+      <div class="f full"><label>Naziv</label><input type="text" id="t_naziv" value="${esc(c ? c.naziv : "")}" placeholder="npr. Baterije AA alkalne"></div>
+      <div class="f"><label>Na stanju</label><input type="number" id="t_kol" min="0" inputmode="numeric" value="${c ? c.kol : 0}"></div>
+      <div class="f"><label>Minimalna zaliha</label><input type="number" id="t_min" min="0" inputmode="numeric" value="${c ? c.min : 0}"></div>
+      <div class="f"><label>Zona</label><select id="t_zona">${zoneOpcije(c ? c.zona : "Z8", "bez zone")}</select></div>
+      <div class="f"><label>Mjesto</label><input type="text" id="t_mjesto" value="${esc(c ? c.mjesto : "")}"></div>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="spremiPotrosno(${c ? "'" + esc(c.id) + "'" : "null"})">Spremi</button>
+      ${c ? `<button class="btn dgr" onclick="brisi('potrosno','${esc(c.id)}','${esc(c.naziv)}')">Obriši</button>` : ""}
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+function spremiPotrosno(id){
+  const p = {naziv: val("t_naziv"), jed: val("t_jed") || "kom", kol: Math.max(0, Number(val("t_kol")) || 0),
+    min_kol: Math.max(0, Number(val("t_min")) || 0), zona: val("t_zona") || null, mjesto: val("t_mjesto")};
+  if(!p.naziv){ toast("Upiši naziv.", "warn"); return; }
+  if(id) return radnja(() => izmijeni("potrosno", "id", id, p), "Spremljeno.");
+  p.id = val("t_id").toUpperCase();
+  return radnja(() => upisi("potrosno", p), p.id + " je dodan.");
+}
+function rokForm(id){
+  const r = id ? S.rokovi.find(x => x.id === id) : null;
+  list(`${glava(r ? r.id : "", r ? "Uredi stavku" : "Nova stavka s rokom trajanja")}
+    <div class="sheet-b"><div class="frm">
+      <div class="f"><label>Oznaka</label><input type="text" id="t_id" value="${esc(r ? r.id : sljedecaOznaka(S.rokovi, "ZB-ROK-"))}" ${r ? "disabled" : ""}></div>
+      <div class="f"><label>Vrsta</label><input type="text" id="t_vrsta" value="${esc(r ? r.vrsta : "")}" placeholder="Hrana, lijek, voda"></div>
+      <div class="f full"><label>Naziv</label><input type="text" id="t_naziv" value="${esc(r ? r.naziv : "")}"></div>
+      <div class="f"><label>Količina</label><input type="number" id="t_kol" min="0" inputmode="numeric" value="${r ? r.kol : 1}"></div>
+      <div class="f"><label>Rok trajanja</label><input type="date" id="t_rok" value="${esc(r ? r.rok : "")}"></div>
+      <div class="f full"><label>Zona</label><select id="t_zona">${zoneOpcije(r ? r.zona : "Z0", "bez zone")}</select></div>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="spremiRok(${r ? "'" + esc(r.id) + "'" : "null"})">Spremi</button>
+      ${r ? `<button class="btn dgr" onclick="brisi('rokovi','${esc(r.id)}','${esc(r.naziv)}')">Obriši</button>` : ""}
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+function spremiRok(id){
+  const p = {naziv: val("t_naziv"), vrsta: val("t_vrsta"), kol: Math.max(0, Number(val("t_kol")) || 0),
+    rok: val("t_rok"), zona: val("t_zona") || null};
+  if(!p.naziv || !p.rok){ toast("Upiši naziv i rok trajanja.", "warn"); return; }
+  if(id) return radnja(() => izmijeni("rokovi", "id", id, p), "Spremljeno.");
+  p.id = val("t_id").toUpperCase();
+  return radnja(() => upisi("rokovi", p), p.id + " je dodan.");
+}
+function brisi(tablica, id, naziv){
+  potvrdi("Brisanje stavke", id + " (" + naziv + ") bit će trajno obrisano. Ovo se ne može poništiti.", "Obriši",
+    () => radnja(() => obrisi(tablica, id), id + " je obrisan."), true);
+}
+async function adj(cid, delta){
+  const c = S.cons.find(x => x.id === cid); if(!c) return;
+  c.kol = Math.max(0, c.kol + delta); render();
+  try{ c.kol = await rpc("potrosno_promjena", {p_id: cid, p_delta: delta}); render(); }
+  catch(e){ greska(e); try{ await osvjezi(); }catch(x){} }
 }
 
 /* ---------- zone ---------- */
 function vZone(){
   return `<div class="card">
     <h2>Karta opremišta</h2>
-    <p class="sub">Oprema se slaže po tome koliko brzo mora izaći iz zgrade, ne po tome što je slično čemu.
-      Svaka zona ima tiskanu ploču na zidu s ovim tekstom. To je jedina obrana od entropije.</p>
+    <p class="sub">Oprema se slaže po tome koliko brzo mora izaći iz zgrade, ne po tome što je slično čemu.</p>
     <div class="zgrid">
-    ${ZONE.map(z=>{const n=S.items.filter(i=>i.zona===z.id).length;
-      const v=S.items.filter(i=>i.zona===z.id).reduce((a,b)=>a+(b.vrijednost||0),0);
-      return `<div class="zone ${z.id==="Z0"?"z0":""}">
-        <div class="zid">${z.id}</div><h4>${esc(z.n)}</h4>
+    ${ZONE.map(z => { const n = S.items.filter(i => i.zona === z.id && i.status !== "RASHODOVANO").length;
+      return `<div class="zone ${z.posudiva ? "" : "z0"}">
+        <div class="zid">${esc(z.id)}${z.posudiva ? "" : " &middot; ne posuđuje se"}</div><h4>${esc(z.n)}</h4>
         <div class="cnt">${esc(z.loc)}</div>
-        <div class="cnt"><b>${n}</b> komada &middot; ${v.toLocaleString("hr-HR")} EUR</div>
-        <div class="no"><b>${/ništa|\bne\b|nije/i.test(z.no)?"Pravilo zone":"Ne ide ovdje"}</b>${esc(z.no)}</div></div>`;}).join("")}
+        <div class="cnt"><b>${n}</b> komada</div>
+        ${z.no ? `<div class="no"><b>${/ništa|\bne\b|nije/i.test(z.no) ? "Pravilo zone" : "Ne ide ovdje"}</b>${esc(z.no)}</div>` : ""}
+        ${jeOruzar() ? `<div style="margin-top:8px"><button class="btn sm alt" onclick="zonaForm('${esc(z.id)}')">Uredi</button></div>` : ""}
+      </div>`; }).join("")}
     </div>
   </div>`;
 }
+function zonaForm(id){
+  const z = zonaOd(id); if(!z) return;
+  list(`${glava(z.id, "Uredi zonu")}
+    <div class="sheet-b"><div class="frm">
+      <div class="f full"><label>Naziv</label><input type="text" id="z_n" value="${esc(z.n)}"></div>
+      <div class="f full"><label>Gdje se nalazi</label><input type="text" id="z_loc" value="${esc(z.loc)}"></div>
+      <div class="f full"><label>Pravilo ili što ovdje ne ide</label><input type="text" id="z_no" value="${esc(z.no)}"></div>
+      <div class="f full"><label>Smije li se oprema iz ove zone posuđivati?</label><select id="z_pos">
+        <option value="da" ${z.posudiva ? "selected" : ""}>Da</option><option value="ne" ${z.posudiva ? "" : "selected"}>Ne, oprema za akciju</option></select></div>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="spremiZonu('${esc(z.id)}')">Spremi</button>
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+function spremiZonu(id){
+  const p = {naziv: val("z_n"), lokacija: val("z_loc"), zabrana: val("z_no"), posudiva: val("z_pos") === "da"};
+  if(!p.naziv){ toast("Upiši naziv zone.", "warn"); return; }
+  return radnja(() => izmijeni("zone", "id", id, p), "Zona je spremljena.");
+}
 
 /* ---------- naljepnice ---------- */
-let labSel=null;
+const qrSadrzaj = id => ADRESA + "#o=" + id;
+let labSel = null;
 function labList(){
-  let l=S.items.filter(i=>i.status!=="RASHODOVANO");
-  if(filt.zona)l=l.filter(i=>i.zona===filt.zona);
-  if(filt.kat)l=l.filter(i=>i.kat===filt.kat);
-  return l.sort((a,b)=>a.id.localeCompare(b.id,"hr"));
+  let l = S.items.filter(i => i.status !== "RASHODOVANO");
+  if(filt.zona) l = l.filter(i => i.zona === filt.zona);
+  if(filt.kat) l = l.filter(i => i.kat === filt.kat);
+  return l.sort((a, b) => a.id.localeCompare(b.id, "hr"));
 }
 function vNaljepnice(){
-  const l=labList();
-  if(labSel===null)labSel=new Set(l.map(i=>i.id));
-  const sel=l.filter(i=>labSel.has(i.id));
-  const listovi=Math.ceil(sel.length/21)||0;
+  const l = labList();
+  if(labSel === null) labSel = new Set(l.map(i => i.id));
+  const sel = l.filter(i => labSel.has(i.id));
+  const listovi = Math.ceil(sel.length / 21) || 0;
   return `
   <div class="card noprint">
     <h2>Naljepnice opreme</h2>
-    <p class="sub">QR vodi na karticu opreme. Format lista je 3 stupca × 7 redaka,
+    <p class="sub">QR vodi ravno na karticu opreme, i kad se skenira običnom kamerom mobitela. Format lista je 3 stupca × 7 redaka,
       63,5 × 38,1 mm, što odgovara standardnim samoljepljivim listovima (Avery L7160 i slični).</p>
     <div class="bar">
-      <select onchange="filt.zona=this.value;labSel=null;render()"><option value="">Sve zone</option>
-        ${ZONE.map(z=>`<option value="${z.id}" ${filt.zona===z.id?"selected":""}>${z.id} &middot; ${esc(z.n)}</option>`).join("")}</select>
+      <select onchange="filt.zona=this.value;labSel=null;render()">${zoneOpcije(filt.zona, "Sve zone")}</select>
       <select onchange="filt.kat=this.value;labSel=null;render()"><option value="">Sve kategorije</option>
-        ${Object.entries(KAT).map(([c,n])=>`<option value="${c}" ${filt.kat===c?"selected":""}>${c} &middot; ${esc(n)}</option>`).join("")}</select>
+        ${Object.entries(KAT).map(([c, n]) => `<option value="${esc(c)}" ${filt.kat === c ? "selected" : ""}>${esc(c)} &middot; ${esc(n)}</option>`).join("")}</select>
       <button class="btn alt" onclick="labAll(true)">Označi sve</button>
       <button class="btn alt" onclick="labAll(false)">Odznači sve</button>
       <div class="hspace" style="flex:1"></div>
-      <button class="btn" onclick="window.print()" ${sel.length?"":"disabled"}>Printaj ${sel.length} naljepnic${sel.length===1?"u":"a"}</button>
+      <button class="btn" onclick="window.print()" ${sel.length ? "" : "disabled"}>Printaj ${sel.length} naljepnic${sel.length === 1 ? "u" : "a"}</button>
     </div>
-    <div class="note">Odabrano <b>${sel.length}</b> od ${l.length} komada, to je <b>${listovi}</b> list${listovi===1?"":"a"} papira.
+    <div class="note">Odabrano <b>${sel.length}</b> od ${l.length} komada, to je <b>${listovi}</b> list${listovi === 1 ? "" : "a"} papira.
       Prije pravog tiska pusti jedan list na običnom papiru i prisloni ga na samoljepljivi da provjeriš poravnanje.</div>
-    ${l.length?`<table><thead><tr><th style="width:34px"></th><th>Oznaka</th><th>Naziv</th><th>Mjesto</th><th>Gdje se lijepi</th></tr></thead><tbody>
-      ${l.map(i=>`<tr class="click" onclick="labTog('${esc(i.id)}')">
-        <td><input type="checkbox" ${labSel.has(i.id)?"checked":""} onclick="event.stopPropagation();labTog('${esc(i.id)}')"></td>
+    ${l.length ? `<table><thead><tr><th style="width:34px"></th><th>Oznaka</th><th>Naziv</th><th>Mjesto</th><th>Gdje se lijepi</th></tr></thead><tbody>
+      ${l.map(i => `<tr class="click" onclick="labTog('${esc(i.id)}')">
+        <td><input type="checkbox" ${labSel.has(i.id) ? "checked" : ""} onclick="event.stopPropagation();labTog('${esc(i.id)}')"></td>
         <td class="mono">${esc(i.id)}</td><td class="tname">${esc(i.naziv)}</td>
-        <td class="mono tsub">${esc(i.mjesto||"-")}</td>
+        <td class="mono tsub">${esc(i.mjesto || "-")}</td>
         <td class="tsub">${esc(kamoLijepiti(i))}</td></tr>`).join("")}
-      </tbody></table>`:`<div class="empty">Nema opreme za zadane filtre.</div>`}
+      </tbody></table>` : `<div class="empty">Nema opreme za zadane filtre.</div>`}
   </div>
-  <div class="printsheet">${sel.map(i=>`
+  <div class="printsheet">${sel.map(i => `
     <div class="plab">
-      <div class="plab-qr">${qr("HGSSZB:"+i.id,"qrl")}</div>
+      <div class="plab-qr">${qr(qrSadrzaj(i.id), "qrl")}</div>
       <div class="plab-t">
         <div class="plab-id">${esc(i.id)}</div>
         <div class="plab-n">${esc(i.naziv)}</div>
-        <div class="plab-m">${esc(i.mjesto||"")}</div>
+        <div class="plab-m">${esc(i.mjesto || "")}</div>
         <div class="plab-s">HGSS Zlatar Bistrica</div>
       </div>
     </div>`).join("")}</div>`;
 }
 function kamoLijepiti(i){
-  const k=i.kat;
-  if(k==="UZE")return "Ušivena traka ili bužir na oba kraja";
-  if(["KAR","KOL","OSI","SID"].includes(k))return "Gravura ili trajni marker, naljepnica otpada";
-  if(k==="KAC")return "Iznutra, ne izvana";
-  if(["TRA","POJ"].includes(k))return "Na našivenu etiketu, uz oznaku proizvođača";
-  if(["VOD","ODJ"].includes(k))return "Našivena traka s oznakom i veličinom";
-  if(["PPO","KAM","ALA","ELE","KOM","RAS"].includes(k))return "Izvana na torbu ili kofer";
+  const k = i.kat;
+  if(k === "UZE") return "Ušivena traka ili bužir na oba kraja";
+  if(["KAR", "KOL", "OSI", "SID"].includes(k)) return "Gravura ili trajni marker, naljepnica otpada";
+  if(k === "KAC") return "Iznutra, ne izvana";
+  if(["TRA", "POJ"].includes(k)) return "Na našivenu etiketu, uz oznaku proizvođača";
+  if(["VOD", "ODJ"].includes(k)) return "Našivena traka s oznakom i veličinom";
+  if(["PPO", "KAM", "ALA", "ELE", "KOM", "RAS"].includes(k)) return "Izvana na torbu ili kofer";
   return "Izvana, čitljivo s tri metra";
 }
-function labTog(id){ if(labSel.has(id))labSel.delete(id); else labSel.add(id); render(); }
-function labAll(on){ labSel = on ? new Set(labList().map(i=>i.id)) : new Set(); render(); }
+function labTog(id){ if(labSel.has(id)) labSel.delete(id); else labSel.add(id); render(); }
+function labAll(on){ labSel = on ? new Set(labList().map(i => i.id)) : new Set(); render(); }
 
-/* ---------- unos ---------- */
-function vNovo(){
-  const next=(k)=>{const n=S.items.filter(i=>i.kat===k).length+1;return "ZB-"+k+"-"+String(n).padStart(3,"0");};
-  return `<div class="card">
-    <h2>Novi komad opreme</h2>
-    <p class="sub">Oznaka se predlaže automatski po kategoriji. Broj se nikad ne reciklira.</p>
-    <div class="frm">
+/* ---------- unos i uređivanje opreme ---------- */
+function nextId(k){
+  // najveći postojeći broj + 1, jer se broj nikad ne reciklira
+  const n = S.items.filter(i => i.kat === k).reduce((m, i) => Math.max(m, parseInt(String(i.id).slice(-3), 10) || 0), 0) + 1;
+  return "ZB-" + k + "-" + String(n).padStart(3, "0");
+}
+/* Ista polja služe za novi komad i za uređivanje postojećeg. */
+function poljaOpreme(i){
+  const kat = i ? i.kat : (Object.keys(KAT)[0] || ""), psa = i ? i.psa : !!KATPSA[kat];
+  return `<div class="frm">
       <div class="f"><label>Kategorija</label>
-        <select id="f_kat" onchange="document.getElementById('f_id').value=nextId(this.value)">
-        ${Object.entries(KAT).map(([c,n])=>`<option value="${c}">${c} &middot; ${esc(n)}</option>`).join("")}</select></div>
-      <div class="f"><label>Oznaka</label><input type="text" id="f_id" value="${nextId(Object.keys(KAT)[0])}">
-        <div class="hint">Format ZB-KKK-NNN</div></div>
-      <div class="f full"><label>Naziv</label><input type="text" id="f_naziv" placeholder="npr. Statičko uže 10.5 mm, 60 m"></div>
-      <div class="f"><label>Proizvođač</label><input type="text" id="f_proiz"></div>
-      <div class="f"><label>Model</label><input type="text" id="f_model"></div>
-      <div class="f"><label>Zona</label><select id="f_zona">
-        ${ZONE.map(z=>`<option value="${z.id}">${z.id} &middot; ${esc(z.n)}</option>`).join("")}</select></div>
-      <div class="f"><label>Mjesto</label><input type="text" id="f_mjesto" placeholder="Z1-R2-P3"></div>
-      <div class="f"><label>Vrijednost (EUR)</label><input type="number" id="f_vrij" value="0" min="0" inputmode="decimal"></div>
-      <div class="f"><label>Je li PSA?</label><select id="f_psa" onchange="document.getElementById('psafields').style.display=this.value==='da'?'grid':'none'">
-        <option value="ne">Ne</option><option value="da">Da</option></select></div>
+        <select id="f_kat" ${i ? "" : `onchange="promjenaKategorije(this.value)"`}>
+        ${Object.entries(KAT).map(([c, n]) => `<option value="${esc(c)}" ${c === kat ? "selected" : ""}>${esc(c)} &middot; ${esc(n)}</option>`).join("")}</select></div>
+      <div class="f"><label>Oznaka</label><input type="text" id="f_id" value="${esc(i ? i.id : nextId(kat))}" ${i ? "disabled" : ""}
+        autocapitalize="characters" spellcheck="false">
+        <div class="hint">${i ? "Oznaka se ne mijenja." : "Format ZB-KKK-NNN. Broj se nikad ne reciklira."}</div></div>
+      <div class="f full"><label>Naziv</label><input type="text" id="f_naziv" value="${esc(i ? i.naziv : "")}" placeholder="npr. Statičko uže 10.5 mm, 60 m"></div>
+      <div class="f"><label>Proizvođač</label><input type="text" id="f_proiz" value="${esc(i ? i.proiz : "")}"></div>
+      <div class="f"><label>Model</label><input type="text" id="f_model" value="${esc(i ? i.model : "")}"></div>
+      <div class="f"><label>Zona</label><select id="f_zona">${zoneOpcije(i ? i.zona : "Z1")}</select></div>
+      <div class="f"><label>Mjesto</label><input type="text" id="f_mjesto" value="${esc(i ? i.mjesto : "")}" placeholder="Z1-R2-P3"></div>
+      <div class="f"><label>Vrijednost (EUR)</label><input type="number" id="f_vrij" value="${i ? i.vrijednost : 0}" min="0" inputmode="decimal"></div>
+      <div class="f"><label>Je li PSA?</label><select id="f_psa" onchange="el('psafields').style.display=this.value==='da'?'grid':'none'">
+        <option value="ne" ${psa ? "" : "selected"}>Ne</option><option value="da" ${psa ? "selected" : ""}>Da</option></select></div>
     </div>
-    <div class="frm" id="psafields" style="display:none;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)">
-      <div class="f"><label>Norma EN</label><input type="text" id="f_norma" placeholder="EN 1891 A"></div>
-      <div class="f"><label>Serijski broj</label><input type="text" id="f_ser"></div>
-      <div class="f"><label>Datum proizvodnje</label><input type="date" id="f_dproiz">
+    <div class="frm" id="psafields" style="display:${psa ? "grid" : "none"};margin-top:10px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="f"><label>Norma EN</label><input type="text" id="f_norma" value="${esc(i ? i.norma : "")}" placeholder="EN 1891 A"></div>
+      <div class="f"><label>Serijski broj</label><input type="text" id="f_ser" value="${esc(i ? i.ser : "")}"></div>
+      <div class="f"><label>Datum proizvodnje</label><input type="date" id="f_dproiz" value="${esc(i && i.datProiz || "")}" max="${iso(0)}">
         <div class="hint">Od ovog datuma teče rok rashoda</div></div>
-      <div class="f"><label>Datum prve uporabe</label><input type="date" id="f_prva">
-        <div class="hint">Za praćenje trajanja uporabe</div></div>
-      <div class="f"><label>Vijek (godina)</label><input type="number" id="f_vijek" value="10">
+      <div class="f"><label>Datum prve uporabe</label><input type="date" id="f_prva" value="${esc(i && i.prvaUp || "")}" max="${iso(0)}"></div>
+      <div class="f"><label>Vijek (godina)</label><input type="number" id="f_vijek" value="${i ? i.vijek : 10}" min="0" max="50" inputmode="numeric">
         <div class="hint">10 za tekstil i plastiku, 0 za metal</div></div>
-      <div class="f"><label>Zadnji pregled</label><input type="date" id="f_pregled"></div>
-      <div class="f"><label>Pregled obavio</label><select id="f_pregledao">
-        <option value=""></option>${CLANOVI.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
+      ${i ? "" : `<div class="f"><label>Zadnji pregled</label><input type="date" id="f_pregled" max="${iso(0)}">
+        <div class="hint">Ostavi prazno ako pregleda još nije bilo</div></div>
+      <div class="f"><label>Pregled obavio</label><input type="text" id="f_pregledao" value="${esc(JA ? JA.ime : "")}"></div>`}
     </div>
     <div class="frm" style="margin-top:10px">
-      <div class="f full"><label>Napomena</label><input type="text" id="f_nap"></div>
+      <div class="f full"><label>Napomena</label><input type="text" id="f_nap" value="${esc(i ? i.nap : "")}"></div>
+    </div>`;
+}
+function promjenaKategorije(k){
+  el("f_id").value = nextId(k);
+  el("f_psa").value = KATPSA[k] ? "da" : "ne";
+  el("psafields").style.display = KATPSA[k] ? "grid" : "none";
+}
+function procitajOpremu(){
+  const psa = val("f_psa") === "da";
+  return {kat: val("f_kat"), naziv: val("f_naziv"), proizvodac: val("f_proiz"), model: val("f_model"),
+    zona: val("f_zona"), mjesto: val("f_mjesto"), vrijednost: Math.max(0, Number(val("f_vrij")) || 0),
+    napomena: val("f_nap"), psa, norma: psa ? val("f_norma") : "", serijski: psa ? val("f_ser") : "",
+    dat_proiz: psa ? (val("f_dproiz") || null) : null, prva_uporaba: psa ? (val("f_prva") || null) : null,
+    vijek: psa ? Math.max(0, Number(val("f_vijek")) || 0) : 0};
+}
+function vNovo(){
+  return `<div class="card">
+    <h2>Novi komad opreme</h2>
+    <p class="sub">Oznaka se predlaže automatski po kategoriji. Za više jednakih komada koristi "Spremi i dodaj sljedeći": polja ostaju, mijenja se samo broj.</p>
+    ${poljaOpreme(null)}
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="addItem(false)">Spremi</button>
+      <button class="btn alt" onclick="addItem(true)">Spremi i dodaj sljedeći</button></div>
+  </div>
+  <div class="card">
+    <h2>Uvoz iz tablice (CSV)</h2>
+    <p class="sub">Za popunjavanje odjednom. Popuni predložak u Excelu ili Google tablicama, spremi kao CSV i učitaj ovdje.
+      Stupci: oznaka, kategorija, naziv, proizvodac, model, serijski, zona, mjesto, psa, norma, datum proizvodnje, prva uporaba, vijek, vrijednost, zadnji pregled, napomena.</p>
+    <div class="bar">
+      <button class="btn alt" onclick="predlozak()">Preuzmi predložak</button>
+      <input type="file" id="u_dat" accept=".csv,text/csv" onchange="ucitajCsv(this)">
     </div>
-    <div class="acts" style="margin-top:14px"><button class="btn" onclick="addItem()">Dodaj u inventar</button></div>
+    <div id="u_ishod"></div>
   </div>`;
 }
-function nextId(k){
-  // najveci postojeci broj + 1, jer broj se nikad ne reciklira
-  const n=S.items.filter(i=>i.kat===k)
-    .reduce((m,i)=>Math.max(m, parseInt(String(i.id).slice(-3),10)||0), 0)+1;
-  return "ZB-"+k+"-"+String(n).padStart(3,"0");}
-async function addItem(){
-  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
-  if(!g("f_naziv")){ toast("Upiši naziv opreme.", "warn"); return; }
-  if(navigator.onLine===false){
-    toast("Za unos nove opreme treba mreža, da se ista oznaka ne bi dodijelila dvaput.", "warn");
-    return;
-  }
-  const psa=g("f_psa")==="da";
+async function addItem(sljedeci){
+  const p = procitajOpremu(); p.id = val("f_id").toUpperCase();
+  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
+  if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(p.id)){ toast("Oznaka smije sadržavati samo velika slova, brojke i crticu.", "warn"); return; }
+  const pregled = p.psa ? val("f_pregled") : "", pregledao = val("f_pregledao");
   try{
-    await api("/api/oprema",{method:"POST",body:JSON.stringify({
-      id:g("f_id"), kat:g("f_kat"), naziv:g("f_naziv"), proizvodac:g("f_proiz"),
-      model:g("f_model"), zona:g("f_zona"), mjesto:g("f_mjesto"),
-      vrijednost:Number(g("f_vrij"))||0, napomena:g("f_nap"), psa,
-      norma:psa?g("f_norma"):"", serijski:psa?g("f_ser"):"",
-      dat_proiz:psa?(g("f_dproiz")||null):null,
-      prva_uporaba:psa?(g("f_prva")||null):null,
-      vijek:psa?Number(g("f_vijek"))||0:0,
-      zadnji_pregled:psa?(g("f_pregled")||null):null,
-      pregledao:psa?g("f_pregledao"):""})});
-    const novi=g("f_id").toUpperCase();
-    await ucitaj(); go("oprema");
-    toast(novi+" je dodan u inventar.", "ok");
+    await upisi("oprema", p);
+    if(pregled) await rpc("upisi_pregled", {p_oprema: p.id, p_datum: pregled, p_pregledao: pregledao, p_nalaz: "ISPRAVNO", p_napomena: "Upisano pri unosu."});
+    await ucitaj();
+    toast(p.id + " je dodan u inventar.", "ok");
+    if(sljedeci){ el("f_id").value = nextId(p.kat); el("f_ser").value = ""; }
+    else go("oprema");
   }catch(e){ greska(e); }
+}
+function urediForm(id){
+  const i = byId(id); if(!i) return;
+  list(`${glava(i.id, "Uredi opremu")}
+    <div class="sheet-b">${poljaOpreme(i)}
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="spremiOpremu('${esc(i.id)}')">Spremi</button>
+      <button class="btn alt" onclick="openItem('${esc(i.id)}')">Odustani</button></div></div>`);
+}
+async function spremiOpremu(id){
+  const p = procitajOpremu();
+  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
+  if(await radnja(() => izmijeni("oprema", "id", id, p), id + " je spremljen.", true)) openItem(id);
+}
+
+/* ---------- uvoz i izvoz ---------- */
+const CSV_STUPCI = ["oznaka", "kategorija", "naziv", "proizvodac", "model", "serijski", "zona", "mjesto", "psa", "norma",
+  "datum proizvodnje", "prva uporaba", "vijek", "vrijednost", "zadnji pregled", "napomena"];
+function preuzmi(ime, redovi){
+  const csv = "﻿" + redovi.map(r => r.map(c => `"${String(c == null ? "" : c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.href = u; a.download = ime; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+function predlozak(){
+  preuzmi("oruzarna-predlozak.csv", [CSV_STUPCI,
+    ["ZB-UZE-001", "UZE", "Statičko uže 10.5 mm, 60 m", "Beal", "Industrie", "", "Z1", "Z1-R1-P1", "DA", "EN 1891 A", "15.01.2021.", "14.06.2021.", 10, 180, "18.04.2026.", "primjer, obriši ovaj red"]]);
+}
+function izvoz(){
+  const red = [CSV_STUPCI.concat(["status"])];
+  for(const i of S.items) red.push([i.id, i.kat, i.naziv, i.proiz || "", i.model || "", i.ser || "", i.zona, i.mjesto || "",
+    i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, i.vrijednost || 0, i.zadnjiPregled || "", i.nap || "", i.status]);
+  preuzmi("oruzarna-" + iso(0) + ".csv", red);
+}
+function parsirajCsv(t){
+  t = t.replace(/^﻿/, "");
+  const prvi = t.split(/\r?\n/)[0] || "";
+  const raz = (prvi.split(";").length >= prvi.split(",").length) ? ";" : ",";
+  const redovi = []; let red = [], polje = "", uNav = false;
+  for(let k = 0; k < t.length; k++){
+    const c = t[k];
+    if(uNav){
+      if(c === '"'){ if(t[k + 1] === '"'){ polje += '"'; k++; } else uNav = false; }
+      else polje += c;
+    }else if(c === '"') uNav = true;
+    else if(c === raz){ red.push(polje); polje = ""; }
+    else if(c === "\n" || c === "\r"){
+      if(c === "\r" && t[k + 1] === "\n") k++;
+      red.push(polje); polje = ""; if(red.some(x => x.trim() !== "")) redovi.push(red); red = [];
+    }else polje += c;
+  }
+  red.push(polje); if(red.some(x => x.trim() !== "")) redovi.push(red);
+  return redovi;
+}
+/* Prima 2021-01-15 i 15.1.2021. Vraća ISO datum, null za prazno ili undefined za neispravno. */
+function datumIzCsv(x){
+  x = String(x || "").trim(); if(!x) return null;
+  let m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), g, mj, dan;
+  if(m){ g = +m[1]; mj = +m[2]; dan = +m[3]; }
+  else if((m = x.match(/^(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*[.\/]\s*(\d{4})\.?$/))){ dan = +m[1]; mj = +m[2]; g = +m[3]; }
+  else return undefined;
+  const t = new Date(g, mj - 1, dan);
+  if(t.getFullYear() !== g || t.getMonth() !== mj - 1 || t.getDate() !== dan) return undefined;
+  return isoLok(t);
+}
+let UVOZ = null;
+function ucitajCsv(ulaz){
+  const f = ulaz.files && ulaz.files[0]; if(!f) return;
+  const citac = new FileReader();
+  citac.onload = () => pripremiUvoz(String(citac.result || ""));
+  citac.onerror = () => toast("Datoteku nije moguće pročitati.", "bad");
+  citac.readAsText(f, "utf-8");
+}
+function pripremiUvoz(tekst){
+  const redovi = parsirajCsv(tekst), ishod = el("u_ishod");
+  UVOZ = null;
+  if(redovi.length < 2){ ishod.innerHTML = `<div class="note d">Datoteka je prazna ili nema redova ispod zaglavlja.</div>`; return; }
+  const norm = s => String(s).trim().toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const zagl = redovi[0].map(norm), ix = n => zagl.indexOf(n);
+  const fali = ["oznaka", "kategorija", "naziv", "zona"].filter(n => ix(n) < 0);
+  if(fali.length){ ishod.innerHTML = `<div class="note d">U zaglavlju nedostaju stupci: ${esc(fali.join(", "))}.</div>`; return; }
+  const g = (r, n) => ix(n) < 0 ? "" : String(r[ix(n)] == null ? "" : r[ix(n)]).trim();
+  const oprema = [], pregledi = [], greske = [], videno = new Set(S.items.map(i => i.id));
+  redovi.slice(1).forEach((r, k) => {
+    const br = k + 2, id = g(r, "oznaka").toUpperCase(), kat = g(r, "kategorija").toUpperCase(), zona = g(r, "zona").toUpperCase();
+    const g2 = [];
+    if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(id)) g2.push("neispravna oznaka");
+    else if(videno.has(id)) g2.push("oznaka " + id + " već postoji");
+    if(!KAT[kat]) g2.push("nepoznata kategorija " + kat);
+    if(!zonaOd(zona)) g2.push("nepoznata zona " + zona);
+    if(!g(r, "naziv")) g2.push("nema naziva");
+    const psaTxt = norm(g(r, "psa")), psa = psaTxt ? ["da", "d", "1", "true", "x"].includes(psaTxt) : !!KATPSA[kat];
+    const dp = datumIzCsv(g(r, "datum proizvodnje")), pu = datumIzCsv(g(r, "prva uporaba")), zp = datumIzCsv(g(r, "zadnji pregled"));
+    if(dp === undefined || pu === undefined || zp === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
+    if(zp && d(zp) > TODAY) g2.push("zadnji pregled je u budućnosti");
+    const broj = x => Number(String(x).replace(/\s/g, "").replace(",", ".")) || 0;
+    const vijekTxt = g(r, "vijek");
+    if(g2.length){ greske.push("Red " + br + ": " + g2.join(", ")); return; }
+    videno.add(id);
+    oprema.push({id, kat, naziv: g(r, "naziv"), proizvodac: g(r, "proizvodac"), model: g(r, "model"), serijski: g(r, "serijski"),
+      zona, mjesto: g(r, "mjesto"), psa, norma: g(r, "norma"), dat_proiz: psa ? dp : null, prva_uporaba: psa ? pu : null,
+      vijek: psa ? Math.min(50, Math.max(0, Math.round(vijekTxt === "" ? 10 : broj(vijekTxt)))) : 0,
+      vrijednost: Math.max(0, broj(g(r, "vrijednost"))), napomena: g(r, "napomena")});
+    if(psa && zp) pregledi.push({oprema_id: id, datum: zp, pregledao: JA.ime, nalaz: "ISPRAVNO", napomena: "Upisano pri uvozu."});
+  });
+  UVOZ = {oprema, pregledi};
+  ishod.innerHTML = `
+    ${greske.length ? `<div class="note d"><b>${greske.length} red${greske.length === 1 ? "" : "ova"} se preskače:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
+    <div class="note">Spremno za uvoz: <b>${oprema.length}</b> komada, od toga ${oprema.filter(o => o.psa).length} PSA, ${pregledi.length} sa zadnjim pregledom.</div>
+    <button class="btn" ${oprema.length ? "" : "disabled"} onclick="provediUvoz()">Uvezi ${oprema.length} komada</button>`;
+}
+async function provediUvoz(){
+  if(!UVOZ || !UVOZ.oprema.length) return;
+  const u = UVOZ; UVOZ = null;
+  el("u_ishod").innerHTML = `<div class="note">Uvozim...</div>`;
+  try{
+    for(let k = 0; k < u.oprema.length; k += 200) await upisi("oprema", u.oprema.slice(k, k + 200));
+    for(let k = 0; k < u.pregledi.length; k += 200) await upisi("pregledi", u.pregledi.slice(k, k + 200));
+    await ucitaj(); go("oprema");
+    toast("Uvezeno " + u.oprema.length + " komada.", "ok");
+  }catch(e){
+    greska(e);
+    try{ await osvjezi(); }catch(x){}
+  }
+}
+
+/* ---------- članovi ---------- */
+function vClanovi(){
+  return `<div class="card">
+    <h2>Članovi</h2>
+    <p class="sub">U aplikaciju može ući samo onaj tko je na ovom popisu, i to s adresom e-pošte koja je ovdje upisana.</p>
+    <div class="bar"><button class="btn" onclick="clanForm()">Dodaj člana</button></div>
+    <table><thead><tr><th>Ime</th><th>E-pošta</th><th>Uloga</th><th>Status</th><th></th></tr></thead><tbody>
+    ${CL.map(c => `<tr><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
+      <td>${c.uloga === "oruzar" ? "oružar" : "član"}</td>
+      <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "isključen" : c.user_id ? "aktivan" : "još se nije prijavio"}</span></td>
+      <td style="text-align:right"><button class="btn sm alt" onclick="clanForm('${esc(c.id)}')">Uredi</button></td></tr>`).join("")}
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h2>Dnevnik</h2>
+    <p class="sub">Zadnjih 50 promjena: tko, kada i što.</p>
+    <div id="dn"><button class="btn alt" onclick="prikaziDnevnik()">Prikaži dnevnik</button></div>
+  </div>`;
+}
+function clanForm(id){
+  const c = id ? CL.find(x => x.id === id) : null;
+  list(`${glava("", c ? "Uredi člana" : "Novi član")}
+    <div class="sheet-b"><div class="frm">
+      <div class="f full"><label>Ime i prezime</label><input type="text" id="c_ime" value="${esc(c ? c.ime : "")}"></div>
+      <div class="f full"><label>E-pošta</label><input type="email" id="c_email" value="${esc(c ? c.email : "")}" autocapitalize="off" spellcheck="false">
+        <div class="hint">${c && c.user_id ? "Član se već prijavljivao. Ako promijeniš adresu, mora se prijaviti novom." : "Na ovu adresu član dobiva poveznicu za prijavu."}</div></div>
+      <div class="f"><label>Uloga</label><select id="c_uloga">
+        <option value="clan" ${c && c.uloga === "oruzar" ? "" : "selected"}>Član</option>
+        <option value="oruzar" ${c && c.uloga === "oruzar" ? "selected" : ""}>Oružar (puna prava)</option></select></div>
+      <div class="f"><label>Pristup</label><select id="c_akt">
+        <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
+        <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="spremiClana(${c ? "'" + esc(c.id) + "'" : "null"})">Spremi</button>
+      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+function spremiClana(id){
+  const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da"};
+  if(!p.ime || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ toast("Upiši ime i ispravnu adresu e-pošte.", "warn"); return; }
+  const stari = id ? CL.find(x => x.id === id) : null;
+  if(stari && stari.email !== p.email) p.user_id = null;
+  if(id) return radnja(() => izmijeni("clanovi", "id", id, p), "Spremljeno.");
+  if(CL.some(c => c.email === p.email)){ toast("Član s tom adresom već postoji.", "warn"); return; }
+  return radnja(() => upisi("clanovi", p), p.ime + " je dodan. Javi mu da se prijavi svojom adresom e-pošte.");
+}
+async function prikaziDnevnik(){
+  const dn = el("dn"); dn.innerHTML = `<div class="empty">Učitavam...</div>`;
+  const nazivi = {oprema: "oprema", zaduzenja: "zaduženje", pregledi: "pregled", dogadaji: "događaj", potrosno: "potrošno",
+    rokovi: "rok trajanja", clanovi: "član", zone: "zona", kategorije: "kategorija"};
+  try{
+    const r = await rest("dnevnik?select=kad,tko_ime,tablica,radnja,redak,novo&order=id.desc&limit=50") || [];
+    dn.innerHTML = r.length ? `<table><thead><tr><th>Kada</th><th>Tko</th><th>Što</th><th>Stavka</th></tr></thead><tbody>
+      ${r.map(x => { const n = x.novo || {};
+        const stavka = x.tablica === "zaduzenja" ? (n.oprema_id + " · " + n.clan_ime + " · " + n.status)
+          : x.tablica === "clanovi" ? n.ime : (x.tablica === "pregledi" || x.tablica === "dogadaji") ? n.oprema_id : (x.redak || n.kod || "");
+        return `<tr><td>${esc(new Date(x.kad).toLocaleString("hr-HR", {dateStyle: "short", timeStyle: "short"}))}</td>
+        <td class="tname">${esc(x.tko_ime || "sustav")}</td>
+        <td>${esc((x.radnja === "INSERT" ? "novo: " : "izmjena: ") + (nazivi[x.tablica] || x.tablica))}</td>
+        <td class="tsub">${esc(stavka || "-")}</td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Dnevnik je prazan.</div>`;
+    ukrasi();
+  }catch(e){ dn.innerHTML = ""; greska(e); }
 }
 
 /* ---------- kartica opreme ---------- */
 function openItem(id){
-  ugasiKameru();
-  const i=byId(id);
+  const i = byId(id);
   if(!i){
-    const c=S.cons.find(x=>x.id===id)||S.rokovi.find(x=>x.id===id);
-    if(c){go("nabava");return;}
-    toast("Oznaka "+id+" nije pronađena u inventaru.", "bad");return;}
-  const ps=psaStanje(i),r=rashod(i),sp=sljPregled(i);
-  const loan=openLoans().find(l=>l.opr===i.id);
-  const zn=ZONE.find(z=>z.id===i.zona); const z0=zn?!zn.posudiva:false;
-  document.getElementById("sheet").innerHTML=`
+    if(S.cons.find(x => x.id === id) || S.rokovi.find(x => x.id === id)){ closeSheet(); go("nabava"); return; }
+    toast("Oznaka " + id + " nije pronađena u inventaru.", "bad"); return; }
+  const or = jeOruzar(), ps = psaStanje(i), r = rashod(i), sp = sljPregled(i);
+  const loan = aktivna().find(l => l.opr === i.id);
+  const zah = zahtjevi().filter(l => l.opr === i.id), mojZ = zah.find(moja);
+  const z = zonaOd(i.zona), z0 = z ? !z.posudiva : false, zap = zapreka(i);
+  let gumbi = "";
+  if(or){
+    if(loan) gumbi += `<button class="btn" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
+    else if(!zap) gumbi += `<button class="btn" onclick="lendForm('${esc(i.id)}')">Zaduži članu</button>`;
+    else gumbi += `<button class="btn" disabled>${esc(zap)}</button>`;
+    if(i.psa && i.status !== "RASHODOVANO") gumbi += `<button class="btn alt" onclick="logCheck('${esc(i.id)}')">Upiši pregled</button>`;
+    gumbi += `<button class="btn alt" onclick="urediForm('${esc(i.id)}')">Uredi</button>`;
+    if(i.status !== "RASHODOVANO") gumbi += `<button class="btn alt" onclick="prijaviDogadaj('${esc(i.id)}')">Prijavi događaj</button>`;
+    if(["KARANTENA", "NA SERVISU", "NA PREGLEDU", "U AKCIJI"].includes(i.status))
+      gumbi += `<button class="btn alt" onclick="setStatus('${esc(i.id)}','NA STANJU')">Vrati u uporabu</button>`;
+    if(i.status === "NA STANJU") gumbi += `<button class="btn alt" onclick="setStatus('${esc(i.id)}','NA SERVISU')">Na servis</button>
+      <button class="btn dgr" onclick="setStatus('${esc(i.id)}','KARANTENA')">U karantenu</button>`;
+    if(i.status === "KARANTENA" || i.status === "NA SERVISU") gumbi += `<button class="btn dgr" onclick="potvrdiRashod('${esc(i.id)}')">Rashoduj</button>`;
+  }else{
+    if(loan && moja(loan)) gumbi += `<button class="btn" disabled>Kod tebe do ${fmt(loan.rok)}</button>`;
+    else if(mojZ) gumbi += `<button class="btn" disabled>Zahtjev čeka odobrenje</button>
+      <button class="btn alt" onclick="otkaziZahtjev(${mojZ.id})">Otkaži zahtjev</button>`;
+    else if(!zap) gumbi += `<button class="btn" onclick="zahtjevForm('${esc(i.id)}')">Zatraži opremu</button>`;
+    else gumbi += `<button class="btn" disabled>${esc(zap)}</button>`;
+    if(i.status !== "RASHODOVANO") gumbi += `<button class="btn alt" onclick="prijaviDogadaj('${esc(i.id)}')">Prijavi događaj</button>`;
+  }
+  list(`
     <div class="sheet-h">
-      ${qr("HGSSZB:"+i.id)}
+      ${qr(qrSadrzaj(i.id))}
       <div><div class="code">${esc(i.id)}</div><h3>${esc(i.naziv)}</h3>
-        <div style="margin-top:7px">${statusPill(i)}
-        ${ps?` <span class="pill ${ps.k==="ok"?"p-ok":ps.k==="warn"?"p-warn":"p-bad"}">${esc(ps.t)}</span>`:""}</div></div>
-      <button onclick="closeSheet()">&times;</button>
+        <div style="margin-top:7px">${statusPill(i)} ${psaPill(ps)}</div></div>
+      <button onclick="closeSheet()" aria-label="Zatvori">&times;</button>
     </div>
     <div class="sheet-b">
-      ${i.status==="KARANTENA"?`<div class="note d"><b>Karantena.</b> Oprema je fizički odvojena i ne smije se koristiti
-        dok je oružar ne pregleda i ne donese odluku.</div>`:""}
-      ${z0?`<div class="note w"><b>Zona 0.</b> Oprema za akciju. Ne posuđuje se ni pod kojim uvjetima.</div>`:""}
-      ${i.nap?`<div class="note">${esc(i.nap)}</div>`:""}
+      ${i.status === "KARANTENA" ? `<div class="note d"><b>Karantena.</b> Oprema je fizički odvojena i ne smije se koristiti
+        dok je oružar ne pregleda i ne donese odluku.</div>` : ""}
+      ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}.</b> Oprema za akciju. Ne posuđuje se ni pod kojim uvjetima.</div>` : ""}
+      ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
+      ${or && zah.length ? `<div class="pov"><h4>Zahtjevi za ovaj komad</h4><div class="alist">${zah.map(redZahtjeva).join("")}</div></div>` : ""}
       <dl class="kv">
-        <dt>Kategorija</dt><dd>${esc(KAT[i.kat]||i.kat)}</dd>
-        <dt>Proizvođač i model</dt><dd>${esc(i.proiz||"-")} ${esc(i.model||"")}</dd>
-        ${i.ser?`<dt>Serijski broj</dt><dd class="mono">${esc(i.ser)}</dd>`:""}
-        <dt>Zona</dt><dd>${esc(i.zona)} ${esc((ZONE.find(z=>z.id===i.zona)||{}).n||"")}</dd>
-        <dt>Mjesto</dt><dd class="mono">${esc(i.mjesto||"-")}</dd>
-        <dt>Vrijednost</dt><dd>${(i.vrijednost||0).toLocaleString("hr-HR")} EUR</dd>
-        ${i.psa?`
-        <dt>Norma</dt><dd>${esc(i.norma||"-")}</dd>
-        <dt>Datum proizvodnje</dt><dd>${i.datProiz?fmt(i.datProiz):(i.vijek?"<b style='color:#93211A'>nedostaje, bez njega se ne može odrediti rok</b>":"-")}</dd>
+        <dt>Kategorija</dt><dd>${esc(KAT[i.kat] || i.kat)}</dd>
+        <dt>Proizvođač i model</dt><dd>${esc(i.proiz || "-")} ${esc(i.model || "")}</dd>
+        ${i.ser ? `<dt>Serijski broj</dt><dd class="mono">${esc(i.ser)}</dd>` : ""}
+        <dt>Zona</dt><dd>${esc(i.zona)} ${esc(z ? z.n : "")}</dd>
+        <dt>Mjesto</dt><dd class="mono">${esc(i.mjesto || "-")}</dd>
+        ${or ? `<dt>Vrijednost</dt><dd>${(i.vrijednost || 0).toLocaleString("hr-HR")} EUR</dd>` : ""}
+        ${i.psa ? `
+        <dt>Norma</dt><dd>${esc(i.norma || "-")}</dd>
+        <dt>Datum proizvodnje</dt><dd>${i.datProiz ? fmt(i.datProiz) : (i.vijek ? "<b style='color:#93211A'>nedostaje, bez njega se ne može odrediti rok</b>" : "-")}</dd>
         <dt>Prva uporaba</dt><dd>${fmt(i.prvaUp)}</dd>
-        <dt>Rok rashoda</dt><dd>${r?fmt(r)+` <span class="tsub">(${i.vijek} god. od proizvodnje)</span>`:(i.vijek?"nije određen":"metal, bez fiksnog roka")}</dd>
-        <dt>Zadnji pregled</dt><dd>${fmt(i.zadnjiPregled)}${i.pregledao?" &middot; "+esc(i.pregledao):""}</dd>
-        <dt>Sljedeći pregled</dt><dd>${sp?fmt(sp):"-"}</dd>`:""}
-        ${loan?`<dt>Zaduženo kod</dt><dd><b>${esc(loan.clan)}</b> od ${fmt(loan.od)}, rok ${fmt(loan.rok)}</dd>`:""}
+        <dt>Rok rashoda</dt><dd>${r ? fmt(r) + ` <span class="tsub">(${i.vijek} god. od proizvodnje)</span>` : (i.vijek ? "nije određen" : "metal, bez fiksnog roka")}</dd>
+        <dt>Zadnji pregled</dt><dd>${fmt(i.zadnjiPregled)}${i.pregledao ? " &middot; " + esc(i.pregledao) : ""}</dd>
+        <dt>Sljedeći pregled</dt><dd>${sp ? fmt(sp) : "-"}</dd>` : ""}
+        ${loan && (or || moja(loan)) ? `<dt>Zaduženo kod</dt><dd><b>${esc(loan.clan)}</b> od ${fmt(loan.od)}, rok ${fmt(loan.rok)}</dd>` : ""}
       </dl>
-      ${povijestHtml(i.id)}
-      <div class="acts">
-        ${loan?(smijemVratiti(loan)
-          ?`<button class="btn" onclick="povratForm(${loan.id},'${esc(i.id)}')">${jeOruzar()?"Zaprimi povrat":"Vrati opremu"}</button>`
-          :`<button class="btn" disabled>${i.psa?"PSA zaprima oružar":"Zadužio drugi član"}</button>`):
-          (()=>{
-            const skupo = (i.vrijednost||0) >= (PRAGOVI.skupo_eur||300);
-            const smijem = jeOruzar() || (!i.psa && !skupo);
-            if(z0||i.status!=="NA STANJU")
-              return `<button class="btn" disabled>Zaduži</button>`;
-            if(!smijem)
-              return `<button class="btn" disabled title="Izdaje oružar">`+
-                     (i.psa?"PSA izdaje oružar":"Skupu opremu izdaje oružar")+`</button>`;
-            return `<button class="btn" onclick="lendForm('${esc(i.id)}')">`+
-                   (jeOruzar()?"Zaduži članu":"Zaduži se")+`</button>`;
-          })()}
-        ${(i.psa&&jeOruzar())?`<button class="btn alt" onclick="logCheck('${esc(i.id)}')">Upiši pregled</button>`:""}
-        ${i.status!=="RASHODOVANO"?`<button class="btn alt" onclick="prijaviDogadaj('${esc(i.id)}')">Prijavi događaj</button>`:""}
-        ${jeOruzar()?(i.status==="KARANTENA"?
-          `<button class="btn alt" onclick="setStatus('${esc(i.id)}','NA STANJU')">Vrati u uporabu</button>
-           <button class="btn dgr" onclick="potvrdiRashod('${esc(i.id)}')">Rashoduj</button>`:
-          (i.status!=="RASHODOVANO"?`<button class="btn dgr" onclick="setStatus('${esc(i.id)}','KARANTENA')">U karantenu</button>`:"")):""}
-      </div>
-      <div class="hint" style="margin-top:11px">QR je pravi i skenira se mobitelom.
-        Naljepnice za tisak generiraj u kartici <b>Naljepnice</b>.</div>
-    </div>`;
-  document.getElementById("ov").classList.add("on");
+      <div id="pov_${esc(i.id)}"></div>
+      <div class="acts">${gumbi}</div>
+    </div>`);
+  ucitajPovijest(i.id);
 }
-function closeSheet(){ugasiKameru();document.getElementById("ov").classList.remove("on");}
-function potvrdiRashod(id){
-  const i=byId(id);
-  potvrdi("Rashod opreme", id+(i?" ("+i.naziv+")":"")+" trajno se povlači iz uporabe i više se ne može zadužiti.",
-    "Rashoduj", ()=>setStatus(id,"RASHODOVANO"), true);
-}
-function povijestHtml(id){
-  const r=[];
-  (S.dogadaji||[]).filter(x=>x.oprema_id===id).forEach(x=>r.push({d:x.datum,k:"p-bad",t:"Događaj",
-    s:[x.opis,x.odluka,x.prijavio?"Prijavio: "+x.prijavio:""].filter(Boolean).join(" ")}));
-  (S.pregledi||[]).filter(x=>x.oprema_id===id).forEach(x=>r.push({d:x.datum,
-    k:x.nalaz==="ISPRAVNO"?"p-ok":"p-warn",t:"Pregled: "+(x.nalaz||""),
-    s:[x.pregledao,x.napomena].filter(Boolean).join(" · ")}));
-  S.loans.filter(l=>l.opr===id).forEach(l=>r.push({d:l.od,k:"p-info",t:"Zaduženje",
-    s:l.clan+(l.vrat?", vraćeno "+fmt(l.vrat):", još vani")+(l.nap?" · "+l.nap:"")}));
-  if(!r.length) return "";
-  r.sort((a,b)=>String(b.d).localeCompare(String(a.d)));
-  const prik=r.slice(0,8);
-  return `<div class="pov"><h4>Povijest${r.length>prik.length?" (zadnjih "+prik.length+" od "+r.length+")":""}</h4>
-    ${prik.map(x=>`<div class="pv"><span class="pd">${fmt(x.d)}</span>
+/* Povijest se dohvaća tek kad se kartica otvori. */
+async function ucitajPovijest(id){
+  let pregledi = [], dogadaji = [];
+  try{
+    [pregledi, dogadaji] = await Promise.all([
+      rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
+      rest("dogadaji?select=datum,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20")]);
+  }catch(e){ return; }
+  const cilj = el("pov_" + id); if(!cilj) return;
+  const r = [];
+  (dogadaji || []).forEach(x => r.push({d: x.datum, k: "p-bad", t: "Događaj",
+    s: [x.opis, x.odluka, x.prijavio ? "Prijavio: " + x.prijavio : ""].filter(Boolean).join(" ")}));
+  (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn", t: "Pregled: " + (x.nalaz || ""),
+    s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
+  S.loans.filter(l => l.opr === id && l.od).forEach(l => r.push({d: l.od, k: "p-info", t: "Zaduženje",
+    s: l.clan + (l.vrat ? ", vraćeno " + fmt(l.vrat) : ", još vani") + (l.svrha ? " · " + l.svrha : "")}));
+  if(!r.length) return;
+  r.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const prik = r.slice(0, 8);
+  cilj.innerHTML = `<div class="pov"><h4>Povijest${r.length > prik.length ? " (zadnjih " + prik.length + ")" : ""}</h4>
+    ${prik.map(x => `<div class="pv"><span class="pd">${fmt(x.d)}</span>
       <span><span class="pill ${x.k}">${esc(x.t)}</span></span>
-      ${x.s?`<span class="ps">${esc(x.s)}</span>`:""}</div>`).join("")}</div>`;
+      ${x.s ? `<span class="ps">${esc(x.s)}</span>` : ""}</div>`).join("")}</div>`;
 }
 
-function povratForm(lid, oid){
-  const i=byId(oid);
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">${esc(oid)}</div><h3>Zaprimanje povrata</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
+/* ---------- radnje nad opremom ---------- */
+function zahtjevForm(id){
+  const i = byId(id); if(!i) return;
+  list(`${glava(id, "Zahtjev za opremu")}
     <div class="sheet-b">
-      <div class="note">${esc(i?i.naziv:oid)}${(i&&i.psa)?
-        " &middot; PSA oprema, pregledaj je prije nego što je vratiš na policu":""}</div>
+      <div class="note">${esc(i.naziv)}. Zahtjev ide oružaru. Opremu preuzimaš tek kad ga odobri.</div>
       <div class="frm">
-        <div class="f full"><label>Stanje pri povratu</label><select id="r_stanje">
-          ${NALAZI.map(n=>`<option>${esc(n)}</option>`).join("")}</select>
-          <div class="hint">ZA SERVIS šalje opremu na servis, ZA RASHOD u karantenu.</div></div>
+        <div class="f full"><label>Do kada ti treba</label><input type="date" id="l_rok" min="${iso(0)}" value="${iso(PRAG.zaduzenje_dana)}">
+          <div class="hint">Rok povrata. Zadano ${PRAG.zaduzenje_dana} dana.</div></div>
+        <div class="f full"><label>Za što</label><input type="text" id="l_nap" placeholder="npr. vježba, tečaj, tura"></div>
       </div>
       <div class="acts" style="margin-top:14px">
-        <button class="btn" onclick="ret(${lid}, document.getElementById('r_stanje').value)">${jeOruzar()?"Zaprimi":"Potvrdi povrat"}</button>
+        <button class="btn" onclick="posaljiZahtjev('${esc(id)}')">Pošalji zahtjev</button>
+        <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
+    </div>`);
+}
+function posaljiZahtjev(id){
+  const rok = val("l_rok");
+  if(!rok || rok < iso(0)){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
+  return radnja(() => rpc("zatrazi_opremu", {p_oprema: id, p_rok: rok, p_svrha: val("l_nap")}), "Zahtjev je poslan oružaru.");
+}
+function otkaziZahtjev(lid){
+  return radnja(() => rpc("otkazi_zahtjev", {p_id: lid}), "Zahtjev je otkazan.");
+}
+function odobriForm(lid){
+  const l = S.loans.find(x => x.id === lid); if(!l) return;
+  const it = byId(l.opr);
+  list(`${glava(l.opr, "Odobri zahtjev")}
+    <div class="sheet-b">
+      <div class="note"><b>${esc(l.clan)}</b> traži ${esc(it ? it.naziv : l.opr)}${l.svrha ? ". Svrha: " + esc(l.svrha) : ""}.
+        ${it && it.psa ? "<br>PSA oprema, pregledaj je vizualno prije izdavanja." : ""}</div>
+      <div class="frm">
+        <div class="f full"><label>Rok povrata</label><input type="date" id="l_rok" min="${iso(0)}" value="${esc(l.rok < iso(0) ? iso(PRAG.zaduzenje_dana) : l.rok)}">
+          <div class="hint">Član je tražio do ${fmt(l.rok)}. Zaduženje počinje danas.</div></div>
+      </div>
+      <div class="acts" style="margin-top:14px">
+        <button class="btn" onclick="odluci(${lid},true)">Odobri i izdaj</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
-    </div>`;
-  document.getElementById("ov").classList.add("on");
+    </div>`);
+}
+function odbijForm(lid){
+  const l = S.loans.find(x => x.id === lid); if(!l) return;
+  list(`${glava(l.opr, "Odbij zahtjev")}
+    <div class="sheet-b">
+      <div class="note">${esc(l.clan)} će vidjeti da je zahtjev odbijen i tvoje obrazloženje.</div>
+      <div class="frm"><div class="f full"><label>Obrazloženje</label>
+        <input type="text" id="l_raz" placeholder="npr. treba nam za vježbu u subotu"></div></div>
+      <div class="acts" style="margin-top:14px">
+        <button class="btn dgr" onclick="odluci(${lid},false)">Odbij zahtjev</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+function odluci(lid, odobri){
+  const rok = odobri ? val("l_rok") : null;
+  if(odobri && (!rok || rok < iso(0))){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
+  return radnja(() => rpc("odluci_zahtjev", {p_id: lid, p_odobri: odobri, p_razlog: odobri ? "" : val("l_raz"), p_rok: rok}),
+    odobri ? "Zahtjev je odobren, oprema je zadužena." : "Zahtjev je odbijen.");
 }
 function lendForm(id){
-  const i=byId(id);
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">${esc(id)}</div><h3>Zaduženje opreme</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
+  const i = byId(id); if(!i) return;
+  const akt = CL.filter(c => c.aktivan);
+  list(`${glava(id, "Zaduženje opreme")}
     <div class="sheet-b">
-      <div class="note">${esc(i.naziv)}${i.psa?" &middot; PSA oprema, pregledaj vizualno prije izdavanja":""}</div>
+      <div class="note">${esc(i.naziv)}${i.psa ? " &middot; PSA oprema, pregledaj vizualno prije izdavanja" : ""}</div>
       <div class="frm">
-        <div class="f"><label>Član</label><select id="l_clan" ${jeOruzar()?"":"disabled"}>
-          ${(jeOruzar()?CLANOVI:[JA.ime]).map(c=>
-            `<option ${c===JA.ime?"selected":""}>${esc(c)}</option>`).join("")}</select>
-          ${jeOruzar()?"":`<div class="hint">Član zadužuje samo na svoje ime.</div>`}</div>
-        <div class="f"><label>Rok povrata</label><input type="date" id="l_rok" min="${iso(0)}" value="${iso(PRAGOVI.zaduzenje_dana||14)}">
-          <div class="hint">Zadano 14 dana</div></div>
+        <div class="f"><label>Član</label><select id="l_clan">
+          ${akt.map(c => `<option value="${esc(c.id)}" ${JA && c.id === JA.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
+        <div class="f"><label>Rok povrata</label><input type="date" id="l_rok" min="${iso(0)}" value="${iso(PRAG.zaduzenje_dana)}">
+          <div class="hint">Zadano ${PRAG.zaduzenje_dana} dana</div></div>
         <div class="f full"><label>Napomena</label><input type="text" id="l_nap" placeholder="Za što se posuđuje"></div>
       </div>
       <div class="acts" style="margin-top:14px">
         <button class="btn" onclick="doLend('${esc(id)}')">Potvrdi zaduženje</button>
         <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
-    </div>`;
+    </div>`);
 }
-async function doLend(id){
-  const clan=document.getElementById("l_clan").value,
-        rok=document.getElementById("l_rok").value,
-        svrha=document.getElementById("l_nap").value;
-  if(!rok || rok<iso(0)){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
-  try{
-    javiOdgodu(await posalji("/api/zaduzi","POST",{oprema_id:id, clan, rok, svrha},
-      "Zaduženje "+id+" na "+clan, id));
-    closeSheet(); await osvjezi();
-    if(navigator.onLine!==false) toast(id+" zaduženo na "+clan+", rok "+fmt(rok), "ok");
-  }catch(e){ greska(e); }
+function doLend(id){
+  const clan = val("l_clan"), rok = val("l_rok"), c = CL.find(x => x.id === clan);
+  if(!clan){ toast("Odaberi člana.", "warn"); return; }
+  if(!rok || rok < iso(0)){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
+  return radnja(() => rpc("zaduzi", {p_oprema: id, p_clan: clan, p_rok: rok, p_svrha: val("l_nap")}),
+    id + " zaduženo na " + (c ? c.ime : "člana") + ", rok " + fmt(rok));
 }
-async function ret(lid, stanje){
-  try{
-    javiOdgodu(await posalji("/api/razduzi","POST",
-      {zaduzenje_id:lid, stanje:stanje||"ISPRAVNO"}, "Povrat zaduženja br. "+lid, null));
-    closeSheet(); await osvjezi();
-  }catch(e){ greska(e); }
+function povratForm(lid){
+  const l = S.loans.find(x => x.id === lid); if(!l) return;
+  const i = byId(l.opr);
+  list(`${glava(l.opr, "Zaprimanje povrata")}
+    <div class="sheet-b">
+      <div class="note">${esc(i ? i.naziv : l.opr)} &middot; vraća ${esc(l.clan)}${(i && i.psa) ?
+        "<br>PSA oprema, pregledaj je prije nego što je vratiš na policu." : ""}</div>
+      <div class="frm">
+        <div class="f full"><label>Stanje pri povratu</label><select id="r_stanje">
+          ${NALAZI.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+          <div class="hint">ZA SERVIS šalje opremu na servis, ZA RASHOD u karantenu.</div></div>
+      </div>
+      <div class="acts" style="margin-top:14px">
+        <button class="btn" onclick="ret(${lid})">Zaprimi</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+function ret(lid){
+  return radnja(() => rpc("razduzi", {p_id: lid, p_stanje: val("r_stanje") || "ISPRAVNO"}), "Povrat je zaprimljen.");
 }
 function prijaviDogadaj(id){
-  const i=byId(id);
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">${esc(id)}</div><h3>Prijava značajnog događaja</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
+  const i = byId(id); if(!i) return;
+  list(`${glava(id, "Prijava značajnog događaja")}
     <div class="sheet-b">
       <div class="note d">${esc(i.naziv)}<br>
         Nakon prijave oprema odmah ide u karantenu i ne može se zadužiti dok je oružar ne pregleda.
         To je namjerno. Bolje jedan dan bez opreme nego jedan dan s opremom u koju se ne može vjerovati.</div>
       <div class="frm">
-        <div class="f"><label>Datum</label><input type="date" id="g_dat" value="${iso(0)}"></div>
+        <div class="f"><label>Datum</label><input type="date" id="g_dat" value="${iso(0)}" max="${iso(0)}"></div>
         <div class="f"><label>Vrsta</label><select id="g_vrsta">
           <option>Pad ili faktor pada</option><option>Udar</option>
           <option>Kontakt s kemikalijom</option><option>Oštar brid</option>
@@ -1800,169 +1922,139 @@ function prijaviDogadaj(id){
       <div class="acts" style="margin-top:14px">
         <button class="btn dgr" onclick="posaljiDogadaj('${esc(id)}')">Prijavi i stavi u karantenu</button>
         <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
-    </div>`;
+    </div>`);
 }
-async function posaljiDogadaj(id){
-  const opis=document.getElementById("g_opis").value.trim();
+function posaljiDogadaj(id){
+  const opis = val("g_opis");
   if(!opis){ toast("Opiši što se dogodilo.", "warn"); return; }
-  try{
-    javiOdgodu(await posalji("/api/dogadaj","POST",{
-      oprema_id:id, datum:document.getElementById("g_dat").value,
-      opis:document.getElementById("g_vrsta").value+": "+opis},
-      "Prijava događaja "+id, id));
-    closeSheet(); await osvjezi();
-  }catch(e){ greska(e); }
+  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
+    id + " je u karanteni. Oružar je obaviješten kroz ploču.");
 }
 function logCheck(id){
-  const i=byId(id);
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">${esc(id)}</div><h3>Upis pregleda</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
+  const i = byId(id); if(!i) return;
+  list(`${glava(id, "Upis pregleda")}
     <div class="sheet-b">
-      <div class="note">${esc(i.naziv)} &middot; ${esc(i.norma||"norma nije upisana")}</div>
+      <div class="note">${esc(i.naziv)} &middot; ${esc(i.norma || "norma nije upisana")}</div>
       <div class="frm">
-        <div class="f"><label>Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}"></div>
-        <div class="f"><label>Pregled obavio</label><select id="c_tko">
-          ${CLANOVI.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
-        ${(i.vijek&&!i.datProiz)?`<div class="f"><label>Datum proizvodnje</label><input type="date" id="c_dproiz">
+        <div class="f"><label>Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label>Pregled obavio</label><input type="text" id="c_tko" value="${esc(JA ? JA.ime : "")}"></div>
+        ${(i.vijek && !i.datProiz) ? `<div class="f"><label>Datum proizvodnje</label><input type="date" id="c_dproiz" max="${iso(0)}">
           <div class="hint">Nedostaje. Traži oznaku na proizvodu ili šifru šarže.</div></div>
-        <div class="f"><label>Vijek (godina)</label><input type="number" id="c_vijek" value="10"></div>`:""}
+        <div class="f"><label>Vijek (godina)</label><input type="number" id="c_vijek" value="${i.vijek || 10}" min="0" max="50"></div>` : ""}
         <div class="f full"><label>Nalaz</label><select id="c_nalaz">
-          ${NALAZI.map(n=>`<option>${esc(n)}</option>`).join("")}</select></div>
+          ${NALAZI.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+          <div class="hint">ZA SERVIS šalje opremu na servis, ZA RASHOD je trajno povlači iz uporabe.</div></div>
         <div class="f full"><label>Napomena</label><input type="text" id="c_nap"></div>
       </div>
       <div class="acts" style="margin-top:14px">
         <button class="btn" onclick="doCheck('${esc(id)}')">Spremi pregled</button>
         <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
-    </div>`;
+    </div>`);
 }
-async function doCheck(id){
-  const nalaz=document.getElementById("c_nalaz").value;
-  const p=document.getElementById("c_dproiz");
-  const v=document.getElementById("c_vijek");
-  try{
-    javiOdgodu(await posalji("/api/pregled","POST",{
-      oprema_id:id,
-      datum:document.getElementById("c_dat").value,
-      pregledao:document.getElementById("c_tko").value,
-      nalaz, napomena:document.getElementById("c_nap").value,
-      dat_proiz:(p&&p.value)?p.value:null,
-      vijek:(v&&v.value)?Number(v.value):null}, "Pregled "+id+": "+nalaz, id));
-    closeSheet(); await osvjezi();
-  }catch(e){ greska(e); }
+function doCheck(id){
+  const nalaz = val("c_nalaz"), dat = val("c_dat");
+  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  return radnja(() => rpc("upisi_pregled", {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
+    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}),
+    "Pregled je upisan: " + nalaz);
 }
-async function setStatus(id,st){
-  try{
-    javiOdgodu(await posalji("/api/status","POST",{oprema_id:id,status:st},
-      "Status "+id+" u "+st, id));
-    closeSheet(); await osvjezi();
-  }catch(e){ greska(e); }
+function setStatus(id, st){
+  return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), id + ": " + st);
 }
-async function adj(cid,delta){
-  const c=S.cons.find(x=>x.id===cid); if(!c)return;
-  const nova=Math.max(0,c.kol+delta);
-  c.kol=nova; render();
-  try{
-    javiOdgodu(await posalji("/api/potrosno/"+encodeURIComponent(cid),"PATCH",{delta:delta},
-      "Zaliha "+cid+" "+(delta>0?"+":"")+delta, null));
-  }catch(e){ greska(e); await osvjezi(); }
+function potvrdiRashod(id){
+  const i = byId(id);
+  potvrdi("Rashod opreme", id + (i ? " (" + i.naziv + ")" : "") + " trajno se povlači iz uporabe i više se ne može zadužiti.",
+    "Rashoduj", () => setStatus(id, "RASHODOVANO"), true);
 }
-function izvozDemo(){
-  const red=[["Oznaka","Kategorija","Naziv","Proizvođač","Zona","Mjesto","Status","PSA",
-              "Datum proizvodnje","Rok rashoda","Zadnji pregled","Vrijednost"]];
-  for(const i of S.items) red.push([i.id, KAT[i.kat]||i.kat, i.naziv, i.proiz||"", i.zona,
-    i.mjesto||"", i.status, i.psa?"DA":"NE", i.datProiz||"", rashod(i)||"",
-    i.zadnjiPregled||"", i.vrijednost||0]);
-  const csv="\ufeff"+red.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\n");
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download="oruzarna-demo.csv"; a.click();
+
+/* ---------- skeniranje ----------
+   QR na naljepnici je poveznica na ovu stranicu, pa ga čita i obična kamera mobitela.
+   Skeniranje unutar aplikacije koristi čitač ugrađen u preglednik (BarcodeDetector) gdje postoji. */
+const SK = {stream: null, raf: 0};
+const imaCitac = () => ("BarcodeDetector" in window) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function ocistiKod(t){
+  t = String(t || "").trim();
+  const m = t.match(/#o=([A-Za-z0-9-]+)/) || t.match(/^HGSSZB:([A-Za-z0-9-]+)$/i);
+  return (m ? m[1] : t).toUpperCase();
 }
-/* Kamera: koristi ugrađeni čitač QR koda u pregledniku (BarcodeDetector).
-   Gdje ga nema, ostaje ručni unos oznake. */
-const SK={stream:null, raf:0};
-const imaCitac=()=>("BarcodeDetector" in window) && !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const postojiKod = v => !!(byId(v) || S.cons.find(x => x.id === v) || S.rokovi.find(x => x.id === v));
 function scanPrompt(){
-  ugasiKameru();
-  document.getElementById("sheet").innerHTML=`
-    <div class="sheet-h"><div><div class="code">QR</div><h3>Skeniraj ili unesi oznaku</h3></div>
-      <button onclick="closeSheet()">&times;</button></div>
+  list(`${glava("QR", "Skeniraj ili unesi oznaku")}
     <div class="sheet-b">
       <div class="skkam" id="sk_kam" style="display:none"><video id="sk_v" playsinline muted></video>
         <div class="sk-okvir"></div><div class="sk-tx">Usmjeri kameru na naljepnicu</div></div>
-      ${imaCitac()?`<button class="btn wide" id="sk_gumb" onclick="pokreniKameru()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/></svg>
-        Skeniraj kamerom</button><div class="ili">ili upiši ručno</div>`
-      :`<div class="note">Ovaj preglednik nema ugrađeni čitač QR koda, pa oznaku upiši ručno. Piše velikim slovima na naljepnici.</div>`}
+      ${imaCitac() ? `<button class="btn wide" id="sk_gumb" onclick="pokreniKameru()">Skeniraj kamerom</button><div class="ili">ili upiši ručno</div>`
+      : `<div class="note">Naljepnicu možeš skenirati običnom kamerom mobitela: QR otvara karticu opreme. Ovdje oznaku upiši ručno.</div>`}
       <div class="frm"><div class="f full"><label>Oznaka opreme</label>
-        <input type="text" id="sk_kod" placeholder="ZB-UZE-001" autocomplete="off"
-               autocapitalize="characters" spellcheck="false"></div></div>
+        <input type="text" id="sk_kod" placeholder="ZB-UZE-001" autocomplete="off" autocapitalize="characters" spellcheck="false"></div></div>
       <div class="acts" style="margin-top:14px">
         <button class="btn" onclick="otvoriKod()">Otvori karticu</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
-    </div>`;
-  document.getElementById("ov").classList.add("on");
-  const el=document.getElementById("sk_kod");
-  if(el){ if(!imaCitac()) el.focus(); el.onkeydown=ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); otvoriKod(); } }; }
+    </div>`);
+  const e = el("sk_kod");
+  if(e){ if(!imaCitac()) e.focus(); e.onkeydown = ev => { if(ev.key === "Enter"){ ev.preventDefault(); otvoriKod(); } }; }
 }
-function ocistiKod(t){ return String(t||"").trim().toUpperCase().replace(/^HGSSZB:/,""); }
-function postojiKod(v){ return !!(byId(v)||S.cons.find(x=>x.id===v)||S.rokovi.find(x=>x.id===v)); }
 function otvoriKod(){
-  const el=document.getElementById("sk_kod");
-  const v=ocistiKod(el&&el.value);
+  const v = ocistiKod(val("sk_kod"));
   if(!v) return;
-  if(!postojiKod(v)){ toast("Oznaka "+v+" nije pronađena u inventaru.", "bad"); return; }
+  if(!postojiKod(v)){ toast("Oznaka " + v + " nije pronađena u inventaru.", "bad"); return; }
   openItem(v);
 }
 async function pokreniKameru(){
-  const g=document.getElementById("sk_gumb"), kam=document.getElementById("sk_kam"), v=document.getElementById("sk_v");
+  const g = el("sk_gumb"), kam = el("sk_kam"), v = el("sk_v");
   if(!v) return;
   let det;
   try{
-    det=new BarcodeDetector({formats:["qr_code"]});
-    SK.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}, audio:false});
+    det = new BarcodeDetector({formats: ["qr_code"]});
+    SK.stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
   }catch(e){
-    SK.stream=null;
-    toast(e&&e.name==="NotAllowedError"
+    SK.stream = null;
+    toast(e && e.name === "NotAllowedError"
       ? "Pristup kameri nije dopušten. Dopusti kameru u pregledniku ili upiši oznaku ručno."
       : "Kamera nije dostupna na ovom uređaju. Upiši oznaku ručno.", "warn");
     return;
   }
-  v.srcObject=SK.stream;
+  v.srcObject = SK.stream;
   try{ await v.play(); }catch(e){}
-  kam.style.display="block"; if(g) g.style.display="none";
-  let zadnje=0, pauzaDo=0;
-  const korak=async t=>{
+  kam.style.display = "block"; if(g) g.style.display = "none";
+  let zadnje = 0, pauzaDo = 0;
+  const korak = async t => {
     if(!SK.stream) return;
-    if(t-zadnje>180 && t>pauzaDo && v.readyState>=2){
-      zadnje=t;
+    if(t - zadnje > 180 && t > pauzaDo && v.readyState >= 2){
+      zadnje = t;
       try{
-        const r=await det.detect(v);
-        if(r&&r.length){
-          const kod=ocistiKod(r[0].rawValue);
+        const r = await det.detect(v);
+        if(r && r.length){
+          const kod = ocistiKod(r[0].rawValue);
           if(postojiKod(kod)){ if(navigator.vibrate) navigator.vibrate(40); openItem(kod); return; }
-          toast("Ovaj kod nije naljepnica iz inventara.", "warn", 2500); pauzaDo=t+2500;
+          toast("Ovaj kod nije naljepnica iz inventara.", "warn", 2500); pauzaDo = t + 2500;
         }
       }catch(e){}
     }
-    if(SK.stream) SK.raf=requestAnimationFrame(korak);
+    if(SK.stream) SK.raf = requestAnimationFrame(korak);
   };
-  SK.raf=requestAnimationFrame(korak);
+  SK.raf = requestAnimationFrame(korak);
 }
 function ugasiKameru(){
-  if(SK.raf) cancelAnimationFrame(SK.raf); SK.raf=0;
-  if(SK.stream){ try{ SK.stream.getTracks().forEach(t=>t.stop()); }catch(e){} SK.stream=null; }
+  if(SK.raf) cancelAnimationFrame(SK.raf); SK.raf = 0;
+  if(SK.stream){ try{ SK.stream.getTracks().forEach(t => t.stop()); }catch(e){} SK.stream = null; }
 }
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
 
-ucitajBazu();
-if(!B.ja){ B.ja=B.clanovi[0]; spremiBazu(); }
-window.addEventListener("online", ()=>{ render(); sinkroniziraj(); });
-window.addEventListener("offline", ()=>{ render(); });
-setInterval(()=>{ if(navigator.onLine!==false && red().length) sinkroniziraj(); }, 60000);
+/* ---------- pokretanje ---------- */
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
+    osvjezi().catch(() => {});
+});
+window.addEventListener("hashchange", () => {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if(p.get("o") && JA){ const id = ocistiKod(p.get("o")); try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){} openItem(id); }
+});
 
-crtajTraku();
-start();
+ucitajSes();
+const PORUKA_ADRESE = procitajAdresu();
+if(PORUKA_ADRESE && POSTAVLJENO) prikaziPrijavu(PORUKA_ADRESE); else start();
+
 </script>
 </body>
 </html>

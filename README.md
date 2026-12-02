@@ -2,47 +2,58 @@
 
 Aplikacija za vođenje opremišta: inventar, zaduženja, životni vijek PSA opreme, potrošni materijal, rokovi trajanja, zone i naljepnice s QR kodom.
 
+Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive u Supabase projektu, pa svi članovi rade nad istim podacima.
+
+## Tko što smije
+
+| | Oružar | Član |
+|---|---|---|
+| Pregled opreme, PSA kartona, zona, potrošnog | da | da |
+| Svoja zaduženja i zahtjevi | da | da |
+| Zahtjev za opremu | izdaje izravno | šalje zahtjev, vrijedi kad oružar odobri |
+| Prijava značajnog događaja (karantena) | da | da |
+| Unos, uređivanje i uvoz opreme | da | ne |
+| Odobravanje zahtjeva, povrat, pregled, rashod | da | ne |
+| Tuđa zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
+
+Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
+
 ## Što je u repozitoriju
 
 | Datoteka | Opis |
 |---|---|
-| `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih ovisnosti. Ovo je demo: poslužitelj je simuliran u pregledniku, a podaci ostaju na uređaju (localStorage). |
-| `CHANGELOG.md` | Popis promjena po verzijama. |
+| `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih biblioteka. |
+| `config.js` | Adresa Supabase projekta i javni ključ. Jedino mjesto koje treba urediti. |
+| `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se jednom u Supabase SQL Editoru. |
+| `POSTAVLJANJE.md` | Postavljanje korak po korak. |
+| `CHANGELOG.md` | Popis promjena. |
 
-## Pokretanje
+## Pravila koja provodi baza
 
-Otvori `index.html` u pregledniku. Ništa se ne instalira.
+- Zona označena kao neposudiva (Zona 0, oprema za akciju) ne može se ni tražiti ni izdati.
+- PSA bez važećeg pregleda, bez datuma proizvodnje ili s isteklim vijekom ne može se izdati.
+- Rok rashoda teče od datuma proizvodnje. Godišnji pregled vrijedi 12 mjeseci.
+- Jedan komad može biti izdan samo jednom osobi. Kad se jedan zahtjev odobri, ostali za isti komad se sami odbijaju.
+- Prijava značajnog događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
+- Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne može reciklirati.
+- Uvijek mora postojati barem jedan aktivan oružar.
+- Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
 
-Za dijeljenje poveznicom može se uključiti GitHub Pages (Settings, Pages, grana `main`, mapa `/`). Napomena: Pages stranica privatnog repozitorija javno je dostupna svakome tko ima poveznicu, a kamera za skeniranje radi samo preko HTTPS-a, što Pages zadovoljava.
+## Popunjavanje inventara
 
-## Demo traka
+Inventar kreće prazan. Zone i kategorije su unaprijed upisane.
 
-Tamna traka na vrhu postoji samo u demu:
+- **Komad po komad:** kartica Unos. "Spremi i dodaj sljedeći" zadržava polja i povećava broj, za više jednakih komada.
+- **Odjednom:** kartica Unos, "Uvoz iz tablice (CSV)". Preuzmi predložak, popuni ga u Excelu ili Google tablicama, spremi kao CSV i učitaj. Aplikacija prije uvoza pokaže koji se redovi preskaču i zašto.
 
-- **Prijavljen kao** prebacuje između oružara i članova, da se vidi što tko smije.
-- **Mreža uključena / isključena** simulira rad bez signala. Radnje idu u red čekanja i šalju se kad se mreža vrati.
-- **Vrati na početak** briše sve promjene i vraća početne podatke.
+## Naljepnice i skeniranje
 
-## Uloge
+QR na naljepnici je poveznica na karticu opreme (`.../#o=ZB-UZE-001`), pa ga čita i obična kamera mobitela, uključujući iPhone. Skeniranje unutar aplikacije radi u preglednicima s ugrađenim čitačem QR koda (Chrome na Androidu).
 
-- **Oružar** vidi sve: popis poslova po hitnosti, vrijednost opreme, unos nove opreme, upis pregleda, karantenu i rashod. Izdaje PSA i skupu opremu.
-- **Član** vidi svoja zaduženja, može zadužiti na svoje ime opremu koja nije PSA ni skupa, vratiti svoje i prijaviti značajan događaj.
+Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio QR koda.
 
-## Pravila koja aplikacija provodi
+## Što još nije napravljeno
 
-- Zona 0 (oprema za akciju) se ne posuđuje.
-- Rok rashoda PSA opreme teče od datuma proizvodnje. Tekstil i plastika najviše 10 godina, metal bez fiksnog roka, a sve ima godišnji pregled.
-- PSA s isteklim pregledom ili vijekom ne može se zadužiti.
-- Prijava značajnog događaja odmah stavlja opremu u karantenu.
-- Oznaka opreme (`ZB-KKK-NNN`) se nikad ne reciklira.
-
-## Skeniranje
-
-QR na naljepnici sadrži `HGSSZB:<oznaka>`. Skeniranje kamerom koristi čitač ugrađen u preglednik (`BarcodeDetector`), koji postoji u Chromeu na Androidu. Safari na iPhoneu ga nema, pa tamo ostaje ručni unos oznake dok se ne ugradi zasebna biblioteka za čitanje QR koda.
-
-## Otvoreno za pravi poslužitelj
-
-Demo oponaša pravila poslužitelja (`app/main.py`). Dvije stvari treba uskladiti kad se bude radilo na njemu:
-
-1. `/api/razduzi` dopušta članu da zaprimi tuđe zaduženje ako nije PSA. Sučelje to sada ne nudi, ali pravilo treba dodati i na poslužitelj.
-2. `/api/oprema` treba prihvatiti polje `pregledao` uz `zadnji_pregled`, inače se kao pregledavatelj upisuje onaj tko unosi opremu.
+- Obavijest oružaru e-poštom kad stigne zahtjev. Zahtjevi se vide na ploči i u brojaču na kartici.
+- Rad bez mreže. Aplikacija treba vezu za svaku radnju.
+- Dodavanje novih zona i kategorija iz aplikacije. Postojeće zone se uređuju u aplikaciji, a nove se dodaju u Supabase Table Editoru.
