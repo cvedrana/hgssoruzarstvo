@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Oružarstvo Zlatar Bistrica</title>
-<meta name="theme-color" content="#0F2A23">
+<meta name="theme-color" content="#101713">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="ikone/ikona-192.png">
+<link rel="apple-touch-icon" href="ikone/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Oružarstvo">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -61,7 +65,7 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);
   font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top, 0px))}
 .mono{font-family:var(--f-mono);font-size:12px;font-weight:500}
 h1,h2,h3,h4{font-family:var(--f-display)}
 button{font-family:inherit}
@@ -338,6 +342,12 @@ svg.karta{display:block;width:100%;height:auto;touch-action:manipulation}
 .slizb-i img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
 .slizb-i button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
 label .opc{font-weight:400;color:var(--muted)}
+/* obavijesti na mobitel */
+.obav{display:flex;gap:14px;align-items:flex-start}
+.obav svg{flex:0 0 auto;width:22px;height:22px;color:var(--accent);margin-top:2px}
+.obav h2{margin:0 0 4px}
+.obav p{margin:0 0 12px;color:var(--muted)}
+.upute{margin:8px 0 14px;padding-left:22px;line-height:1.6}
 .karta .pod{fill:var(--floor)}
 .karta .zid{stroke:var(--wall);stroke-width:5;stroke-linecap:square;fill:none}
 .karta .gvr{stroke:var(--wall);stroke-width:3;stroke-dasharray:10 8;fill:none}
@@ -872,7 +882,7 @@ svg.zig{display:block;width:100%;height:auto}
 /* ---------- mobitel ---------- */
 @media screen and (max-width:720px){
   body{font-size:15px}
-  .wrap{padding:10px 12px calc(98px + env(safe-area-inset-bottom, 0px))}
+  .wrap{padding:calc(10px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(98px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))}
   input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{font-size:16px;padding:10px 12px}
   select{padding-right:38px;background-position:right 14px center}
   .btn{padding:11px 18px;font-size:14px}
@@ -1774,6 +1784,7 @@ async function start(){
   el("prijava").style.display = "none";
   el("app").style.display = "block";
   render();
+  obavPokreni();
   let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
   otvoriOdrediste(ceka);
 }
@@ -1830,6 +1841,7 @@ function otvoriVise(){
       ${ostale.map(([k, l, n]) => `<button class="${TAB === k ? "on" : ""}" onclick="closeSheet();go('${k}')"><span>${l}</span>${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("")}
       ${ostale.length ? `<div class="sep"></div>` : ""}
       ${pravaOruzara() ? `<button onclick="pogledClana()"><span>${KAO_CLAN ? "Vrati pogled oružara" : "Pogledaj kao član"}</span></button>` : ""}
+      <button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
       <button onclick="closeSheet();rucnoOsvjezi()"><span>Osvježi podatke</span></button>
       <button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>
       ${pravaOruzara() && POST.probni_podaci === true ? `<button onclick="obrisiProbne()"><span>Obriši probne podatke</span></button>` : ""}
@@ -1983,6 +1995,118 @@ async function spremiSlikeZad(){
   if(await radnja(() => posaljiSlike(DOD_Z, vr, sl), "Fotografija je spremljena.")) DOD_SL = [];
 }
 
+/* ---------- obavijesti na mobitel (Web Push) ----------
+   Rade na Androidu i na iPhoneu (iOS 16.4 i noviji) kad je aplikacija dodana na početni zaslon.
+   Uređaj daje pretplatu, baza je pamti, a obavijesti šalje Edge Function "obavijesti". */
+const OBAV = {podrzano: false, ios: false, samostalno: false, dozvola: "default", pretplata: null, provjereno: false};
+const VAPID = (window.ORUZARNA && window.ORUZARNA.VAPID_JAVNI) || "";
+const OBAV_K = "oruzarna_obavijesti_ne_v1";
+function obavStanje(){
+  const u = navigator.userAgent;
+  OBAV.ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  OBAV.samostalno = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  OBAV.podrzano = !!VAPID && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  OBAV.dozvola = "Notification" in window ? Notification.permission : "default";
+}
+const b64uBajtovi = x => { x = x.replace(/-/g, "+").replace(/_/g, "/"); while(x.length % 4) x += "="; const r = atob(x); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+function opisUredaja(){
+  const u = navigator.userAgent;
+  const os = /iPhone/.test(u) ? "iPhone" : (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) ? "iPad" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Mac/.test(u) ? "Mac" : "uređaj";
+  const pr = /Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "";
+  return os + (pr ? ", " + pr : "");
+}
+async function obavSpremi(sub){
+  const j = sub.toJSON();
+  await rpc("spremi_pretplatu", {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_uredaj: opisUredaja()});
+}
+async function obavPokreni(){
+  obavStanje();
+  if(!("serviceWorker" in navigator)) return;
+  try{
+    const reg = await navigator.serviceWorker.register("sw.js");
+    navigator.serviceWorker.addEventListener("message", e => {
+      if(e.data && "t" in e.data) osvjezi().then(() => { if(e.data.t) otvoriOdrediste("t:" + e.data.t); }).catch(() => {});
+    });
+    if(OBAV.podrzano) OBAV.pretplata = await reg.pushManager.getSubscription();
+    // uređaj već ima pretplatu: osvježi je u bazi (na uređaju se mogao prijaviti drugi član)
+    if(OBAV.pretplata && JA) obavSpremi(OBAV.pretplata).catch(() => {});
+  }catch(e){}
+  OBAV.provjereno = true;
+  if(JA && TAB === "ploca") render();
+}
+async function ukljuciObavijesti(){
+  obavStanje();
+  if(!OBAV.podrzano){ obavUpute(); return; }
+  try{
+    const d = await Notification.requestPermission();   // odmah na dodir, iPhone to traži
+    OBAV.dozvola = d;
+    if(d !== "granted"){ toast(d === "denied" ? "Obavijesti su zabranjene u postavkama. Uključi ih tamo pa pokušaj ponovno." : "Obavijesti nisu uključene.", "warn"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBajtovi(VAPID)});
+    await obavSpremi(sub);
+    OBAV.pretplata = sub;
+    closeSheet(); render();
+    toast("Obavijesti su uključene na ovom uređaju.", "ok");
+  }catch(e){ greska(e); }
+}
+async function iskljuciObavijesti(){
+  try{
+    const sub = OBAV.pretplata;
+    if(sub){ await rpc("makni_pretplatu", {p_endpoint: sub.endpoint}).catch(() => {}); await sub.unsubscribe(); }
+    OBAV.pretplata = null; closeSheet(); render();
+    toast("Obavijesti su isključene na ovom uređaju.", "ok");
+  }catch(e){ greska(e); }
+}
+async function probnaObavijest(){
+  try{
+    const ok = await rpc("probna_obavijest");
+    toast(ok ? "Probna obavijest je poslana. Stiže za nekoliko sekundi." : "Ovaj račun još nema uređaj s uključenim obavijestima.", ok ? "ok" : "warn");
+  }catch(e){ greska(e); }
+}
+async function podsjeti(clan){
+  try{
+    const ok = await rpc("podsjeti", {p_clan: clan});
+    toast(ok ? "Podsjetnik je poslan na mobitel." : "Član još nema uključene obavijesti, pa podsjetnik nije poslan.", ok ? "ok" : "warn");
+  }catch(e){ greska(e); }
+}
+function obavUpute(){
+  obavStanje();
+  const t = OBAV.ios && !OBAV.samostalno
+    ? `<p>Na iPhoneu obavijesti rade kad je aplikacija na početnom zaslonu.</p>
+       <ol class="upute"><li>U Safariju dodirni <b>Dijeli</b> (kvadrat sa strelicom prema gore).</li>
+         <li>Odaberi <b>Dodaj na početni zaslon</b>.</li>
+         <li>Otvori Oružarstvo s početnog zaslona i ondje uključi obavijesti.</li></ol>`
+    : !VAPID ? `<p>Obavijesti još nisu postavljene na poslužitelju.</p>`
+    : `<p>Ovaj preglednik ne podržava obavijesti. Na Androidu otvori aplikaciju u Chromeu. Na iPhoneu je otvori u Safariju i dodaj na početni zaslon.</p>`;
+  list(`${glava("", "Obavijesti na mobitel")}<div class="sheet-b">${t}<div class="acts"><button class="btn alt" onclick="closeSheet()">U redu</button></div></div>`);
+}
+const obavMoze = () => OBAV.podrzano && !(OBAV.ios && !OBAV.samostalno);
+const obavSto = () => jeOruzar()
+  ? "Stižu kad netko pošalje zadužnicu, javi povrat ili zatraži robu" + (jeProcelnik() ? ", i kad stigne zahtjev za nabavu" : "") + "."
+  : "Stižu kad je zadužnica odobrena, dan prije roka povrata i kad oprema kasni.";
+function obavijestiForm(){
+  obavStanje();
+  const ima = !!OBAV.pretplata;
+  list(`${glava("", "Obavijesti na mobitel")}<div class="sheet-b">
+    <p>${ima ? "Ovaj uređaj dobiva obavijesti." : "Ovaj uređaj još ne dobiva obavijesti."}</p>
+    <p class="sub">${obavSto()}</p>
+    ${obavMoze() && OBAV.dozvola === "denied" ? `<div class="note d">Obavijesti su zabranjene u postavkama preglednika. Uključi ih tamo, pa se vrati ovamo.</div>` : ""}
+    <div class="acts">${ima ? `<button class="btn" onclick="probnaObavijest()">Pošalji probnu obavijest</button><button class="btn alt" onclick="iskljuciObavijesti()">Isključi na ovom uređaju</button>`
+      : obavMoze() ? `<button class="btn" onclick="ukljuciObavijesti()">Uključi obavijesti</button>` : `<button class="btn" onclick="obavUpute()">Kako uključiti</button>`}
+      <button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
+}
+function obavNeSad(){ try{ localStorage.setItem(OBAV_K, String(Date.now())); }catch(e){} render(); }
+// Kartica na Početnoj dok uređaj nema obavijesti. "Ne sad" je skriva na 30 dana.
+function karticaObavijesti(){
+  if(!OBAV.provjereno || OBAV.pretplata || KAO_CLAN || !(OBAV.podrzano || OBAV.ios)) return "";
+  let ne = 0; try{ ne = Number(localStorage.getItem(OBAV_K) || 0); }catch(e){}
+  if(ne && Date.now() - ne < 30 * 864e5) return "";
+  return `<div class="card obav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <div><h2>Obavijesti na mobitel</h2><p>${obavSto()}${OBAV.ios && !OBAV.samostalno ? " Na iPhoneu prvo dodaj aplikaciju na početni zaslon." : ""}</p>
+      <div class="zad-a"><button class="btn sm" onclick="${obavMoze() ? "ukljuciObavijesti()" : "obavUpute()"}">${obavMoze() ? "Uključi" : "Kako uključiti"}</button>
+        <button class="btn sm alt" onclick="obavNeSad()">Ne sad</button></div></div></div>`;
+}
+
 /* ---------- zadužnica kao kartica (ploča i kartica Zadužnice) ---------- */
 function rokPill(l){
   if(l.trajno) return `<span class="pill p-mute">Trajno</span>`;
@@ -2123,7 +2247,7 @@ function posloviOruzara(){
     const k = "k" + c.id; ZADREG[k] = {k, a: c.a, l: c.a[0]};
     P.push({hitno: 1, ik: "upoz", vrsta: "Povrat kasni", naslov: c.ime + " kasni " + brojRijec(n, "dan", "dana", "dana"),
       opis: komada(c.a.length) + ", rok je bio " + fmt(prvi.rok), stavke: naziviZad(c.a),
-      gumbi: `<button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button><button class="btn sm alt" onclick="clanKarton('${esc(c.id)}')">Karton člana</button>`});
+      gumbi: `<button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button><button class="btn sm alt" onclick="podsjeti('${esc(c.id)}')">Podsjeti</button><button class="btn sm alt" onclick="clanKarton('${esc(c.id)}')">Karton člana</button>`});
   });
   poClanovima(javljeni()).forEach(c => {
     const k = "j" + c.id; ZADREG[k] = {k, a: c.a, l: c.a[0]};
@@ -2187,6 +2311,7 @@ function vPlocaOruzar(){
         <h2>${P.length ? brojRijec(P.length, "posao", "posla", "poslova") + " za tebe" : "Sve je riješeno"}</h2>
         ${P.length ? "" : `<p>Nema zahtjeva, kašnjenja ni isteklih pregleda.</p>`}
         <div class="hchips">${chips}</div></div></div>
+    ${karticaObavijesti()}
     ${P.length ? `<div class="poslovi">${P.map(posaoKartica).join("")}</div>` : ""}
     ${karticaKarte()}`;
 }
@@ -2239,6 +2364,7 @@ function vPlocaClan(){
     <button class="akc" onclick="go('oprema')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM12 11v6M9 14h6"/></svg>
       <b>Nova zadužnica</b><span>Složi popis za tečaj, turu ili akciju</span></button>
   </div>
+  ${karticaObavijesti()}
   ${uk ? `<div class="card">
     <div class="ch"><h2>Kod mene</h2><a href="#" onclick="go('zaduznice');return false">Sve zadužnice</a></div>
     ${[...poRoku.entries()].map(([rok, ls]) => `<div class="mr-g"><span class="mr-l">${esc(rokNaslov(rok))}</span>${rokOznaka(rok)}</div>

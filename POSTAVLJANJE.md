@@ -81,6 +81,19 @@ Ovaj ključ je javan po namjeni i smije biti u repozitoriju. **Nikad** ne upisuj
 
 Karta se crta iz dvije stvari u bazi: tablice `mjesta` (regali, zidovi i ormari, svaki sa zonom i oblikom) i retka `tlocrt` u tablici `postavke` (zidovi, vrata, prozori). Bez njih aplikacija radi, samo bez karte. Kad se regali presele, mijenja se oblik mjesta u Table Editoru.
 
+## 9. Obavijesti na mobitel
+
+Obavijesti šalje Edge Function `obavijesti` (mapa `supabase/functions/obavijesti`). Ne trebaju domenu ni vanjsku uslugu.
+
+1. Napravi par VAPID ključeva (P-256), npr. `openssl ecparam -name prime256v1 -genkey -noout`. Javni ključ (65 bajtova, base64url) upiši u `config.js` kao `VAPID_JAVNI`.
+2. U Supabaseu, Edge Functions, Secrets dodaj `VAPID_JAVNI`, `VAPID_PRIVATNI` (32 bajta, base64url) i `OBAVIJESTI_TAJNA` (dugi nasumični niz).
+3. Objavi funkciju `obavijesti` s isključenom provjerom JWT-a (`verify_jwt: false`). Funkcija odbija svaki poziv bez tajne.
+4. U SQL Editoru upiši adresu funkcije i istu tajnu (ne ide u repozitorij):
+   `insert into privatno.tajne values ('obavijesti_url', 'https://<projekt>.supabase.co/functions/v1/obavijesti'), ('obavijesti_tajna', '<tajna>');`
+5. Jutarnje podsjetnike pokreće `pg_cron` u 7:00 UTC. Raspored se postavlja sam kad se pokrene `schema.sql`.
+
+Član obavijesti uključuje u izborniku Više, Obavijesti na mobitel. Na iPhoneu aplikaciju prvo treba dodati na početni zaslon (Dijeli, Dodaj na početni zaslon) i otvoriti je odande.
+
 ## Na što paziti
 
 - **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
@@ -98,3 +111,4 @@ Karta se crta iz dvije stvari u bazi: tablice `mjesta` (regali, zidovi i ormari,
 | Poveznica iz poruke otvara krivu stranicu | Site URL ili Redirect URLs (korak 4). |
 | "Ova adresa e-pošte nije na popisu članova" | Član nije dodan, isključen je, ili se prijavljuje drugom adresom. |
 | "permission denied" pri učitavanju | `schema.sql` nije pokrenut do kraja. Pokreni ga ponovno. |
+| Obavijesti ne stižu | U tablici `obavijesti_red` stupac `greska` kaže što je push servis odgovorio. Na iPhoneu aplikacija mora biti otvorena s početnog zaslona. |

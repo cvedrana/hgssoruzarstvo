@@ -40,7 +40,9 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 |---|---|
 | `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih biblioteka. |
 | `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
-| `config.js` | Adresa Supabase projekta i javni ključ. Jedino mjesto koje treba urediti. |
+| `config.js` | Adresa Supabase projekta, javni ključ i javni ključ za obavijesti. Jedino mjesto koje treba urediti. |
+| `sw.js`, `manifest.webmanifest`, `ikone/` | Obavijesti na mobitel i ikona za početni zaslon. |
+| `supabase/functions/obavijesti/` | Edge Function koja šalje obavijesti (Web Push, bez vanjskih biblioteka). |
 | `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
 | `CHANGELOG.md` | Popis promjena. |

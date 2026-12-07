@@ -1136,6 +1136,226 @@ begin
   return n;
 end $$;
 
+-- ---------- obavijesti na mobitel (Web Push) ----------
+-- Uređaj člana daje pretplatu (adresu push servisa i ključeve). Događaj u bazi upisuje obavijest u red,
+-- a baza poziva Edge Function "obavijesti" (supabase/functions/obavijesti) koja je šifrira i šalje.
+-- Adresa funkcije i tajna su u shemi privatno, koja nije dostupna preko API-ja; upisuju se lokalno.
+create extension if not exists pg_net with schema extensions;
+create schema if not exists privatno;
+revoke all on schema privatno from public, anon, authenticated;
+create table if not exists privatno.tajne (kljuc text primary key, vrijednost text not null);
+
+create table if not exists public.obavijesti_pretplate (
+  id        bigint generated always as identity primary key,
+  clan_id   uuid not null references public.clanovi(id) on delete cascade,
+  endpoint  text not null unique,
+  p256dh    text not null,
+  auth      text not null,
+  uredaj    text not null default '',
+  dodano    timestamptz not null default now()
+);
+alter table public.obavijesti_pretplate enable row level security;
+drop policy if exists citanje on public.obavijesti_pretplate;
+create policy citanje on public.obavijesti_pretplate for select to authenticated using (clan_id = public.ja());
+
+-- Red obavijesti. Članovi ga ne čitaju; puni ga baza, prazni funkcija.
+create table if not exists public.obavijesti_red (
+  id        bigint generated always as identity primary key,
+  clan_id   uuid not null references public.clanovi(id) on delete cascade,
+  naslov    text not null,
+  tekst     text not null default '',
+  url       text not null default '',
+  oznaka    text not null default '',
+  hitno     boolean not null default false,
+  stvoreno  timestamptz not null default now(),
+  poslano   timestamptz,
+  uredaja   int,
+  greska    text not null default ''
+);
+-- Ista oznaka za istog člana dok nije poslana: više komada iste zadužnice daje jednu obavijest.
+create unique index if not exists obavijesti_red_ceka on public.obavijesti_red(clan_id, oznaka) where poslano is null and oznaka <> '';
+alter table public.obavijesti_red enable row level security;
+
+create or replace function public.komada(n int) returns text language sql immutable as
+$$ select n || ' ' || case when n % 10 = 1 and n % 100 <> 11 then 'komad' else 'komada' end $$;
+
+-- Upisuje obavijest za člana, ako član ima barem jedan uređaj s uključenim obavijestima.
+create or replace function public.obavijest(p_clan uuid, p_naslov text, p_tekst text,
+    p_url text default '', p_oznaka text default '', p_hitno boolean default false)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if p_clan is null or not exists (select 1 from public.obavijesti_pretplate where clan_id = p_clan) then return false; end if;
+  insert into public.obavijesti_red(clan_id, naslov, tekst, url, oznaka, hitno)
+  values (p_clan, left(p_naslov, 100), left(coalesce(p_tekst, ''), 300), coalesce(p_url, ''), coalesce(p_oznaka, ''), p_hitno)
+  on conflict (clan_id, oznaka) where poslano is null and oznaka <> ''
+  do update set naslov = excluded.naslov, tekst = excluded.tekst, hitno = excluded.hitno, stvoreno = now();
+  return true;
+end $$;
+
+-- Obavijest svim oružarima (ili samo pročelniku), osim onome tko je napravio promjenu.
+create or replace function public.obavijest_oruzarima(p_naslov text, p_tekst text, p_url text default '',
+    p_oznaka text default '', p_samo_procelnik boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+declare c record;
+begin
+  for c in select id from public.clanovi
+            where aktivan and uloga in ('oruzar','procelnik') and (not p_samo_procelnik or uloga = 'procelnik')
+              and id is distinct from public.ja() loop
+    perform public.obavijest(c.id, p_naslov, p_tekst, p_url, p_oznaka);
+  end loop;
+end $$;
+
+-- Red -> Edge Function. pg_net šalje zahtjev tek kad se transakcija potvrdi.
+create or replace function public.obavijesti_posalji() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_url text; v_tajna text;
+begin
+  select vrijednost into v_url from privatno.tajne where kljuc = 'obavijesti_url';
+  select vrijednost into v_tajna from privatno.tajne where kljuc = 'obavijesti_tajna';
+  if v_url is not null and v_tajna is not null then
+    perform net.http_post(url := v_url, body := '{}'::jsonb,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-tajna', v_tajna), timeout_milliseconds := 8000);
+  end if;
+  return null;
+end $$;
+drop trigger if exists obavijesti_red_posalji on public.obavijesti_red;
+create trigger obavijesti_red_posalji after insert or update of tekst on public.obavijesti_red
+  for each statement execute function public.obavijesti_posalji();
+
+-- Funkcija za slanje preuzima neposlane obavijesti; dvije istodobne ne uzmu istu.
+create or replace function public.uzmi_obavijesti() returns setof public.obavijesti_red
+language sql security definer set search_path = public as $$
+  update public.obavijesti_red set poslano = now()
+   where id in (select id from public.obavijesti_red where poslano is null order by id limit 200 for update skip locked)
+  returning * $$;
+
+-- Pretplata uređaja. Prima se samo adresa poznatog push servisa.
+create or replace function public.spremi_pretplatu(p_endpoint text, p_p256dh text, p_auth text, p_uredaj text default '')
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  if p_endpoint is null or length(p_endpoint) > 1000 or p_endpoint !~ '^https://(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)/' then
+    raise exception 'Ovaj preglednik koristi nepoznat servis za obavijesti.';
+  end if;
+  if coalesce(p_p256dh, '') = '' or coalesce(p_auth, '') = '' then raise exception 'Pretplata je nepotpuna.'; end if;
+  insert into public.obavijesti_pretplate(clan_id, endpoint, p256dh, auth, uredaj)
+  values (public.ja(), p_endpoint, p_p256dh, p_auth, left(coalesce(p_uredaj, ''), 80))
+  on conflict (endpoint) do update set clan_id = excluded.clan_id, p256dh = excluded.p256dh, auth = excluded.auth,
+    uredaj = excluded.uredaj, dodano = now();
+end $$;
+create or replace function public.makni_pretplatu(p_endpoint text) returns void
+language sql security definer set search_path = public as
+$$ delete from public.obavijesti_pretplate where endpoint = p_endpoint and clan_id = public.ja() $$;
+
+create or replace function public.probna_obavijest() returns boolean
+language sql security definer set search_path = public as
+$$ select public.obavijest(public.ja(), 'Obavijesti rade', 'Ovaj uređaj dobiva obavijesti iz oružarstva.', '', 'proba-' || now()::text) $$;
+
+-- Oružar podsjeća člana na povrat. Vraća false ako član nema uključene obavijesti.
+create or replace function public.podsjeti(p_clan uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare k int; v_rok date;
+begin
+  if not public.je_oruzar() then raise exception 'Podsjetnik šalje oružar.'; end if;
+  select count(*), min(rok) into k, v_rok from public.zaduzenja
+   where clan_id = p_clan and status = 'AKTIVNO' and not trajno and javljen_povrat is null;
+  if k = 0 then raise exception 'Član nema opremu koju treba vratiti.'; end if;
+  return public.obavijest(p_clan, 'Podsjetnik za povrat',
+    coalesce(public.moje_ime(), 'Oružar') || ' te podsjeća da vratiš ' || public.komada(k)
+      || case when v_rok < public.danas() then ' (rok je bio ' || to_char(v_rok, 'FMDD. FMMM.') || ')' else '' end || '.',
+    'ploca', 'podsjeti-' || p_clan, true);
+end $$;
+
+-- Događaji u zadužnicama
+create or replace function public.zaduzenja_obavijesti() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n int; v_rok date; v_svrha text;
+begin
+  if tg_op = 'INSERT' and new.status = 'ZAHTJEV' and new.zaduznica is not null then
+    select count(*), min(rok), min(svrha) into n, v_rok, v_svrha from public.zaduzenja
+     where zaduznica = new.zaduznica and status = 'ZAHTJEV';
+    perform public.obavijest_oruzarima('Nova zadužnica', new.clan_ime || ' traži ' || public.komada(n)
+      || coalesce(' za ' || nullif(trim(v_svrha), ''), '') || coalesce(', do ' || to_char(v_rok, 'FMDD. FMMM.'), '') || '.',
+      'zaduznice', 'zad-' || new.zaduznica);
+  elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'AKTIVNO' then
+    select count(*), min(rok) into n, v_rok from public.zaduzenja
+     where status = 'AKTIVNO' and (zaduznica = new.zaduznica or id = new.id);
+    perform public.obavijest(new.clan_id, 'Zadužnica je odobrena', 'Zaduženo na tebe: ' || public.komada(n)
+      || coalesce(', rok povrata ' || to_char(v_rok, 'FMDD. FMMM.'), '') || '.', 'zaduznice', 'odobreno-' || coalesce(new.zaduznica::text, new.id::text));
+  elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'ODBIJENO' then
+    perform public.obavijest(new.clan_id, 'Zadužnica je odbijena', coalesce(nullif(trim(new.razlog), ''), 'Oružar nije upisao razlog.'),
+      'zaduznice', 'odbijeno-' || coalesce(new.zaduznica::text, new.id::text));
+  elsif tg_op = 'UPDATE' and old.javljen_povrat is null and new.javljen_povrat is not null then
+    select count(*) into n from public.zaduzenja where clan_id = new.clan_id and status = 'AKTIVNO' and javljen_povrat is not null;
+    perform public.obavijest_oruzarima('Povrat čeka potvrdu', new.clan_ime || ' javlja povrat: ' || public.komada(n) || '.',
+      'ploca', 'povrat-' || new.clan_id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists zaduzenja_obavijesti on public.zaduzenja;
+create trigger zaduzenja_obavijesti after insert or update on public.zaduzenja
+  for each row execute function public.zaduzenja_obavijesti();
+
+-- Događaji u robi
+create or replace function public.roba_obavijesti() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_art text; v_ime text;
+begin
+  select naziv into v_art from public.roba_artikli where id = new.artikl;
+  if tg_op = 'INSERT' and new.status = 'CEKA' then
+    select ime into v_ime from public.clanovi where id = new.clan;
+    perform public.obavijest_oruzarima('Zahtjev za robu', coalesce(v_ime, 'Član') || ' traži: ' || coalesce(v_art, 'robu')
+      || coalesce(', ' || nullif(new.velicina, ''), '') || '.', 'roba', 'roba-' || new.id);
+  elsif tg_op = 'UPDATE' and new.status is distinct from old.status and new.status in ('NARUCENO','IZDANO','ODBIJENO') then
+    perform public.obavijest(new.clan,
+      case new.status when 'IZDANO' then 'Roba je izdana' when 'NARUCENO' then 'Roba je naručena' else 'Zahtjev za robu je odbijen' end,
+      coalesce(v_art, 'Roba') || coalesce(', ' || nullif(new.velicina, ''), '') || coalesce('. ' || nullif(trim(new.odgovor), ''), '') || '.',
+      'roba', 'robaz-' || new.id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists roba_obavijesti on public.roba_zahtjevi;
+create trigger roba_obavijesti after insert or update on public.roba_zahtjevi
+  for each row execute function public.roba_obavijesti();
+
+-- Događaji u nabavi: novi zahtjev ide pročelniku, odluka oružarima.
+create or replace function public.nabava_obavijesti() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'CEKA' and (tg_op = 'INSERT' or old.status = 'ODBIJENO') then
+    perform public.obavijest_oruzarima('Zahtjev za nabavu', new.naziv || ' × ' || new.kolicina
+      || coalesce(', oko ' || round(new.cijena * new.kolicina) || ' €', '') || '. Šalje: ' || coalesce(nullif(new.dodao, ''), 'oružar') || '.',
+      'nabava', 'nab-' || new.id, true);
+  elsif tg_op = 'UPDATE' and new.status is distinct from old.status and new.status in ('ODOBRENO','ODBIJENO') then
+    perform public.obavijest_oruzarima(case when new.status = 'ODOBRENO' then 'Nabava je odobrena' else 'Nabava je odbijena' end,
+      new.naziv || ' × ' || new.kolicina || coalesce('. ' || nullif(trim(new.odgovor), ''), '') || '.', 'nabava', 'nabo-' || new.id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists nabava_obavijesti on public.nabava_plan;
+create trigger nabava_obavijesti after insert or update on public.nabava_plan
+  for each row execute function public.nabava_obavijesti();
+
+-- Svako jutro: rok povrata je sutra, a za opremu koja kasni prvi, treći i sedmi dan, pa svaki tjedan.
+create or replace function public.dnevne_obavijesti() returns void
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in select clan_id, count(*)::int as k from public.zaduzenja
+            where status = 'AKTIVNO' and not trajno and javljen_povrat is null and rok = public.danas() + 1 group by clan_id loop
+    perform public.obavijest(r.clan_id, 'Sutra je rok povrata', public.komada(r.k) || ' treba vratiti sutra. Ako ti treba dulje, javi se oružaru.',
+      'ploca', 'rok-' || public.danas());
+  end loop;
+  for r in select clan_id, count(*)::int as k, (public.danas() - min(rok))::int as d from public.zaduzenja
+            where status = 'AKTIVNO' and not trajno and javljen_povrat is null and rok < public.danas() group by clan_id loop
+    if r.d in (1, 3) or r.d % 7 = 0 then
+      perform public.obavijest(r.clan_id, 'Oprema kasni', public.komada(r.k) || ' kasni ' || r.d
+        || case when r.d % 10 = 1 and r.d % 100 <> 11 then ' dan' else ' dana' end || '. Vrati je ili javi povrat u aplikaciji.',
+        'ploca', 'kasni-' || public.danas(), true);
+    end if;
+  end loop;
+end $$;
+
 -- ---------- dozvole za Data API ----------
 revoke all on all tables in schema public from anon;
 grant usage on schema public to authenticated;
@@ -1146,6 +1366,7 @@ grant select, insert, update on public.vrste, public.roba_artikli, public.roba_z
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
 grant select, insert, delete on public.zaduznice_slike to authenticated;
+grant select on public.obavijesti_pretplate to authenticated;
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
@@ -1163,8 +1384,14 @@ grant execute on function
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
-  public.javi_povrat(bigint[], text)
+  public.javi_povrat(bigint[], text),
+  public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid)
 to authenticated;
+-- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
+revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
+  public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti()
+from authenticated, anon, public;
+grant execute on function public.uzmi_obavijesti() to service_role;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
 -- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.
@@ -1220,3 +1447,7 @@ where k.kod = v.kod and k.vrsta is null;
 insert into public.postavke(kljuc, vrijednost) values
   ('probni_podaci', 'false'::jsonb), ('amortizacija_godina', '5'::jsonb)
 on conflict (kljuc) do nothing;
+
+-- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
+create extension if not exists pg_cron;
+select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');

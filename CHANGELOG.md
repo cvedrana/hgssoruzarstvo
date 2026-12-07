@@ -13,7 +13,10 @@
 - Javi povrat: član označi što je vratio na mjesto, doda napomenu i fotografiju. Oprema ostaje zadužena dok oružar ne zaprimi povrat i stanje, ali se više ne vodi kao kašnjenje. Oružar to vidi na Početnoj kao „Povrat čeka potvrdu“.
 - Fotografije su u privatnoj mapi baze (Supabase Storage). Vide ih samo taj član i oružari.
 - Nova zadužnica slaže opremu po mjestu u stanici, redom za skupljanje.
-- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Obavijesti na mobitel (Web Push), bez WhatsAppa i bez domene. Oružar dobiva obavijest za novu zadužnicu, javljeni povrat i zahtjev za robu, a pročelnik za zahtjev za nabavu. Član dobiva obavijest kad mu je zadužnica odobrena ili odbijena, kad je roba izdana, dan prije roka povrata i kad oprema kasni.
+- Gumb „Podsjeti“ uz opremu koja kasni šalje članu podsjetnik na mobitel.
+- Aplikacija se može dodati na početni zaslon, s vlastitom ikonom. Na iPhoneu obavijesti rade samo tako.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`, a za obavijesti slijedi korak 9 u POSTAVLJANJE.md.
 
 ## 2026-12-03: novi izgled "Topografska karta" i plan nabave
 
