@@ -326,6 +326,7 @@ body:has(.ov.on){overflow:hidden}
 /* karta oružarstva */
 .kartaw{border:1px solid var(--line);border-radius:14px;background:var(--floor);overflow:hidden}
 svg.karta{display:block;width:100%;height:auto;touch-action:manipulation}
+.kartaw.mala svg.karta{max-height:560px}
 .karta .pod{fill:var(--floor)}
 .karta .zid{stroke:var(--wall);stroke-width:5;stroke-linecap:square;fill:none}
 .karta .gvr{stroke:var(--wall);stroke-width:3;stroke-dasharray:10 8;fill:none}
@@ -336,6 +337,12 @@ svg.karta{display:block;width:100%;height:auto;touch-action:manipulation}
 .karta text{font-family:var(--f-body);font-size:15.5px;font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none}
 .karta text.pr{font-family:var(--f-mono);font-size:12px;letter-spacing:.16em;font-weight:500;fill:var(--faint);text-anchor:start}
 .karta text.sm{font-size:12.5px;font-weight:500;fill:var(--muted)}
+.karta text.pr.pm{font-family:var(--f-body);font-size:12.5px;letter-spacing:0;fill:var(--muted)}
+.karta .crta{stroke:var(--unit-line);stroke-width:1.2;fill:none}
+.karta .mjer rect{stroke:var(--muted);stroke-width:1.2}
+.karta .mjer rect.a{fill:var(--muted)}
+.karta .mjer rect.b{fill:none}
+.karta .mjer text{font-family:var(--f-mono);font-size:11.5px;font-weight:500;fill:var(--muted)}
 .karta .mj{cursor:pointer}
 .karta .mj .s{fill:var(--unit);stroke:var(--unit-line);stroke-width:1.6}
 .karta .mj.voz .s{fill:none;stroke-dasharray:6 5}
@@ -902,6 +909,10 @@ svg.zig{display:block;width:100%;height:auto}
   .red.gr{flex-wrap:wrap}
   .red.gr .red-p, .mjp .red.gr .red-p, .sheet .red.gr .red-p{order:5;flex-basis:100%;max-width:none;justify-content:flex-start;padding-left:47px}
   .kgrid{grid-template-columns:1fr}
+  /* izbor prikaza ne smije raširiti stranicu: kad ne stane, kliže vodoravno */
+  .seg{max-width:100%;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+  .seg::-webkit-scrollbar{display:none}
+  .bar > .seg + .seg{margin-left:0}
   .vrste{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .vrsta{padding:12px;min-height:132px}
   .poslovi{grid-template-columns:1fr}
@@ -1758,23 +1769,26 @@ function render(){
   const hitno = or
     ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length
     : kas.filter(moja).length;
-  const tabs = [["ploca", "Ploča", hitno], ["oprema", "Oprema", 0], ["karta", "Karta", 0],
+  const tabs = [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
     ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.map(l => l.z || l.id)).size : kas.filter(moja).length],
-    ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : []),
-    ["pregledi", "Pregledi", or ? psaAlerts().length : 0],
-    ["nabava", "Nabava i rokovi", or ? toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length : 0]];
-  if(or) tabs.push(["naljepnice", "Naljepnice", 0], ["novo", "Unos", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
-  if(POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
-  if(!tabs.some(t => t[0] === TAB)) TAB = "ploca";
+    ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : [])];
+  // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
+  if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length],
+    ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
+    ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
+  if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
+  // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.
+  const dio = {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
+  if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
   TABS = tabs;
   el("nav").innerHTML = tabs.map(([k, l, n]) =>
-    `<button class="${TAB === k ? "on" : ""}" onclick="go('${k}')">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
+    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}" onclick="go('${k}')">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
   const tb = k => tabs.find(x => x[0] === k) || [k, "", 0];
   const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}" onclick="go('${k}')">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
-  const glavne = ["ploca", "oprema", "karta", "zaduznice"];
+  const glavne = ["ploca", "oprema", "karta", "novo", "zaduznice"];
   const viseN = tabs.filter(t => !glavne.includes(t[0])).reduce((a, t) => a + t[2], 0);
-  el("tabbar").innerHTML = gumb("ploca", "Ploča", tb("ploca")[2], TAB === "ploca")
-    + gumb("oprema", "Oprema", 0, TAB === "oprema" || TAB === "karta")
+  el("tabbar").innerHTML = gumb("ploca", "Početna", tb("ploca")[2], TAB === "ploca")
+    + gumb("oprema", "Oprema", 0, TAB === "oprema" || !!dio[TAB])
     + `<button class="tb-scan" onclick="scanPrompt()" aria-label="Skeniraj naljepnicu">${IKONE.scan}</button>`
     + gumb("zaduznice", "Zadužnice", tb("zaduznice")[2], TAB === "zaduznice")
     + `<button class="${glavne.includes(TAB) ? "" : "on"}" onclick="otvoriVise()">${IKONE.vise}Više${viseN > 0 ? `<span class="n">${viseN}</span>` : ""}</button>`;
@@ -1932,7 +1946,7 @@ function karticaKarte(){
   return `<div class="card">
     <div class="ch"><div><h2>Karta oružarstva</h2><p class="sub">Zelena točka: sve je na mjestu. Žuta: nešto treba pažnju. Dodirni regal za popis.</p></div>
       <button class="btn alt sm" onclick="go('karta')">Otvori kartu</button></div>
-    <div class="kartaw">${kartaSvg({pogled: "sve", sel: ""})}</div>
+    <div class="kartaw mala">${kartaSvg({pogled: "sve", sel: ""})}</div>
   </div>`;
 }
 
@@ -2053,7 +2067,7 @@ function redKodMene(l){
 }
 function vPlocaClan(){
   const mojaA = aktivna().filter(l => moja(l) && !l.trajno).sort((x, y) => x.rok.localeCompare(y.rok)), trajno = aktivna().filter(l => moja(l) && l.trajno);
-  const mojiZ = poZaduznici(zahtjevi().filter(moja)), kasnim = mojaA.filter(kasni).length, kar = quarantine(), sp = spremnost();
+  const mojiZ = poZaduznici(zahtjevi().filter(moja)), kasnim = mojaA.filter(kasni).length, sp = spremnost();
   const odbijeni = S.loans.filter(l => moja(l) && l.status === "ODBIJENO" && l.odluceno && days(TODAY, new Date(l.odluceno)) <= 14);
   const uk = mojaA.length + trajno.length, je = ([2, 3, 4].includes(uk % 10) && ![12, 13, 14].includes(uk % 100)) ? "su" : "je";
   const recenica = kasnim ? "Rok povrata je prošao za " + komada(kasnim) + ". Vrati opremu ili se javi oružaru."
@@ -2094,9 +2108,7 @@ function vPlocaClan(){
     <div class="lista">${mojaRoba.map(z => { const a = artOd(z.art), [kl, t] = ROBA_STATUS[z.status] || ["p-mute", z.status];
       return `<div class="red stat"><span class="red-m"><span class="red-t">${esc(a ? a.n : "Artikl")}</span><span class="red-s">veličina ${esc(velNaziv(z.vel))}</span></span>
         <span class="red-p"><span class="pill ${kl}">${t}</span></span></div>`; }).join("")}</div></div>` : ""}
-  ${kar.length ? `<div class="note d"><b>U karanteni: ${kar.map(i => esc(i.naziv) + " (" + esc(i.id) + ")").join(", ")}.</b>
-    Ne koristiti dok oružar ne pregleda.</div>` : ""}
-  ${karticaKarte()}`;
+`;
 }
 
 /* ---------- oprema: popis ---------- */
@@ -2348,7 +2360,7 @@ function otvoriZaduznicu(){
           <option value="rok">S rokom povrata</option><option value="trajno" ${trajno ? "selected" : ""}>Trajno, osobna oprema</option></select></div>` : ""}
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
           <input type="date" id="k_rok" min="${iso(0)}" value="${esc(KOS_F.rok || iso(PRAG.zaduzenje_dana))}"></div>
-        <div class="f"><label for="k_svrha">Za što</label><input type="text" id="k_svrha" placeholder="npr. vježba, tečaj, tura" value="${esc(KOS_F.svrha || "")}"></div>
+        <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
       </div>
       ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Opremu preuzimaš kad je odobri.</p>`}
       <div class="acts">
@@ -2388,7 +2400,8 @@ function pogledZaMjesto(m){
 function tlocrtOsnova(t, mini){
   const L = (c, a) => `<line class="${c}" x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}"/>`;
   let s = "";
-  if(t.pod) s += `<rect class="pod" x="${t.pod[0]}" y="${t.pod[1]}" width="${t.pod[2]}" height="${t.pod[3]}"/>`;
+  (t.podovi || (t.pod ? [t.pod] : [])).forEach(p => { s += `<rect class="pod" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}"/>`; });
+  (t.crte || []).forEach(c => { s += L("crta", c); });
   (t.zidovi || []).forEach(z => { s += L("zid", z); });
   (t.prozori || []).forEach(z => { s += L("prz2", z) + L("prz", z); });
   (t.vrata || []).forEach(v => {
@@ -2400,7 +2413,15 @@ function tlocrtOsnova(t, mini){
     if(x.n && !mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}"${x.rot ? ` transform="rotate(${Number(x.rot) || 0} ${x.lx} ${x.ly})"` : ""}>${esc(x.n)}</text>`;
   });
   if(!mini) (t.prostorije || []).forEach(p => {
-    s += `<text class="pr" x="${p.x}" y="${p.y}"${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ""}>${esc(p.n)}</text>`; });
+    s += `<text class="pr${p.m ? " pm" : ""}" x="${p.x}" y="${p.y}"${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ""}>${esc(p.n)}</text>`; });
+  // Mjerilo u metrima: tlocrt je crtan prema izmjerenim zidovima.
+  if(t.mjerilo && !mini){
+    const m = t.mjerilo, n = m.m || 2, j = m.jm;
+    let g = "";
+    for(let i = 0; i < n; i++) g += `<rect class="${i % 2 ? "b" : "a"}" x="${m.x + i * j}" y="${m.y}" width="${j}" height="7"/>`;
+    for(let i = 0; i <= n; i++) g += `<text x="${m.x + i * j}" y="${m.y + 24}">${i}${i === n ? " m" : ""}</text>`;
+    s += `<g class="mjer" aria-hidden="true">${g}</g>`;
+  }
   return s;
 }
 function kartaSvg(o){
@@ -2636,7 +2657,7 @@ function odobriZad(k){
   const l = g.l, imaSig = g.a.some(x => { const it = byId(x.opr); return it && it.psa; });
   list(`${glava("", "Odobri zadužnicu")}
     <div class="sheet-b">
-      <div class="note"><b>${esc(l.clan)}</b> traži ${komada(g.a.length)}${l.svrha ? ". Za što: " + esc(l.svrha) : ""}.
+      <div class="note"><b>${esc(l.clan)}</b> traži ${komada(g.a.length)}${l.svrha ? ". Aktivnost: " + esc(l.svrha) : ""}.
         Makni kvačicu s komada koji ne izdaješ.${imaSig ? " Sigurnosnu opremu pregledaj prije izdavanja." : ""}</div>
       <div class="lista" style="margin-bottom:14px">${g.a.map(x => { const it = byId(x.opr), zap = it ? zapreka(it) : "oprema ne postoji";
         return `<label class="cb ${zap ? "off" : ""}"><input type="checkbox" class="o_cb" value="${x.id}" ${zap ? "disabled" : "checked"}>
@@ -4114,7 +4135,7 @@ function posaljiDogadaj(id){
   const opis = val("g_opis");
   if(!opis){ toast("Opiši što se dogodilo.", "warn"); return; }
   return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
-    id + " je u karanteni. Oružar to vidi na svojoj ploči.");
+    id + " je u karanteni. Oružar to vidi na Početnoj.");
 }
 function logCheck(id){
   const i = byId(id); if(!i) return;

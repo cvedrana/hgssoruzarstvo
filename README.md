@@ -8,7 +8,8 @@ Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive
 
 | | Oružar i pročelnik | Član |
 |---|---|---|
-| Pregled opreme, karte, pregleda i potrošnog | da | da |
+| Pregled opreme i karte stanice | da | da |
+| Pregledi, potrošno, nabava i rokovi | da | ne |
 | Tko trenutno ima koji komad (ime i rok) | da | da |
 | Svoja zaduženja i zahtjevi | da | da |
 | Zadužnica | izdaje izravno | šalje je, vrijedi kad je oružar odobri |
@@ -16,7 +17,7 @@ Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive
 | Unos, uređivanje i uvoz opreme | da | ne |
 | Odobravanje, povrat, pregled, rashod | da | ne |
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
-| Zahtjev za nabavu opreme | oružar šalje, pročelnik odobrava | vidi popis |
+| Zahtjev za nabavu opreme | oružar šalje, pročelnik odobrava | ne |
 
 Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
 

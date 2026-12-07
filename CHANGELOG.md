@@ -1,5 +1,15 @@
 # Promjene
 
+## 2026-12-07: karta po izmjerenoj skici, Početna, jednostavniji pogled člana
+
+- Karta je nacrtana prema izmjerenoj skici prizemlja (garaža 10,6 × 7 m, glavna prostorija 6,4 × 3,9 m) i videu stanice, s mjerilom u metrima. Ucrtani su i hodnik s ulazom, stubište i skladište robe kao zasebna prostorija.
+- Prijedlog preslagivanja prenesen je na novi tlocrt. Zona 0 ide u garažu, kako je dogovoreno na sastanku.
+- Izbor dijela stanice na karti više ne širi stranicu na mobitelu.
+- „Ploča“ se zove „Početna“.
+- Član vidi Početnu, Opremu, Moje zadužnice i Robu. Pregledi, nabava i preslagivanje ostaju oružarima i pročelniku, a Početna člana više ne prikazuje karantenu ni kartu.
+- Karta i unos opreme dio su Opreme i nemaju svoju karticu u izborniku.
+- Polje „Za što“ u zadužnici zove se „Aktivnost“, kao na papirnatoj izdatnici.
+
 ## 2026-12-03: novi izgled "Topografska karta" i plan nabave
 
 - Novi izgled: slova Signika (rađena za putokaze i označavanje prostora) i IBM Plex Mono za oznake, smirenija zelena (Lišaj), zlatna samo za pažnju i kote.
