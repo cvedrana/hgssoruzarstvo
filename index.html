@@ -327,6 +327,17 @@ body:has(.ov.on){overflow:hidden}
 .kartaw{border:1px solid var(--line);border-radius:14px;background:var(--floor);overflow:hidden}
 svg.karta{display:block;width:100%;height:auto;touch-action:manipulation}
 .kartaw.mala svg.karta{max-height:560px}
+/* fotografije uz zadužnicu */
+.zsl{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.zsl-i{display:flex;flex-direction:column;gap:4px;padding:0;border:0;background:none;cursor:pointer;color:var(--muted);font:500 12px var(--f-mono);text-align:left}
+.zsl-i img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--surface2);display:block}
+.zsl-v{display:block;max-width:100%;max-height:72vh;margin:0 auto;border-radius:10px;background:var(--surface2);min-height:120px}
+.posao .zsl{padding-left:48px}
+.slizb{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.slizb-i{position:relative}
+.slizb-i img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.slizb-i button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+label .opc{font-weight:400;color:var(--muted)}
 .karta .pod{fill:var(--floor)}
 .karta .zid{stroke:var(--wall);stroke-width:5;stroke-linecap:square;fill:none}
 .karta .gvr{stroke:var(--wall);stroke-width:3;stroke-dasharray:10 8;fill:none}
@@ -1201,11 +1212,12 @@ function mapirajOpremu(o){
 }
 const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
   svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
-  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, z: z.zaduznica || "", trajno: !!z.trajno});
+  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, z: z.zaduznica || "", trajno: !!z.trajno,
+  javljen: z.javljen_povrat || null, pnap: z.povrat_napomena || ""});
 
 async function ucitaj(){
   const neobavezno = p => p.catch(() => []);   // tablice koje starija baza možda još nema
-  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan] = await Promise.all([
+  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
     sve("mjesta", "select=*&order=redoslijed,id"),
     sve("kategorije", "select=*&order=kod"),
@@ -1221,7 +1233,10 @@ async function ucitaj(){
     neobavezno(sve("roba_zaliha", "select=*")),
     neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
     neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
-    neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300"))]);
+    neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
+    neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
+  SLIKE_Z = {};
+  (slz || []).forEach(x => { (SLIKE_Z[x.zaduznica] = SLIKE_Z[x.zaduznica] || []).push({id: x.id, put: x.put, vrsta: x.vrsta, dodano: x.dodano}); });
   PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
     kol: p.kolicina, cijena: p.cijena === null || p.cijena === undefined ? null : Number(p.cijena), url: p.poveznica || "", nap: p.napomena || "",
     status: p.status, dodao: p.dodao || "", dodano: p.dodano, odlucio: p.odlucio || "", odluceno: p.odluceno, odgovor: p.odgovor || ""}));
@@ -1294,7 +1309,9 @@ function psaStanje(it){
 const byId = id => IDX.get(id);
 const aktivna = () => S.loans.filter(l => l.status === "AKTIVNO");
 const zahtjevi = () => S.loans.filter(l => l.status === "ZAHTJEV");
-const kasni = l => l.status === "AKTIVNO" && !l.trajno && !!l.rok && d(l.rok) < TODAY;
+const kasni = l => l.status === "AKTIVNO" && !l.trajno && !l.javljen && !!l.rok && d(l.rok) < TODAY;
+const javljeni = () => aktivna().filter(l => l.javljen);
+const danMj = t => { const x = new Date(t); return isNaN(x) ? "" : x.getDate() + ". " + (x.getMonth() + 1) + "."; };
 const kasne = () => S.loans.filter(kasni);
 const moja = l => !!JA && l.clanId === JA.id;
 const vrstaOd = i => i.vrsta || KATVRSTA[i.kat] || "";
@@ -1767,10 +1784,10 @@ function render(){
   const or = jeOruzar();
   const zahZ = poZaduznici(zahtjevi()), kas = kasne();
   const hitno = or
-    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length
+    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length + poClanovima(javljeni()).length
     : kas.filter(moja).length;
   const tabs = [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
-    ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.map(l => l.z || l.id)).size : kas.filter(moja).length],
+    ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.concat(javljeni()).map(l => l.z || l.id)).size : kas.filter(moja).length],
     ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : [])];
   // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
   if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length],
@@ -1800,6 +1817,7 @@ function render(){
     naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje, roba: vRoba})[TAB]();
   ukrasi();
   popuniFotografije();
+  popuniSlikeZad();
   kosTraka();
 }
 function go(t){ TAB = t; render(); window.scrollTo(0, 0); }
@@ -1849,6 +1867,122 @@ function ukrasi(){
   if(on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
 }
 
+/* ---------- fotografije uz zadužnicu ---------- */
+// Kad oružar nije na stanici, član slika što uzima ili vraća. Slika se smanji na mobitelu
+// (najviše 1280 px) i ide u privatnu mapu člana u Storageu; vide je on i oružari.
+let SLIKE_Z = {}, KOS_SL = [], POV_SL = [], POV_F = {}, POV_K = "", DOD_SL = [], DOD_Z = "";
+const SLIKE_URL = {};
+async function smanjiSliku(f, max, q){
+  max = max || 1280; q = q || 0.72;
+  const u = URL.createObjectURL(f);
+  try{
+    const im = await new Promise((ok, ne) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ne(new Error("Fotografiju nije moguće pročitati.")); x.src = u; });
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return await new Promise((ok, ne) => c.toBlob(b => b ? ok(b) : ne(new Error("Fotografiju nije moguće spremiti.")), "image/jpeg", q));
+  }finally{ URL.revokeObjectURL(u); }
+}
+async function uzmiSliku(inp, cilj){
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if(!f) return;
+  if(cilj.length >= 3){ toast("Najviše tri fotografije.", "warn"); return; }
+  try{ const b = await smanjiSliku(f); cilj.push({blob: b, url: URL.createObjectURL(b)}); }
+  catch(e){ toast(e.message, "bad"); }
+}
+async function posaljiSlike(z, vrsta, slike){
+  for(let n = 0; n < slike.length; n++){
+    const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";
+    let r;
+    try{
+      r = await fetch(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob});
+    }catch(e){ throw mreznaGreska(); }
+    if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
+    await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}});
+  }
+}
+const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<span class="slizb-i"><img src="${x.url}" alt="Fotografija ${n + 1}">
+    <button type="button" onclick="${makni}(${n})" aria-label="Makni fotografiju">&times;</button></span>`).join("")}
+  ${a.length < 3 ? `<button type="button" class="btn alt sm" onclick="this.nextElementSibling.click()">${a.length ? "Još jedna" : "Dodaj fotografiju"}</button>
+    <input type="file" accept="image/*" onchange="${dodaj}(this)" hidden>` : ""}</div>`;
+function slikeZad(z){
+  const a = (z && SLIKE_Z[z]) || [];
+  if(!a.length) return "";
+  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku('${esc(x.put)}')" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${x.vrsta === "VRACENO" ? "povrat" : "uzeto"} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
+}
+async function popuniSlikeZad(){
+  const im = [...document.querySelectorAll("img[data-put]:not([src])")];
+  if(!im.length) return;
+  const sad = Date.now(), treba = [...new Set(im.map(i => i.dataset.put))].filter(p => !(SLIKE_URL[p] && SLIKE_URL[p].do > sad));
+  if(treba.length){
+    try{
+      const r = await fetch(BAZA + "/storage/v1/object/sign/zaduznice", {method: "POST",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
+        body: JSON.stringify({expiresIn: 3600, paths: treba})});
+      (r.ok ? await r.json() : []).forEach(x => { if(x.signedURL) SLIKE_URL[x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
+    }catch(e){ return; }
+  }
+  im.forEach(i => { const u = SLIKE_URL[i.dataset.put]; if(u) i.src = u.url; });
+}
+function pogledajSliku(put){
+  list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
+  popuniSlikeZad();
+}
+async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
+function kosMakni(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
+
+/* Član javlja povrat kad oružara nema. Oprema ostaje zadužena dok oružar ne zaprimi povrat. */
+function javiPovratForm(k, nastavi){
+  if(!nastavi){ POV_K = k; POV_F = {}; POV_SL = []; }
+  const g = POV_K ? ZADREG[POV_K] : null;
+  const a = (g ? g.a : aktivna().filter(moja)).filter(x => x.status === "AKTIVNO" && !x.javljen);
+  if(!a.length){ toast("Nema opreme za koju treba javiti povrat.", "warn"); return; }
+  list(`${glava("", "Javi povrat")}
+    <div class="sheet-b">
+      <div class="note">Označi što je vraćeno na mjesto. Oružar poslije pregleda opremu i potvrdi povrat.</div>
+      <div class="lista" style="margin-bottom:14px">${a.map(x => { const it = byId(x.opr);
+        return `<label class="cb"><input type="checkbox" class="jp_cb" value="${x.id}" ${(POV_F.ids ? POV_F.ids.includes(x.id) : !x.trajno) ? "checked" : ""}>
+          <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${it ? " · mjesto: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>`; }).join("")}</div>
+      <div class="frm">
+        <div class="f full"><label for="jp_nap">Napomena <span class="opc">nije obavezno</span></label>
+          <input type="text" id="jp_nap" maxlength="300" placeholder="npr. uže je mokro, suši se na zidu" value="${esc(POV_F.nap || "")}"></div>
+        <div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(POV_SL, "povSlika", "povMakni")}
+          <div class="hint">Slikaj opremu na mjestu. Oružar tako vidi što je vraćeno i prije nego što dođe.</div></div>
+      </div>
+      <div class="acts"><button class="btn" onclick="posaljiPovrat()">Javi povrat</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+function povStanje(){ POV_F = {ids: [...document.querySelectorAll(".jp_cb")].filter(c => c.checked).map(c => Number(c.value)), nap: val("jp_nap")}; }
+async function povSlika(inp){ povStanje(); await uzmiSliku(inp, POV_SL); javiPovratForm(POV_K, 1); }
+function povMakni(n){ povStanje(); POV_SL.splice(n, 1); javiPovratForm(POV_K, 1); }
+async function posaljiPovrat(){
+  const ids = [...document.querySelectorAll(".jp_cb")].filter(c => c.checked).map(c => Number(c.value));
+  if(!ids.length){ toast("Označi barem jedan komad.", "warn"); return; }
+  const nap = val("jp_nap"), sl = POV_SL.slice(), z = (S.loans.find(l => l.id === ids[0]) || {}).z;
+  let pr = "Povrat je javljen. Oružar će ga potvrditi.";
+  const ok = await radnja(async () => {
+    await rpc("javi_povrat", {p_ids: ids, p_napomena: nap});
+    POV_SL = []; POV_F = {};
+    if(sl.length && z){ try{ await posaljiSlike(z, "VRACENO", sl); }catch(e){ pr = "Povrat je javljen, ali fotografija nije spremljena."; } }
+  });
+  if(ok) toast(pr, pr.includes("nije") ? "warn" : "ok");
+}
+/* Fotografija naknadno, uz zadužnicu koja već postoji. */
+function dodajSlikuForm(z, nastavi){
+  if(!nastavi){ DOD_Z = z; DOD_SL = []; }
+  list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b">
+    <div class="frm"><div class="f full">${slikeIzbor(DOD_SL, "dodSlika", "dodMakni")}
+      <div class="hint">Slikaj opremu koju uzimaš ili vraćaš.</div></div></div>
+    <div class="acts"><button class="btn" onclick="spremiSlikeZad()" ${DOD_SL.length ? "" : "disabled"}>Spremi</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+async function dodSlika(inp){ await uzmiSliku(inp, DOD_SL); dodajSlikuForm(DOD_Z, 1); }
+function dodMakni(n){ DOD_SL.splice(n, 1); dodajSlikuForm(DOD_Z, 1); }
+async function spremiSlikeZad(){
+  const vr = S.loans.some(l => l.z === DOD_Z && l.javljen) ? "VRACENO" : "UZETO", sl = DOD_SL.slice();
+  if(await radnja(() => posaljiSlike(DOD_Z, vr, sl), "Fotografija je spremljena.")) DOD_SL = [];
+}
+
 /* ---------- zadužnica kao kartica (ploča i kartica Zadužnice) ---------- */
 function rokPill(l){
   if(l.trajno) return `<span class="pill p-mute">Trajno</span>`;
@@ -1868,17 +2002,24 @@ function zadKartica(g){
     pill = `<span class="pill p-warn">Čeka odobrenje</span>`; kl = "w";
     pod = komada(n) + " · do " + fmt(l.rok);
     gumbi = or ? `<button class="btn sm" onclick="odobriZad('${g.k}')">Odobri</button><button class="btn sm alt" onclick="odbijZad('${g.k}')">Odbij</button>`
-      : (moja(l) ? `<button class="btn sm alt" onclick="otkaziZad('${g.k}')">Otkaži zahtjev</button>` : "");
+      : (moja(l) ? `<button class="btn sm alt" onclick="otkaziZad('${g.k}')">Otkaži zahtjev</button>` + (l.z ? `<button class="btn sm alt" onclick="dodajSlikuForm('${esc(l.z)}')">Dodaj fotografiju</button>` : "") : "");
   }else if(l.status === "AKTIVNO"){
     const najgori = g.a.slice().sort((a, b) => (a.rok || "9999").localeCompare(b.rok || "9999"))[0];
     pill = rokPill(najgori); kl = g.a.some(kasni) ? "b" : "";
     pod = komada(n) + (l.trajno ? " · od " + fmt(l.od) : " · izdano " + fmt(l.od) + ", rok " + fmt(najgori.rok));
-    gumbi = or ? `<button class="btn sm" onclick="povratZad('${g.k}')">Zaprimi povrat</button>` : "";
+    const jav = g.a.filter(x => x.javljen);
+    if(jav.length){ pill = `<span class="pill p-info">Povrat javljen</span>`; kl = ""; pod += " · povrat javljen " + danMj(jav[0].javljen); }
+    gumbi = or ? `<button class="btn sm" onclick="povratZad('${g.k}')">Zaprimi povrat</button>`
+      : (moja(l) ? (g.a.some(x => !x.javljen) ? `<button class="btn sm" onclick="javiPovratForm('${g.k}')">Javi povrat</button>` : "")
+        + (l.z ? `<button class="btn sm alt" onclick="dodajSlikuForm('${esc(l.z)}')">Dodaj fotografiju</button>` : "") : "");
   }
+  const napJ = g.a.map(x => x.pnap).filter(Boolean)[0];
   return `<div class="zad ${kl}">
     <div class="zad-h"><div><b>${esc(or ? l.clan : (l.svrha || "Zadužnica"))}</b>
       <span class="zs">${esc(pod)}${or && l.svrha ? " · " + esc(l.svrha) : ""}</span></div>${pill}</div>
     ${stavkeZaduznice(g.a)}
+    ${napJ ? `<p class="sub" style="margin:8px 0 0">Napomena uz povrat: ${esc(napJ)}</p>` : ""}
+    ${slikeZad(l.z)}
     ${gumbi ? `<div class="zad-a">${gumbi}</div>` : ""}
   </div>`;
 }
@@ -1956,6 +2097,7 @@ const danasTekst = () => { const t = TODAY.toLocaleDateString("hr-HR", {weekday:
 const IK_POSAO = {
   upoz: '<path d="M12 8v5M12 16.5h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   zad: '<path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 12h6M9 16h4"/>',
+  povrat: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   z0: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   pregled: '<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
   rok: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
@@ -1968,6 +2110,7 @@ function posaoKartica(p){
       <div class="posao-t"><span class="posao-v">${esc(p.vrsta)}</span><b>${esc(p.naslov)}</b>${p.opis ? `<span class="posao-o">${esc(p.opis)}</span>` : ""}</div></div>
     ${p.stavke && p.stavke.length ? `<div class="posao-s">${p.stavke.slice(0, 6).map(x => x.klik
       ? `<button class="it" onclick="${x.klik}">${esc(x.t)}</button>` : `<span class="it">${esc(x.t)}</span>`).join("")}${p.stavke.length > 6 ? `<span class="it">i još ${p.stavke.length - 6}</span>` : ""}</div>` : ""}
+    ${p.slike || ""}
     <div class="posao-a">${p.gumbi}</div>
   </article>`;
 }
@@ -1982,13 +2125,21 @@ function posloviOruzara(){
       opis: komada(c.a.length) + ", rok je bio " + fmt(prvi.rok), stavke: naziviZad(c.a),
       gumbi: `<button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button><button class="btn sm alt" onclick="clanKarton('${esc(c.id)}')">Karton člana</button>`});
   });
+  poClanovima(javljeni()).forEach(c => {
+    const k = "j" + c.id; ZADREG[k] = {k, a: c.a, l: c.a[0]};
+    const zadnje = c.a.map(l => l.javljen).sort().slice(-1)[0], nap = c.a.map(l => l.pnap).filter(Boolean)[0];
+    P.push({ik: "povrat", vrsta: "Povrat čeka potvrdu", naslov: c.ime + " javlja povrat",
+      opis: komada(c.a.length) + " · javljeno " + danMj(zadnje) + (nap ? " · " + nap : ""), stavke: naziviZad(c.a),
+      slike: [...new Set(c.a.map(l => l.z).filter(Boolean))].map(slikeZad).join(""),
+      gumbi: `<button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button>`});
+  });
   if(sp.ima && sp.prob.length) P.push({hitno: 1, ik: "z0", vrsta: "Zona 0", naslov: "Zona 0 nije spremna",
     opis: sp.prob.length === 1 ? "Jedna stvar dijeli stanicu od pune spremnosti." : sp.prob.length + " stvari dijele stanicu od pune spremnosti.",
     stavke: sp.prob.map(x => ({t: x.n + ": " + x.t, klik: x.id ? "openItem('" + esc(x.id) + "')" : "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="${sp.prob[0].id ? "openItem('" + esc(sp.prob[0].id) + "')" : "go('nabava')"}">Riješi prvo</button>`});
   poZaduznici(zahtjevi()).forEach(g => { const l = g.l;
     P.push({ik: "zad", vrsta: "Zadužnica", naslov: l.clan + " traži " + komada(g.a.length),
-      opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a),
+      opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a), slike: slikeZad(l.z),
       gumbi: `<button class="btn sm" onclick="odobriZad('${g.k}')">Odobri</button><button class="btn sm alt" onclick="odbijZad('${g.k}')">Odbij</button>`}); });
   const sig = [...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i), ...quarantine()].filter((i, ix, a) => a.findIndex(y => y.id === i.id) === ix);
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
@@ -2066,10 +2217,11 @@ function redKodMene(l){
     <span class="mr-t"><b>${esc(it ? it.naziv : l.opr)}</b><span class="mono">${esc(l.opr)}</span></span><span class="chev">&rsaquo;</span></button>`;
 }
 function vPlocaClan(){
-  const mojaA = aktivna().filter(l => moja(l) && !l.trajno).sort((x, y) => x.rok.localeCompare(y.rok)), trajno = aktivna().filter(l => moja(l) && l.trajno);
+  const mojaA = aktivna().filter(l => moja(l) && !l.trajno && !l.javljen).sort((x, y) => x.rok.localeCompare(y.rok)), trajno = aktivna().filter(l => moja(l) && l.trajno && !l.javljen);
+  const javljeno = aktivna().filter(l => moja(l) && l.javljen);
   const mojiZ = poZaduznici(zahtjevi().filter(moja)), kasnim = mojaA.filter(kasni).length, sp = spremnost();
   const odbijeni = S.loans.filter(l => moja(l) && l.status === "ODBIJENO" && l.odluceno && days(TODAY, new Date(l.odluceno)) <= 14);
-  const uk = mojaA.length + trajno.length, je = ([2, 3, 4].includes(uk % 10) && ![12, 13, 14].includes(uk % 100)) ? "su" : "je";
+  const uk = mojaA.length + trajno.length + javljeno.length, je = ([2, 3, 4].includes(uk % 10) && ![12, 13, 14].includes(uk % 100)) ? "su" : "je";
   const recenica = kasnim ? "Rok povrata je prošao za " + komada(kasnim) + ". Vrati opremu ili se javi oružaru."
     : uk ? "Kod tebe " + je + " " + komada(uk) + "." + (mojaA.length ? " Prvi povrat je " + kadPovrat(mojaA[0].rok).replace(/\.?$/, ".") : "")
     : "Na tvoje ime trenutno nije ništa zaduženo.";
@@ -2092,6 +2244,8 @@ function vPlocaClan(){
     ${[...poRoku.entries()].map(([rok, ls]) => `<div class="mr-g"><span class="mr-l">${esc(rokNaslov(rok))}</span>${rokOznaka(rok)}</div>
       <div class="mr-s">${ls.map(redKodMene).join("")}</div>`).join("")}
     ${trajno.length ? `<div class="mr-g"><span class="mr-l">Trajno, osobna oprema</span></div><div class="mr-s">${trajno.map(redKodMene).join("")}</div>` : ""}
+    ${javljeno.length ? `<div class="mr-g"><span class="mr-l">Povrat javljen, čeka oružara</span></div><div class="mr-s">${javljeno.map(redKodMene).join("")}</div>` : ""}
+    ${mojaA.length ? `<div class="zad-a" style="margin-top:12px"><button class="btn sm" onclick="javiPovratForm('')">Javi povrat</button></div>` : ""}
   </div>` : ""}
   ${mojiZ.map(g => { const l = g.l;
     return `<div class="card">
@@ -2342,11 +2496,14 @@ function kosKorak(gid, dn){
 function otvoriZaduznicu(){
   const or = jeOruzar(), it = KOS.map(byId).filter(Boolean);
   if(!it.length){ toast("Zadužnica je prazna. Opremu dodaješ plusom na popisu.", "warn"); kosTraka(); return; }
-  const gr = grupiraj(it).sort(poNazivu), nedost = it.filter(i => zapreka(i));
+  const mjRed = id => { const k = MJ.findIndex(m => m.id === id); return k < 0 ? 999 : k; };
+  const gr = grupiraj(it).sort((a, b) => mjRed(a.i.mjId) - mjRed(b.i.mjId) || String(a.i.mjesto || "").localeCompare(String(b.i.mjesto || ""), "hr") || poNazivu(a, b));
+  const nedost = it.filter(i => zapreka(i));
   const trajno = or && KOS_F.vrsta === "trajno";
   list(`${glava("", "Nova zadužnica")}
     <div class="sheet-b">
       ${nedost.length ? `<div class="note d">Više nije dostupno i neće ući u zadužnicu: ${nedost.map(i => esc(i.naziv) + " (" + esc(i.id) + ")").join(", ")}.</div>` : ""}
+      <p class="hint" style="margin:0 0 6px">Poredano po mjestu u stanici, redom za skupljanje.</p>
       <div class="lista" style="margin-bottom:14px">${gr.map(g => { const gid = regGrupu(g.k), cijela = grupaPoKljucu(g.k);
         const jos = cijela ? cijela.a.filter(x => !zapreka(x) && !KOS.includes(x.id)).length : 0;
         return `<div class="red stat"><span class="kat">${esc(g.i.kat)}</span>
@@ -2361,6 +2518,8 @@ function otvoriZaduznicu(){
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
           <input type="date" id="k_rok" min="${iso(0)}" value="${esc(KOS_F.rok || iso(PRAG.zaduzenje_dana))}"></div>
         <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
+        ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakni")}
+          <div class="hint">Ako oružar nije na stanici, slikaj što uzimaš. Oružar tada može odobriti i na daljinu.</div></div>`}
       </div>
       ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Opremu preuzimaš kad je odobri.</p>`}
       <div class="acts">
@@ -2369,7 +2528,7 @@ function otvoriZaduznicu(){
         <button class="btn alt" onclick="KOS=[];KOS_F={};kosSpremi();closeSheet();render()">Isprazni</button></div>
     </div>`);
 }
-function posaljiZaduznicu(){
+async function posaljiZaduznicu(){
   const or = jeOruzar(), ids = KOS.filter(id => { const i = byId(id); return i && !zapreka(i); });
   if(!ids.length){ toast("Na zadužnici nema dostupne opreme.", "warn"); return; }
   const trajno = or && val("k_vrsta") === "trajno", rok = val("k_rok"), svrha = val("k_svrha");
@@ -2381,7 +2540,15 @@ function posaljiZaduznicu(){
     return radnja(async () => { await rpc("zaduzi_vise", {p_oprema: ids, p_clan: clan, p_rok: trajno ? null : rok, p_svrha: svrha, p_trajno: trajno}); gotovo(); },
       komada(ids.length) + ": zaduženo na " + (c ? c.ime : "člana") + (trajno ? ", trajno." : ", rok " + fmt(rok) + "."));
   }
-  return radnja(async () => { await rpc("zatrazi_vise", {p_oprema: ids, p_rok: rok, p_svrha: svrha}); gotovo(); }, "Zadužnica je poslana oružaru.");
+  const sl = KOS_SL.slice();
+  let pr = "Zadužnica je poslana oružaru.";
+  const ok = await radnja(async () => {
+    const z = await rpc("zatrazi_vise", {p_oprema: ids, p_rok: rok, p_svrha: svrha});
+    gotovo(); KOS_SL = [];
+    if(sl.length && z){ try{ await posaljiSlike(z, "UZETO", sl); pr = "Zadužnica i fotografija su poslane oružaru."; }
+      catch(e){ pr = "Zadužnica je poslana, ali fotografija nije. Dodaj je na kartici zadužnice."; } }
+  });
+  if(ok) toast(pr, pr.includes("nije") ? "warn" : "ok");
 }
 
 /* ---------- karta oružarstva ---------- */

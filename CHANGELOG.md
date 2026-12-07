@@ -9,6 +9,11 @@
 - Član vidi Početnu, Opremu, Moje zadužnice i Robu. Pregledi, nabava i preslagivanje ostaju oružarima i pročelniku, a Početna člana više ne prikazuje karantenu ni kartu.
 - Karta i unos opreme dio su Opreme i nemaju svoju karticu u izborniku.
 - Polje „Za što“ u zadužnici zove se „Aktivnost“, kao na papirnatoj izdatnici.
+- Zadužnica kad oružar nije na stanici: član uz zadužnicu može priložiti do tri fotografije onoga što uzima, a oružar je odobri na daljinu. Fotografija se može dodati i naknadno.
+- Javi povrat: član označi što je vratio na mjesto, doda napomenu i fotografiju. Oprema ostaje zadužena dok oružar ne zaprimi povrat i stanje, ali se više ne vodi kao kašnjenje. Oružar to vidi na Početnoj kao „Povrat čeka potvrdu“.
+- Fotografije su u privatnoj mapi baze (Supabase Storage). Vide ih samo taj član i oružari.
+- Nova zadužnica slaže opremu po mjestu u stanici, redom za skupljanje.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
 ## 2026-12-03: novi izgled "Topografska karta" i plan nabave
 

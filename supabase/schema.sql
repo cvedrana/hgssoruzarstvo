@@ -812,6 +812,7 @@ begin
                  where kljuc = 'probni_podaci' and vrijednost = 'true'::jsonb) then
     raise exception 'Probnih podataka više nema.';
   end if;
+  delete from public.zaduznice_slike;
   delete from public.zaduzenja;
   delete from public.pregledi;
   delete from public.dogadaji;
@@ -1082,6 +1083,59 @@ create policy citanje on public.zaduzenja for select to authenticated
 drop policy if exists citanje on public.dnevnik;
 create policy citanje on public.dnevnik for select to authenticated using (public.je_oruzar());
 
+-- ---------- zadužnica kad oružar nije na stanici ----------
+-- Član javlja da je opremu vratio. Komad ostaje zadužen dok oružar ne zaprimi povrat i ne upiše stanje.
+alter table public.zaduzenja add column if not exists javljen_povrat timestamptz;
+alter table public.zaduzenja add column if not exists povrat_napomena text not null default '';
+
+-- Fotografije uz zadužnicu: što je član uzeo ili vratio. Slike su u privatnoj mapi Storagea "zaduznice",
+-- u mapi s id-om člana; ovdje je samo put do njih. Vide ih taj član i oružari.
+create table if not exists public.zaduznice_slike (
+  id         bigint generated always as identity primary key,
+  zaduznica  uuid not null,
+  clan_id    uuid not null default public.ja() references public.clanovi(id),
+  vrsta      text not null check (vrsta in ('UZETO','VRACENO')),
+  put        text not null unique,
+  dodano     timestamptz not null default now()
+);
+create index if not exists zaduznice_slike_z on public.zaduznice_slike(zaduznica);
+alter table public.zaduznice_slike enable row level security;
+drop policy if exists citanje on public.zaduznice_slike;
+create policy citanje on public.zaduznice_slike for select to authenticated
+  using (clan_id = public.ja() or public.je_oruzar());
+drop policy if exists unos on public.zaduznice_slike;
+create policy unos on public.zaduznice_slike for insert to authenticated
+  with check (clan_id = public.ja() and split_part(put, '/', 1) = public.ja()::text
+    and exists (select 1 from public.zaduzenja z where z.zaduznica = zaduznice_slike.zaduznica and z.clan_id = public.ja()));
+drop policy if exists brisanje on public.zaduznice_slike;
+create policy brisanje on public.zaduznice_slike for delete to authenticated using (public.je_oruzar());
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('zaduznice', 'zaduznice', false, 4194304, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "zaduznice citanje" on storage.objects;
+create policy "zaduznice citanje" on storage.objects for select to authenticated
+  using (bucket_id = 'zaduznice' and ((storage.foldername(name))[1] = public.ja()::text or public.je_oruzar()));
+drop policy if exists "zaduznice unos" on storage.objects;
+create policy "zaduznice unos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'zaduznice' and (storage.foldername(name))[1] = public.ja()::text);
+drop policy if exists "zaduznice brisanje" on storage.objects;
+create policy "zaduznice brisanje" on storage.objects for delete to authenticated
+  using (bucket_id = 'zaduznice' and public.je_oruzar());
+
+create or replace function public.javi_povrat(p_ids bigint[], p_napomena text default '')
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  update public.zaduzenja set javljen_povrat = now(), povrat_napomena = left(coalesce(trim(p_napomena), ''), 500)
+   where id = any(p_ids) and clan_id = public.ja() and status = 'AKTIVNO' and javljen_povrat is null;
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'Nema opreme za koju se može javiti povrat.'; end if;
+  return n;
+end $$;
+
 -- ---------- dozvole za Data API ----------
 revoke all on all tables in schema public from anon;
 grant usage on schema public to authenticated;
@@ -1091,6 +1145,7 @@ grant select, insert, update, delete on public.potrosno, public.rokovi, public.m
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
+grant select, insert, delete on public.zaduznice_slike to authenticated;
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
@@ -1107,7 +1162,8 @@ grant execute on function
   public.postavi_lozinku(uuid, text),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
-  public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int)
+  public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
+  public.javi_povrat(bigint[], text)
 to authenticated;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
