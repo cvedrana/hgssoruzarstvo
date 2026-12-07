@@ -25,6 +25,8 @@ alter table public.clanovi drop constraint if exists clanovi_uloga_check;
 alter table public.clanovi add constraint clanovi_uloga_check check (uloga in ('oruzar','procelnik','clan'));
 -- Veličine za robu: {"kroj":"M","majica":"L","jakna":"L","jakna_br":"50","hlace":"M","hlace_br":"48","obuca":"43"}
 alter table public.clanovi add column if not exists velicine jsonb not null default '{}'::jsonb;
+-- Spol: aplikacija prema njemu piše uzeo ili uzela. Prazno dok ga oružar ne upiše.
+alter table public.clanovi add column if not exists spol text check (spol in ('M','Z'));
 
 create table if not exists public.zone (
   id         text primary key,
@@ -1288,7 +1290,7 @@ begin
     perform public.obavijest(new.clan_id, 'Zadužnica je odobrena', 'Zaduženo na tebe: ' || public.komada(n)
       || coalesce(', rok povrata ' || to_char(v_rok, 'FMDD. FMMM.'), '') || '.', 'zaduznice', 'odobreno-' || coalesce(new.zaduznica::text, new.id::text));
   elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'ODBIJENO' then
-    perform public.obavijest(new.clan_id, 'Zadužnica je odbijena', coalesce(nullif(trim(new.razlog), ''), 'Oružar nije upisao razlog.'),
+    perform public.obavijest(new.clan_id, 'Zadužnica je odbijena', coalesce(nullif(trim(new.razlog), ''), 'Razlog nije upisan.'),
       'zaduznice', 'odbijeno-' || coalesce(new.zaduznica::text, new.id::text));
   elsif tg_op = 'UPDATE' and old.javljen_povrat is null and new.javljen_povrat is not null then
     select count(*) into n from public.zaduzenja where clan_id = new.clan_id and status = 'AKTIVNO' and javljen_povrat is not null;

@@ -1193,6 +1193,10 @@ const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, 
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14};
 const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član"};
 let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
+/* Glagol u prošlom vremenu prema spolu člana: uzeo ili uzela. Dok spol nije upisan, piše uzeo/la. */
+const clanPo = id => CL.find(c => c.id === id) || (JA && JA.id === id ? JA : null);
+const clanPoImenu = ime => ime ? (CL.find(c => c.ime === ime) || (JA && JA.ime === ime ? JA : null)) : null;
+const rod = (c, m) => c && c.spol === "Z" ? m.slice(0, -1) + "la" : c && c.spol === "M" ? m : m + "/la";
 /* Vrste spašavanja (tehničko, voda, zima...) i zadana vrsta po kategoriji. */
 let VRSTE = [], KATVRSTA = {};
 /* Roba: artikli, zaliha po veličini (ROBA.zal[artikl][velicina]), izdano i zahtjevi. MOJE_VEL su veličine prijavljenog člana. */
@@ -1576,6 +1580,7 @@ function toast(tekst, vrsta, trajanje){
 function list(html){
   ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
   const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
+  popuniSlikeZad();
 }
 function closeSheet(){ ugasiKameru(); el("ov").classList.remove("on"); }
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
@@ -1919,11 +1924,13 @@ const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<
     <button type="button" onclick="${makni}(${n})" aria-label="Makni fotografiju">&times;</button></span>`).join("")}
   ${a.length < 3 ? `<button type="button" class="btn alt sm" onclick="this.nextElementSibling.click()">${a.length ? "Još jedna" : "Dodaj fotografiju"}</button>
     <input type="file" accept="image/*" onchange="${dodaj}(this)" hidden>` : ""}</div>`;
-function slikeZad(z){
-  const a = (z && SLIKE_Z[z]) || [];
+function slikeZad(z, clanId){
+  const a = (z && SLIKE_Z[z]) || [], c = clanPo(clanId);
   if(!a.length) return "";
-  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku('${esc(x.put)}')" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${x.vrsta === "VRACENO" ? "povrat" : "uzeto"} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
+  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku('${esc(x.put)}')" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${rod(c, x.vrsta === "VRACENO" ? "vratio" : "uzeo")} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
 }
+/* Fotografije sa svih zadužnica u popisu, npr. sve što je trenutno kod jednog člana. */
+const slikeClana = (a, clanId) => [...new Set(a.map(l => l.z).filter(Boolean))].map(z => slikeZad(z, clanId)).join("");
 async function popuniSlikeZad(){
   const im = [...document.querySelectorAll("img[data-put]:not([src])")];
   if(!im.length) return;
@@ -1940,7 +1947,6 @@ async function popuniSlikeZad(){
 }
 function pogledajSliku(put){
   list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
-  popuniSlikeZad();
 }
 async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
 function kosMakni(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
@@ -2144,7 +2150,7 @@ function zadKartica(g){
       <span class="zs">${esc(pod)}${or && l.svrha ? " · " + esc(l.svrha) : ""}</span></div>${pill}</div>
     ${stavkeZaduznice(g.a)}
     ${napJ ? `<p class="sub" style="margin:8px 0 0">Napomena uz povrat: ${esc(napJ)}</p>` : ""}
-    ${slikeZad(l.z)}
+    ${slikeZad(l.z, l.clanId)}
     ${gumbi ? `<div class="zad-a">${gumbi}</div>` : ""}
   </div>`;
 }
@@ -2255,7 +2261,7 @@ function posloviOruzara(){
     const zadnje = c.a.map(l => l.javljen).sort().slice(-1)[0], nap = c.a.map(l => l.pnap).filter(Boolean)[0];
     P.push({ik: "povrat", vrsta: "Povrat čeka potvrdu", naslov: c.ime + " javlja povrat",
       opis: komada(c.a.length) + " · javljeno " + danMj(zadnje) + (nap ? " · " + nap : ""), stavke: naziviZad(c.a),
-      slike: [...new Set(c.a.map(l => l.z).filter(Boolean))].map(slikeZad).join(""),
+      slike: slikeClana(c.a, c.id),
       gumbi: `<button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button>`});
   });
   if(sp.ima && sp.prob.length) P.push({hitno: 1, ik: "z0", vrsta: "Zona 0", naslov: "Zona 0 nije spremna",
@@ -2264,7 +2270,7 @@ function posloviOruzara(){
     gumbi: `<button class="btn sm" onclick="${sp.prob[0].id ? "openItem('" + esc(sp.prob[0].id) + "')" : "go('nabava')"}">Riješi prvo</button>`});
   poZaduznici(zahtjevi()).forEach(g => { const l = g.l;
     P.push({ik: "zad", vrsta: "Zadužnica", naslov: l.clan + " traži " + komada(g.a.length),
-      opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a), slike: slikeZad(l.z),
+      opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a), slike: slikeZad(l.z, l.clanId),
       gumbi: `<button class="btn sm" onclick="odobriZad('${g.k}')">Odobri</button><button class="btn sm alt" onclick="odbijZad('${g.k}')">Odbij</button>`}); });
   const sig = [...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i), ...quarantine()].filter((i, ix, a) => a.findIndex(y => y.id === i.id) === ix);
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
@@ -2276,7 +2282,7 @@ function posloviOruzara(){
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const cekaPr = PLAN.filter(p => p.status === "CEKA");
   if(jeProcelnik() && cekaPr.length) P.push({hitno: 1, ik: "nabava", vrsta: "Nabava", naslov: brojRijec(cekaPr.length, "zahtjev čeka", "zahtjeva čekaju", "zahtjeva čeka") + " tvoje odobrenje",
-    opis: "Oružar je poslao zahtjev za nabavu opreme.", stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ""), klik: "go('nabava')"})),
+    opis: "Šalje: " + ([...new Set(cekaPr.map(p => p.dodao).filter(Boolean))].join(", ") || "oružar") + ".", stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ""), klik: "go('nabava')"})),
     gumbi: cekaPr.length === 1 ? `<button class="btn sm" onclick="odluciNabavu(${Number(cekaPr[0].id)}, true)">Odobri</button><button class="btn sm alt" onclick="odbijNabavuForm(${Number(cekaPr[0].id)})">Odbij</button>`
       : `<button class="btn sm" onclick="go('nabava')">Pregledaj zahtjeve</button>`});
   const nab = toOrder(), odobreno = PLAN.filter(p => p.status === "ODOBRENO");
@@ -2866,6 +2872,7 @@ function clanKartica(c, radnje){
     <div class="zad-h"><div><b>${esc(c.ime)}</b><span class="zs">${komada(c.a.length)} · ${opis}</span></div>
       <div class="red-p">${sr.length ? rokPill(sr[0]) : ""}${tr.length ? `<span class="pill p-mute">Trajno ${tr.length}</span>` : ""}</div></div>
     ${tijeloClana(c.a)}
+    ${slikeClana(c.a, c.id)}
     ${radnje ? `<div class="zad-a"><button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button>
       <button class="btn sm alt" onclick="clanKarton('${esc(c.id)}')">Karton člana</button></div>` : ""}
   </div>`;
@@ -2933,7 +2940,7 @@ function clanKarton(id){
   const k = "c" + id; if(akt.length) ZADREG[k] = {k, a: akt, l: akt[0]};
   list(`${glava(c ? (ULOGE[c.uloga] || "član") + (c.aktivan ? "" : " · isključen") : "", ime)}
     <div class="sheet-b">
-      ${akt.length ? `<div class="blk"><span class="lab">Trenutno zaduženo · ${komada(akt.length)}</span>${tijeloClana(akt)}</div>`
+      ${akt.length ? `<div class="blk"><span class="lab">Trenutno zaduženo · ${komada(akt.length)}</span>${tijeloClana(akt)}${slikeClana(akt, id)}</div>`
         : `<div class="empty">Trenutno nema zaduženu opremu.</div>`}
       ${zah.length ? `<div class="pov"><h4>Čeka odobrenje</h4><div class="lista">${zah.map(zadKartica).join("")}</div></div>` : ""}
       ${stara.length ? `<div class="pov"><h4>Zadnje vraćeno</h4>${stara.map(l => { const it = byId(l.opr);
@@ -3089,8 +3096,9 @@ function planNabave(){
       <p class="sub">Oružar šalje zahtjev, pročelnik ga odobrava. Odobreno se naručuje, a kad stigne, upisuje se u inventar.</p></div>
       ${or ? `<button class="btn sm" onclick="planForm()">Novi zahtjev</button>` : ""}</div>
     ${otv.length ? `<div class="lista">${otv.map(p => { const [kl, t] = NAB_STATUS[p.status] || ["p-mute", p.status];
-      const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap, "poslao " + (p.dodao || "oružar") + " " + fmtKratko(p.dodano),
-        p.odlucio ? (p.status === "ODBIJENO" ? "odbio " : "odobrio ") + p.odlucio + (p.odluceno ? " " + fmtKratko(p.odluceno) : "") : ""].filter(Boolean).join(" · ");
+      const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap,
+        (p.dodao ? rod(clanPoImenu(p.dodao), "poslao") + " " + p.dodao : "poslano") + " " + fmtKratko(p.dodano),
+        p.odlucio ? rod(clanPoImenu(p.odlucio), p.status === "ODBIJENO" ? "odbio" : "odobrio") + " " + p.odlucio + (p.odluceno ? " " + fmtKratko(p.odluceno) : "") : ""].filter(Boolean).join(" · ");
       const gumbi = pr && p.status === "CEKA" ? `<button class="btn sm" onclick="odluciNabavu(${Number(p.id)}, true)">Odobri</button>
           <button class="btn sm alt" onclick="odbijNabavuForm(${Number(p.id)})">Odbij</button>`
         : or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : "";
@@ -3688,15 +3696,20 @@ function clanForm(id){
       <div class="f full"><label for="c_ime">Ime i prezime</label><input type="text" id="c_ime" value="${esc(c ? c.ime : "")}"></div>
       <div class="f full"><label for="c_email">E-pošta</label><input type="email" id="c_email" value="${esc(c ? c.email : "")}" autocapitalize="off" spellcheck="false">
         <div class="hint">${c && c.user_id ? "Član se već prijavljivao. Ako promijeniš adresu, mora se prijaviti novom." : "S ovom adresom se član prijavljuje."}</div></div>
-      <div class="f"><label for="c_uloga">Uloga</label><select id="c_uloga">
+      <div class="f full"><label for="c_uloga">Uloga</label><select id="c_uloga">
         <option value="clan" ${c && c.uloga !== "clan" ? "" : "selected"}>Član</option>
         <option value="oruzar" ${c && c.uloga === "oruzar" ? "selected" : ""}>Oružar, puna prava</option>
         <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Pročelnik, puna prava</option></select></div>
+      <div class="f"><label for="c_spol">Spol</label><select id="c_spol">
+        <option value="" ${c && c.spol ? "" : "selected"}>Nije upisan</option>
+        <option value="M" ${c && c.spol === "M" ? "selected" : ""}>Muški</option>
+        <option value="Z" ${c && c.spol === "Z" ? "selected" : ""}>Ženski</option></select>
+        <div class="hint">Aplikacija prema tome piše uzeo ili uzela.</div></div>
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt">
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
       <div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 8 znakova."} Javi je članu, a on je poslije mijenja sam u izborniku.
+        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 8 znakova."} Javi je članu. Poslije je može promijeniti u izborniku.
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>
     </div>
     <div class="acts">
@@ -3704,7 +3717,7 @@ function clanForm(id){
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiClana(id){
-  const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da"};
+  const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da", spol: val("c_spol") || null};
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
   if(!p.ime || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ toast("Upiši ime i ispravnu adresu e-pošte.", "warn"); return; }
   if(loz && loz.length < 8){ toast("Lozinka mora imati najmanje 8 znakova.", "warn"); return; }
@@ -3721,7 +3734,7 @@ function spremiClana(id){
     }
     if(loz && cid) await rpc("postavi_lozinku", {p_clan: cid, p_lozinka: loz});
   }, id ? "Spremljeno." + (loz ? " Lozinka je postavljena." : "")
-        : p.ime + " je na popisu." + (loz ? " Javi mu lozinku." : " Prijavljuje se poveznicom iz e-pošte."));
+        : p.ime + " je na popisu." + (loz ? " Javi " + (p.spol === "Z" ? "joj" : p.spol === "M" ? "mu" : "mu/joj") + " lozinku." : " Prijavljuje se poveznicom iz e-pošte."));
 }
 async function prikaziDnevnik(){
   const dn = el("dn"); dn.innerHTML = `<div class="empty">Učitavam...</div>`;
@@ -4257,7 +4270,7 @@ function spremiVelicine(clanId){
 }
 function zatraziRobuForm(){
   const arts = ROBA.art.filter(a => a.aktivan);
-  if(!arts.length){ toast("Oružar još nije upisao robu.", "warn"); return; }
+  if(!arts.length){ toast("Roba još nije upisana.", "warn"); return; }
   list(`${glava("Roba", "Zatraži robu")}
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="r_art">Što trebaš</label><select id="r_art" onchange="robaVelZahtjev()">
@@ -4408,7 +4421,7 @@ async function ucitajPovijest(id){
   const cilj = el("pov_" + id); if(!cilj) return;
   const r = [];
   (dogadaji || []).forEach(x => r.push({d: x.datum, k: "p-bad", t: "Događaj",
-    s: [x.opis, x.odluka, x.prijavio ? "Prijavio: " + x.prijavio : ""].filter(Boolean).join(" ")}));
+    s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
   (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
     t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
