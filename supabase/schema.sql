@@ -23,7 +23,7 @@ create table if not exists public.clanovi (
 -- Za bazu postavljenu prije uloge pročelnika.
 alter table public.clanovi drop constraint if exists clanovi_uloga_check;
 alter table public.clanovi add constraint clanovi_uloga_check check (uloga in ('oruzar','procelnik','clan'));
--- Veličine za robu: {"jakna":"M","majica":"S","hlace":"38","obuca":"39"}
+-- Veličine za robu: {"kroj":"M","majica":"L","jakna":"L","jakna_br":"50","hlace":"M","hlace_br":"48","obuca":"43"}
 alter table public.clanovi add column if not exists velicine jsonb not null default '{}'::jsonb;
 
 create table if not exists public.zone (
@@ -85,6 +85,10 @@ create table if not exists public.roba_artikli (
   aktivan    boolean not null default true,
   redoslijed int not null default 0
 );
+-- Kroj (M muški, Z ženski, prazno za sve) i mjesto u skladištu robe, kako piše na policama.
+alter table public.roba_artikli add column if not exists kroj text check (kroj in ('M','Z'));
+alter table public.roba_artikli add column if not exists mjesto_id text references public.mjesta(id);
+alter table public.roba_artikli add column if not exists polica text not null default '';
 create table if not exists public.roba_zaliha (
   artikl   int not null references public.roba_artikli(id) on delete cascade,
   velicina text not null check (length(trim(velicina)) > 0),
@@ -820,8 +824,7 @@ begin
   delete from public.potrosno;
   delete from public.roba_zahtjevi;
   delete from public.roba_izdano;
-  delete from public.roba_zaliha;
-  delete from public.roba_artikli;
+  delete from public.roba_zaliha;   -- popis artikala ostaje: upisan je prema policama u skladištu robe
   update public.oprema set komplet = null where komplet is not null;
   delete from public.oprema;
   delete from public.clanovi where email like '%@primjer.test';
@@ -919,7 +922,9 @@ begin
   if v_clan is distinct from public.ja() and not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if jsonb_typeof(p_velicine) is distinct from 'object' then raise exception 'Veličine nisu u ispravnom obliku.'; end if;
   select coalesce(jsonb_object_agg(key, left(trim(value), 12)), '{}'::jsonb) into v
-    from jsonb_each_text(p_velicine) where key in ('jakna','majica','hlace','obuca') and trim(value) <> '';
+    from jsonb_each_text(p_velicine)
+   where key in ('kroj','majica','jakna','jakna_br','hlace','hlace_br','obuca') and trim(value) <> ''
+     and (key <> 'kroj' or trim(value) in ('M','Z'));
   update public.clanovi set velicine = v where id = v_clan;
   if not found then raise exception 'Član nije pronađen.'; end if;
 end $$;

@@ -16,6 +16,10 @@
 - Obavijesti na mobitel (Web Push), bez WhatsAppa i bez domene. Oružar dobiva obavijest za novu zadužnicu, javljeni povrat i zahtjev za robu, a pročelnik za zahtjev za nabavu. Član dobiva obavijest kad mu je zadužnica odobrena ili odbijena, kad je roba izdana, dan prije roka povrata i kad oprema kasni.
 - Gumb „Podsjeti“ uz opremu koja kasni šalje članu podsjetnik na mobitel.
 - Aplikacija se može dodati na početni zaslon, s vlastitom ikonom. Na iPhoneu obavijesti rade samo tako.
+- Roba prema policama u skladištu robe: artikl ima kroj (muški ili ženski), mjesto i policu. Veličine člana imaju kroj te jaknu i hlače slovima (ORT) i brojem (Goretex, kombinezon). Aplikacija predlaže veličinu prema tome kako artikl ide.
+- Popis robe upisan je s natpisa na policama, a probne količine brišu se s probnim podacima. Popis artikala pri brisanju ostaje.
+- Na Početnoj oružara zahtjevi za robu idu po osobi, s gumbom za izdavanje.
+- Na karti, u skladištu robe, regal pokazuje robu na sebi i količine po veličinama.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`, a za obavijesti slijedi korak 9 u POSTAVLJANJE.md.
 
 ## 2026-12-03: novi izgled "Topografska karta" i plan nabave
