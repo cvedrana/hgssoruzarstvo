@@ -20,6 +20,8 @@
 - Popis robe upisan je s natpisa na policama, a probne količine brišu se s probnim podacima. Popis artikala pri brisanju ostaje.
 - Na Početnoj oružara zahtjevi za robu idu po osobi, s gumbom za izdavanje.
 - Na karti, u skladištu robe, regal pokazuje robu na sebi i količine po veličinama.
+- Član ima polje „Spol“. Prema njemu aplikacija piše uzeo ili uzela, vratio ili vratila, poslao ili poslala. Dok spol nije upisan, piše uzeo/la.
+- Fotografije uz zadužnicu vide se i na kartici člana u Zadužnicama i u kartonu člana, a ne samo dok zadužnica čeka odobrenje.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`, a za obavijesti slijedi korak 9 u POSTAVLJANJE.md.
 
 ## 2026-12-03: novi izgled "Topografska karta" i plan nabave
