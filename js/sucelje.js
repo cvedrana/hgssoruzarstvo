@@ -355,23 +355,27 @@ function otvoriOdrediste(c){
 async function start(){
   if(!POSTAVLJENO){ prikaziPostavljanje(); return; }
   if(!SES){ prikaziPrijavu(); return; }
-  zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
+  // Slab signal: kad na uređaju postoje zadnji podaci istog računa, aplikacija se odmah otvara s njima,
+  // a svježe učitava u pozadini. Tek ako ni to ne uspije, prikazuje se traka "Nema veze" s vremenom podataka.
+  const spremljeno = procitajPodatke(korisnikIzSesije());
+  if(spremljeno){ JA = spremljeno.ja; primijeniPodatke(spremljeno.d); kosZaKorisnika(); pokaziAplikaciju(); }
+  else zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
   try{
     const profil = await rpc("moj_profil");
     JA = profil && profil[0] ? profil[0] : null;
-    if(!JA){ prikaziBezPristupa(); return; }
+    if(!JA){ zaboraviPodatke(); prikaziBezPristupa(); return; }
     kosZaKorisnika();
     await ucitaj();
   }catch(e){
     if(e.odjava){ ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
     // bez signala: zadnji podaci s ovog uređaja, ako pripadaju istom računu
-    const s = e.mreza ? procitajPodatke(korisnikIzSesije()) : null;
-    if(s){ JA = s.ja; BEZ_VEZE = s.kad; primijeniPodatke(s.d); pokaziAplikaciju(); return; }
+    const s = e.mreza ? (spremljeno || procitajPodatke(korisnikIzSesije())) : null;
+    if(s){ JA = s.ja; BEZ_VEZE = s.kad; primijeniPodatke(s.d); if(spremljeno) render(); else pokaziAplikaciju(); return; }
     zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
   }
-  pokaziAplikaciju();
+  if(spremljeno) render(); else pokaziAplikaciju();   // već prikazano iz spremljenih: samo osvježi prikaz
 }
 function pokaziAplikaciju(){
   el("prijava").style.display = "none";
@@ -388,6 +392,7 @@ const prvaLozinka = () => !!(JA && JA.mora_promijeniti_lozinku && !BEZ_VEZE);
 function render(){
   osvjeziDan();
   document.body.classList.toggle("prva-loz", prvaLozinka());
+  document.body.classList.toggle("bez-veze", !!BEZ_VEZE);
   if(prvaLozinka()){
     if(document.querySelector(`#view .prva-lozinka[data-za="${CSS.escape(String(JA.id))}"]`)) return;   // već prikazan istom članu: osvježavanje ne briše upisano
     TAB = "ploca"; closeSheet();

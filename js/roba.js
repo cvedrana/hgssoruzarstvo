@@ -124,7 +124,7 @@ function robaKarton(id){
         <p class="hint"><a href="#" onclick="velicineForm(${js(id)});return false">Upiši ili promijeni veličine</a></p></div>
       ${zah.length ? `<div class="blk"><span class="lab">Traži</span>${zahtjeviLista(zah, or, true)}</div>` : ""}
       <div class="blk"><span class="lab">Izdano</span>${izdanoLista(izd, or)}</div>
-      <div class="acts">${or ? `<button class="btn" onclick="izdajRobuForm(${js(id)})">Izdaj robu</button>` : ""}
+      <div class="acts">${or ? `<button class="btn otvara" onclick="izdajRobuForm(${js(id)})">Izdaj robu</button>` : ""}
         <button class="btn alt" onclick="closeSheet()">Zatvori</button></div>
     </div>`);
 }

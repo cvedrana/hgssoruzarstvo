@@ -98,7 +98,7 @@ function obavijestiForm(){
     <p class="sub">${obavSto()}</p>
     ${obavMoze() && OBAV.dozvola === "denied" ? `<div class="note d">Obavijesti su zabranjene u postavkama preglednika. Uključi ih tamo, pa se vrati ovamo.</div>` : ""}
     <div class="acts">${ima ? `<button class="btn" onclick="probnaObavijest()">Pošalji probnu obavijest</button><button class="btn alt" onclick="iskljuciObavijesti()">Isključi na ovom uređaju</button>`
-      : obavMoze() ? `<button class="btn" onclick="ukljuciObavijesti()">Uključi obavijesti</button>` : `<button class="btn" onclick="obavUpute()">Kako uključiti</button>`}
+      : obavMoze() ? `<button class="btn" onclick="ukljuciObavijesti()">Uključi obavijesti</button>` : `<button class="btn otvara" onclick="obavUpute()">Kako uključiti</button>`}
       <button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
 }
 function obavNeSad(){ try{ localStorage.setItem(OBAV_K, String(Date.now())); }catch(e){} render(); }

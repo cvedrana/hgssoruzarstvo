@@ -57,6 +57,19 @@ function korisnikIzSesije(){
   try{ return JSON.parse(atob(SES.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; }catch(e){ return null; }
 }
 function mreznaGreska(){ const e = new Error("Nema veze s poslužiteljem. Provjeri mrežu i pokušaj ponovno."); e.mreza = true; return e; }
+/* Slab signal: zahtjev koji ne stigne na vrijeme prekida se i vodi se kao "nema veze". Čitanje čeka 12 s, spremanje 25 s
+   (ono je možda ipak stiglo do baze, pa poruka kaže da se provjeri prije ponovnog pokušaja). Testovi skraćuju preko CEKANJE. */
+const CEKANJE = Object.assign({citanje: 12000, spremanje: 25000}, window.CEKANJE || {});
+async function dohvatiNaVrijeme(url, opc, spremanje){
+  const kontrola = new AbortController(), sat = setTimeout(() => kontrola.abort(), spremanje ? CEKANJE.spremanje : CEKANJE.citanje);
+  try{ return await fetch(url, Object.assign({}, opc, {signal: kontrola.signal})); }
+  catch(e){
+    if(kontrola.signal.aborted && spremanje){
+      const g = new Error("Veza je prespora pa odgovor nije stigao. Prije ponovnog pokušaja osvježi i provjeri je li se spremilo."); g.mreza = true; throw g; }
+    throw mreznaGreska();
+  }
+  finally{ clearTimeout(sat); }
+}
 function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e; }
 
 function porukaPrijave(t, status){
@@ -119,13 +132,10 @@ function porukaBaze(t, status){
 async function rest(put, opc, ponovi){
   opc = opc || {};
   const tk = await token();
-  let r;
-  try{
-    r = await fetch(BAZA + "/rest/v1/" + put, {
+  const r = await dohvatiNaVrijeme(BAZA + "/rest/v1/" + put, {
       method: opc.method || "GET",
       headers: Object.assign({"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, opc.headers || {}),
-      body: opc.body !== undefined ? JSON.stringify(opc.body) : undefined});
-  }catch(e){ throw mreznaGreska(); }
+      body: opc.body !== undefined ? JSON.stringify(opc.body) : undefined}, (opc.method || "GET") !== "GET");
   if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return rest(put, opc, false); }
   if(r.status === 401) throw nijePrijavljen();
   let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
@@ -136,10 +146,8 @@ const rpc = (ime, arg) => rest("rpc/" + ime, {method: "POST", body: arg || {}});
 /* Poziv Edge Functiona (supabase/functions), s prijavom korisnika. */
 async function funkcija(ime, tijelo, ponovi){
   const tk = await token();
-  let r;
-  try{ r = await fetch(BAZA + "/functions/v1/" + ime, {method: "POST",
-    headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, body: JSON.stringify(tijelo || {})}); }
-  catch(e){ throw mreznaGreska(); }
+  const r = await dohvatiNaVrijeme(BAZA + "/functions/v1/" + ime, {method: "POST",
+    headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, body: JSON.stringify(tijelo || {})}, true);
   if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return funkcija(ime, tijelo, false); }
   let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
   if(!r.ok){ const g = new Error(t && t.message ? t.message : porukaBaze(t, r.status)); g.status = r.status; throw g; }

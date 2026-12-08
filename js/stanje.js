@@ -65,18 +65,28 @@ function procitajPodatke(korisnik){
 }
 function zaboraviPodatke(){ try{ localStorage.removeItem(PODACI_K); }catch(e){} }
 
+/* Učitavanja se preklapaju (pokretanje dok je prikazana spremljena kopija, povratak u aplikaciju, osvježavanje nakon
+   radnje), a na slabom signalu starije može stići posljednje: ono se tada ne primjenjuje, da ne vrati stanje od prije radnje. */
+let UCITAJ_BR = 0, UCITAJ_PRIMIJENJENO = 0;
 async function ucitaj(){
-  let d;
-  try{ d = await dohvatiPodatke(); BEZ_VEZE = 0; spremiPodatke(d); }
+  const br = ++UCITAJ_BR;
+  let d, kad = 0;
+  try{ d = await dohvatiPodatke(); }
   catch(e){
     const s = e.mreza ? procitajPodatke(JA && JA.user_id) : null;
     if(!s) throw e;
-    d = s.d; BEZ_VEZE = s.kad;
+    d = s.d; kad = s.kad;
   }
+  if(br < UCITAJ_PRIMIJENJENO) return;
+  UCITAJ_PRIMIJENJENO = br;
+  BEZ_VEZE = kad;
+  if(!kad) spremiPodatke(d);
   primijeniPodatke(d);
 }
 async function dohvatiPodatke(){
-  const neobavezno = p => p.catch(() => []);   // tablice koje starija baza možda još nema
+  // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
+  // ostaje kakva je bila umjesto da se prepiše praznim popisima
+  const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });
   const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, dog] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
     sve("mjesta", "select=*&order=redoslijed,id"),
@@ -103,7 +113,7 @@ async function dohvatiPodatke(){
   if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
   // blagajna i dežurstva samo za pročelnika i člana s pravom blagajne
   // ako se knjiga ne učita, vrijednost je null (ne prazan popis): aplikacija tada ne nudi upis početnog stanja
-  const ili = p => p.catch(() => null);
+  const ili = p => p.catch(e => { if(e && e.mreza) throw e; return null; });
   const bl = smijeBlagajnu() ? await Promise.all([ili(sve("blagajna", "select=*&order=id")),
     ili(rest("blagajna_popisi?select=*&order=id.desc&limit=30")), ili(sve("dezurstva", "select=*&order=datum.desc,id.desc")),
     pravaOruzara() ? Promise.resolve(null) : neobavezno(rpc("clanovi_za_blagajnu"))]) : null;
@@ -166,6 +176,11 @@ async function radnja(posao, poruka, ostaviList, ponisti){
   const d = window.event && window.event.target, gumb = d && d.closest ? d.closest("button") : null;
   if(gumb) gumb.disabled = true;
   const pusti = () => { RADNJA_TECE = false; if(gumb) gumb.disabled = false; };
+  if(BEZ_VEZE){
+    // možda se veza upravo vratila: provjeri jednom (bez mreže odmah), a ako je nema, ne šalji ništa
+    if(navigator.onLine !== false){ try{ await ucitaj(); }catch(e){} render(); }
+    if(BEZ_VEZE){ pusti(); toast("Nema veze, pa se ništa ne sprema. Upisano ostaje u obrascu. Spremi kad se veza vrati.", "warn", 6000); return false; }
+  }
   try{ await posao(); }
   catch(e){ pusti(); greska(e); osvjezi().catch(() => {}); return false; }
   pusti();
