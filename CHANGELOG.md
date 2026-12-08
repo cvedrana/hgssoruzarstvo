@@ -2,7 +2,7 @@
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 
-- Testovi: 115 provjera pravila i prava u bazi i 20 testova u pregledniku (sve kartice za svaku ulogu, cijeli put zadužnice, unos i uvoz, članovi, rad bez signala). GitHub Actions ih pokreće na svakom pull requestu, a stranica se objavljuje tek kad prođu.
+- Testovi: 140 provjera pravila i prava u bazi, 26 testova u pregledniku i statičke provjere (sve kartice za svaku ulogu, cijeli put zadužnice, unos i uvoz, članovi, rad bez signala). GitHub Actions ih pokreće na svakom pull requestu, a stranica se objavljuje tek kad prođu.
 - Nalaz pregleda "za servis" ili "za rashod" više ne vrijedi kao valjan pregled.
 - Datum se osvježava i kad je aplikacija otvorena preko ponoći.
 - Dodir na obavijest otvara pravu karticu i kad aplikacija nije bila otvorena.
@@ -19,6 +19,7 @@
 - Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a e-poštu i lozinku oružara samo pročelnik ili taj oružar.
 - Probni podaci uključuju se samo u bazi. Unos opreme upozorava dok su uključeni, dijalog za brisanje kaže da se briše cijeli inventar, a brisanje se zapisuje u dnevnik.
 - Dvostruki dodir ne šalje istu radnju dvaput, a ista roba se ne izdaje dvaput. Kad radnja uspije, a osvježavanje ne, aplikacija javlja uspjeh.
+- Dnevnik na kartici Članovi: sva povijest, filtri po osobi, vrsti i datumu, „Učitaj još“ i izvoz za Excel. Bilježe se i brisanja i promjene postavki, a uz izmjenu i staro stanje, pa se vidi što se promijenilo.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

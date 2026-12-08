@@ -24,13 +24,16 @@ concurrency:
 jobs:
   objava:
     # Testovi se pokreću i za pull requestove, pa i za one iz forka, čija se grana također može zvati "main".
-    # Zato objava traži i da je testove pokrenuo push u ovom repozitoriju (testovi/statika/objava.test.mjs).
+    # Zato objava traži i da je testove pokrenuo push u ovom repozitoriju, i to za commit koji je sada
+    # najnoviji na main: ponovno pokrenuti testovi starijeg commita ne smiju vratiti stariju verziju.
+    # Ručno se objavljuje samo s main (testovi/statika/objava.test.mjs).
     if: >-
-      github.event_name == 'workflow_dispatch' || (
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -38,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Složi stranicu
         run: |

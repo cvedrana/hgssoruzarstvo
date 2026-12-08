@@ -38,7 +38,7 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
 | Zahtjev za nabavu opreme | oružar šalje, pročelnik odobrava | ne |
 
-Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje.
+Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
 
 ## Glavni pojmovi
 
@@ -66,7 +66,7 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a e-poštu i lozinku oružara samo pročelnik ili taj oružar.
 - Probni podaci uključuju se samo u bazi, ne iz aplikacije, a njihovo brisanje zapisuje se u dnevnik.
-- Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
+- Svaki unos, izmjena i brisanje zapisuje se u dnevnik s imenom i vremenom, a uz izmjenu i staro stanje.
 
 ## Kako je složena
 

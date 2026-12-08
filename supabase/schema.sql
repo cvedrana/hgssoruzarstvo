@@ -472,21 +472,28 @@ drop trigger if exists oprema_poslije on public.oprema;
 create trigger oprema_poslije after update on public.oprema
   for each row execute function public.oprema_poslije();
 
+-- Dnevnik: svaki unos, izmjena i brisanje, s imenom i vremenom. Uz izmjenu se čuva i staro stanje,
+-- pa se vidi što se promijenilo; uz brisanje samo staro. Izmjena koja ništa ne mijenja ne zapisuje se.
+alter table public.dnevnik add column if not exists staro jsonb;
+create index if not exists dnevnik_kad on public.dnevnik(kad desc);
 create or replace function public.zapisi_dnevnik() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare j jsonb := to_jsonb(new);
+declare n jsonb := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
+        s jsonb := case when tg_op = 'INSERT' then null else to_jsonb(old) end;
+        j jsonb := coalesce(n, s);
 begin
-  insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
-  values (public.ja(), public.moje_ime(), tg_table_name, tg_op, j->>'id', j);
+  if tg_op = 'UPDATE' and n = s then return null; end if;
+  insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo, staro)
+  values (public.ja(), public.moje_ime(), tg_table_name, tg_op, coalesce(j->>'id', j->>'kljuc'), n, s);
   return null;
 end $$;
 do $$
 declare t text;
 begin
   foreach t in array array['clanovi','oprema','pregledi','dogadaji','zaduzenja','potrosno','rokovi','zone','kategorije','mjesta',
-                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi','nabava_plan'] loop
+                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi','nabava_plan','postavke'] loop
     execute format('drop trigger if exists dnevnik_%1$s on public.%1$I', t);
-    execute format('create trigger dnevnik_%1$s after insert or update on public.%1$I
+    execute format('create trigger dnevnik_%1$s after insert or update or delete on public.%1$I
                     for each row execute function public.zapisi_dnevnik()', t);
   end loop;
 end $$;
@@ -1208,6 +1215,9 @@ create policy unos on public.zaduznice_slike for insert to authenticated
 drop policy if exists brisanje on public.zaduznice_slike;
 create policy brisanje on public.zaduznice_slike for delete to authenticated using (public.je_oruzar());
 -- Putanja je uvijek član/zadužnica/vrsta-vrijeme-broj.jpg, kako je slaže aplikacija. Ništa drugo (npr. navodnici).
+drop trigger if exists dnevnik_zaduznice_slike on public.zaduznice_slike;
+create trigger dnevnik_zaduznice_slike after insert or update or delete on public.zaduznice_slike
+  for each row execute function public.zapisi_dnevnik();
 alter table public.zaduznice_slike drop constraint if exists zaduznice_slike_put_oblik;
 alter table public.zaduznice_slike add constraint zaduznice_slike_put_oblik
   check (put ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(uzeto|vraceno)-[0-9]+-[0-9]+\.jpg$');
@@ -1594,7 +1604,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261209'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261210'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
