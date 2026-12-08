@@ -12,6 +12,7 @@
 - Rad bez signala: aplikacija se otvara sa zadnjim podacima s uređaja i jasno kaže od kada su.
 - Obavijesti koje privremeno ne prođu šalju se ponovno (najviše 5 puta).
 - Upozorenje oružaru kad je baza starija od aplikacije.
+- Traka „Probni podaci“ više se ne prikazuje ispod zaglavlja. Probni podaci i dalje se brišu u izborniku.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
 
