@@ -3524,9 +3524,11 @@ async function addItem(sljedeci){
   if(zauzeta){ toast("Oznaka " + zauzeta + " već postoji.", "warn"); return; }
   const pregled = p.psa ? val("f_pregled") : "", pregledao = val("f_pregledao") || (JA ? JA.ime : "");
   try{
-    await upisi("oprema", ids.map(id => Object.assign({id}, p)));
-    if(UNOS_PLAN){ await izmijeni("nabava_plan", "id", UNOS_PLAN, {status: "STIGLO", promijenjeno: iso(0)}).catch(() => {}); UNOS_PLAN = null; }
-    if(pregled) await upisi("pregledi", ids.map(id => ({oprema_id: id, datum: pregled, pregledao, nalaz: "ISPRAVNO", napomena: "Upisano pri unosu."})));
+    /* Jedna radnja u bazi: oprema, prvi pregled i zatvaranje nabave upišu se zajedno ili nikako. */
+    await rpc("unesi_opremu", {p_komadi: ids.map(id => Object.assign({id}, p)),
+      p_pregledi: pregled ? ids.map(id => ({oprema_id: id, datum: pregled, pregledao, nalaz: "ISPRAVNO", napomena: "Upisano pri unosu."})) : [],
+      p_nabava: UNOS_PLAN || null});
+    UNOS_PLAN = null;
     await ucitaj();
     toast(n === 1 ? prva + " je u inventaru." : komada(n) + " u inventaru, " + ids[0] + " do " + ids[n - 1] + ".", "ok");
     if(sljedeci){ el("f_id").value = nextId(p.kat); el("f_ser").value = ""; el("f_n").value = 1; kosTraka(); }
@@ -3660,10 +3662,8 @@ async function provediUvoz(){
   const u = UVOZ; UVOZ = null;
   el("u_ishod").innerHTML = `<div class="note">Uvozim...</div>`;
   try{
-    /* Prvo kompleti i samostalni komadi, zatim sadržaj kompleta. */
-    const prvo = u.oprema.filter(o => !o.komplet), zatim = u.oprema.filter(o => o.komplet);
-    for(const dio of [prvo, zatim]) for(let k = 0; k < dio.length; k += 200) await upisi("oprema", dio.slice(k, k + 200));
-    for(let k = 0; k < u.pregledi.length; k += 200) await upisi("pregledi", u.pregledi.slice(k, k + 200));
+    /* Cijela datoteka u jednoj radnji: ako jedan red ne prođe, ne upisuje se ništa. */
+    await rpc("unesi_opremu", {p_komadi: u.oprema, p_pregledi: u.pregledi});
     await ucitaj(); go("oprema");
     toast("Uvezeno: " + komada(u.oprema.length) + ".", "ok");
   }catch(e){

@@ -28,18 +28,25 @@ select t.ok(t.broj('select * from public.dnevnik') = 0, 'član ne vidi dnevnik')
 select t.ok(t.broj($q$ select * from public.postavke where kljuc = 'tlocrt' $q$) = 1, 'član vidi tlocrt za kartu');
 select t.greska($$ insert into public.oprema(id, kat, naziv, zona) values ('ZB-RAS-099','RAS','X','Z6') $$,
   'row-level security', 'član ne može upisati opremu');
-update public.zaduzenja set status = 'VRACENO';
-reset role;
-select t.ok(not exists (select 1 from public.zaduzenja where status = 'VRACENO'), 'član ne mijenja zaduženja izravno');
-select t.kao('clan@test.hr');
+select t.greska($$ update public.zaduzenja set status = 'VRACENO' $$, 'permission denied', 'član ne mijenja zaduženja izravno');
+select t.ok(t.broj('select * from public.nabava_plan') = 0, 'član ne vidi nabavu');
+select t.ok(t.broj('select * from public.fotografije') = 0, 'član ne vidi fotografije za preslagivanje');
+select t.ok(t.broj($q$ select * from public.postavke where kljuc not in ('tlocrt','probni_podaci') $q$) = 0,
+  'od postavki član vidi samo tlocrt i oznaku probnih podataka');
+select t.greska($$ select public.zaduzi('ZB-RAS-001', public.ja(), public.danas() + 1) $$, 'permission denied',
+  'stare funkcije za jedan komad nisu dostupne');
+select t.greska($$ select public.psa_razlog(o) from public.oprema o limit 1 $$, 'permission denied',
+  'unutarnje funkcije nisu dostupne preko API-ja');
 select t.ok(t.broj($q$ select * from public.clanovi where uloga = 'oruzar' $q$) = 0, 'član ne vidi popis oružara');
 reset role;
 
 -- oružar
 select t.kao('oruzar@test.hr');
 select t.ok(t.broj('select * from public.clanovi') = 5, 'oružar vidi sve članove');
-delete from public.oprema where id = 'ZB-RAS-001';
-select t.ok(t.broj($q$ select * from public.oprema where id = 'ZB-RAS-001' $q$) = 1, 'oprema se ne briše, ni oružar');
+select t.greska($$ delete from public.oprema where id = 'ZB-RAS-001' $$, 'permission denied', 'oprema se ne briše, ni oružar');
+select t.greska($$ delete from public.nabava_plan $$, 'permission denied', 'zahtjev za nabavu se ne briše, nego povlači');
+select t.ok(t.broj('select * from public.nabava_plan') >= 0 and t.broj($q$ select * from public.postavke where kljuc = 'amortizacija_godina' $q$) = 1,
+  'oružar vidi nabavu i sve postavke');
 reset role;
 
 -- uvijek mora ostati aktivan oružar ili pročelnik

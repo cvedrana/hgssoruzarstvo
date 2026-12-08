@@ -8,7 +8,7 @@ insert into public.obavijesti_pretplate (clan_id, endpoint, p256dh, auth) values
 
 select t.kao('clan@test.hr');
 select public.zatrazi_vise(array['ZB-RAS-001','ZB-UZE-001'], public.danas() + 3, 'Vježba');
-select t.ok(t.broj('select * from public.obavijesti_red') = 0, 'član ne čita red obavijesti');
+select t.greska($$ select * from public.obavijesti_red $$, 'permission denied', 'član ne čita red obavijesti');
 select t.greska($$ select public.obavijest(public.ja(), 'x', 'y') $$, 'permission denied', 'član ne može sam slati obavijesti');
 select t.greska($$ select public.spremi_pretplatu('https://zlo.example.com/push', 'k', 'a') $$,
   'nepoznat servis', 'prima se samo poznat push servis');

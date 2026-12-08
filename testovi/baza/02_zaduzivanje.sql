@@ -55,10 +55,10 @@ select t.ok((select status from public.oprema where id = 'ZB-RAS-001') = 'ZADUŽ
 
 -- oružar zaprima povrat, lampa ide na servis
 select t.kao('oruzar@test.hr');
-select public.razduzi(
-  (select id from public.zaduzenja where oprema_id = 'ZB-RAS-001' and status = 'AKTIVNO'), 'ZA SERVIS');
-select public.razduzi(
-  (select id from public.zaduzenja where oprema_id = 'ZB-KPL-001' and status = 'AKTIVNO'), 'ISPRAVNO');
+select public.razduzi_vise(
+  array(select id from public.zaduzenja where oprema_id = 'ZB-RAS-001' and status = 'AKTIVNO'), 'ZA SERVIS');
+select public.razduzi_vise(
+  array(select id from public.zaduzenja where oprema_id = 'ZB-KPL-001' and status = 'AKTIVNO'), 'ISPRAVNO');
 reset role;
 select t.ok((select status from public.oprema where id = 'ZB-RAS-001') = 'NA SERVISU', 'povrat "za servis" šalje komad na servis');
 select t.ok((select status from public.oprema where id = 'ZB-KPL-001') = 'NA STANJU', 'ispravan povrat vraća komad na stanje');

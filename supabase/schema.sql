@@ -1024,6 +1024,55 @@ begin
   end if;
 end $$;
 
+-- ---------- unos i uvoz opreme ----------
+-- Jedna radnja za ručni unos i uvoz iz tablice: oprema, prvi pregledi i (ako je oprema stigla iz nabave)
+-- zatvaranje zahtjeva za nabavu. Sve se upiše ili ništa, pa prekid usred uvoza ne ostavlja pola inventara.
+create or replace function public.unesi_opremu(p_komadi jsonb, p_pregledi jsonb default '[]'::jsonb,
+    p_nabava bigint default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int; v_dupl text;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if jsonb_typeof(p_komadi) is distinct from 'array' or jsonb_array_length(p_komadi) = 0 then
+    raise exception 'Nema opreme za unos.';
+  end if;
+  if jsonb_array_length(p_komadi) > 2000 then raise exception 'Najviše 2000 komada odjednom.'; end if;
+  select string_agg(distinct upper(trim(r.id)), ', ') into v_dupl
+    from jsonb_to_recordset(p_komadi) as r(id text)
+   where exists (select 1 from public.oprema o where o.id = upper(trim(r.id)));
+  if v_dupl is not null then raise exception 'Oznaka % već postoji.', v_dupl; end if;
+
+  -- prvo kompleti i samostalni komadi, zatim sadržaj kompleta
+  for n in 0..1 loop
+    insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
+                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta)
+    select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
+           r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
+           coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
+           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, '')
+      from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
+           zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
+           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text)
+     where (nullif(r.komplet, '') is not null) = (n = 1);
+  end loop;
+
+  insert into public.pregledi (oprema_id, datum, pregledao, nalaz, napomena)
+  select upper(trim(r.oprema_id)), r.datum, coalesce(nullif(trim(r.pregledao), ''), public.moje_ime()),
+         coalesce(r.nalaz, 'ISPRAVNO'), coalesce(r.napomena, '')
+    from jsonb_to_recordset(coalesce(p_pregledi, '[]'::jsonb))
+         as r(oprema_id text, datum date, pregledao text, nalaz text, napomena text);
+  if exists (select 1 from jsonb_to_recordset(coalesce(p_pregledi, '[]'::jsonb)) as r(datum date)
+              where r.datum is null or r.datum > public.danas()) then
+    raise exception 'Datum pregleda ne može biti prazan ni u budućnosti.';
+  end if;
+
+  if p_nabava is not null then
+    update public.nabava_plan set status = 'STIGLO' where id = p_nabava;
+    if not found then raise exception 'Zahtjev za nabavu nije pronađen.'; end if;
+  end if;
+  return jsonb_array_length(p_komadi);
+end $$;
+
 -- ---------- prava pristupa (RLS) ----------
 alter table public.clanovi    enable row level security;
 alter table public.zone       enable row level security;
@@ -1067,6 +1116,16 @@ end $$;
 
 -- zahtjev za nabavu se ne briše, nego povlači (status ODUSTALO)
 drop policy if exists brisanje on public.nabava_plan;
+
+-- Nabava (cijene, poveznice, napomene) i fotografije za preslagivanje su za oružare i pročelnika.
+-- Od postavki član treba samo tlocrt za kartu i oznaku probnih podataka.
+drop policy if exists citanje on public.nabava_plan;
+create policy citanje on public.nabava_plan for select to authenticated using (public.je_oruzar());
+drop policy if exists citanje on public.fotografije;
+create policy citanje on public.fotografije for select to authenticated using (public.je_oruzar());
+drop policy if exists citanje on public.postavke;
+create policy citanje on public.postavke for select to authenticated
+  using (public.je_oruzar() or (public.ja() is not null and kljuc in ('tlocrt', 'probni_podaci')));
 
 -- roba: član vidi svoje izdano i svoje zahtjeve, oružar sve; mijenja se samo kroz funkcije
 drop policy if exists citanje on public.roba_izdano;
@@ -1367,23 +1426,26 @@ begin
 end $$;
 
 -- ---------- dozvole za Data API ----------
-revoke all on all tables in schema public from anon;
+-- Supabase svim tablicama zadano daje sva prava za anon i authenticated. RLS i dalje brani podatke,
+-- ali ovdje se ta prava oduzimaju, pa vrijedi samo ono što je ispod izrijekom dodijeljeno.
+revoke all on all tables in schema public from anon, authenticated;
 grant usage on schema public to authenticated;
 grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema,
       public.pregledi, public.dogadaji, public.postavke to authenticated;
-grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije, public.nabava_plan to authenticated;
+grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije to authenticated;
+grant select, insert, update on public.nabava_plan to authenticated;
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
 grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
 
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
-  public.zatrazi_opremu(text, date, text), public.otkazi_zahtjev(bigint),
-  public.odluci_zahtjev(bigint, boolean, text, date), public.zaduzi(text, uuid, date, text),
-  public.razduzi(bigint, text), public.upisi_pregled(text, date, text, text, text, date, int),
+  public.otkazi_zahtjev(bigint),
+  public.odluci_zahtjev(bigint, boolean, text, date),
+  public.upisi_pregled(text, date, text, text, text, date, int),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
@@ -1395,6 +1457,7 @@ grant execute on function
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
   public.javi_povrat(bigint[], text),
+  public.unesi_opremu(jsonb, jsonb, bigint),
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid)
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
