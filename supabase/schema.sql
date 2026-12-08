@@ -288,6 +288,55 @@ create table if not exists public.dnevnik (
   novo    jsonb
 );
 
+-- ---------- blagajna i dežurstva (tablice) ----------
+-- Blagajnu i dežurstva vodi pročelnik i član kojemu pročelnik da to pravo (npr. blagajnik).
+alter table public.clanovi add column if not exists blagajna boolean not null default false;
+
+-- Knjiga blagajne. Iznosi su u centima. Ništa se ne briše ni ne mijenja: pogreška se ispravlja stornom.
+-- promjena je učinak na stanje gotovine (+ ulaz, − izlaz, 0 obračun i zaključenje predujma); stanje je zbroj promjena.
+create table if not exists public.blagajna (
+  id          bigint generated always as identity primary key,
+  vrsta       text not null check (vrsta in ('POCETNO','UPLATA','TROSAK','PREDUJAM','POVRAT','NADOKNADA',
+                                             'OBRACUN','ZAKLJUCENJE','KOREKCIJA','STORNO')),
+  iznos       bigint not null default 0 check (iznos >= 0 and iznos <= 100000000),
+  promjena    bigint not null default 0,
+  clan_id     uuid references public.clanovi(id),
+  predujam_id bigint references public.blagajna(id),
+  potroseno   bigint check (potroseno is null or (potroseno >= 0 and potroseno <= 100000000)),
+  storno_od   bigint unique references public.blagajna(id),
+  opis        text not null default '',
+  datum       date not null,
+  upisao      text not null default '',
+  upisano     timestamptz not null default now()
+);
+create index if not exists blagajna_predujam on public.blagajna(predujam_id);
+
+-- Fizički popis gotovine: koliko bi trebalo biti, koliko je izbrojeno i (ako je upisana) korekcija stanja.
+create table if not exists public.blagajna_popisi (
+  id          bigint generated always as identity primary key,
+  ocekivano   bigint not null,
+  stvarno     bigint not null check (stvarno >= 0),
+  razlika     bigint generated always as (stvarno - ocekivano) stored,
+  korekcija_id bigint references public.blagajna(id),
+  opis        text not null default '',
+  upisao      text not null default '',
+  upisano     timestamptz not null default now()
+);
+
+-- Dežurstva: datum, naziv, sudionici, trošak i je li plaćeno (datum plaćanja upisuje baza).
+create table if not exists public.dezurstva (
+  id          bigint generated always as identity primary key,
+  datum       date not null,
+  naziv       text not null check (length(trim(naziv)) > 0),
+  sudionici   text not null default '',
+  trosak      numeric(10,2) not null default 0 check (trosak >= 0),
+  napomena    text not null default '',
+  placeno     boolean not null default false,
+  placeno_dana date,
+  upisao      text not null default '',
+  upisano     timestamptz not null default now()
+);
+
 -- ---------- pomoćne funkcije ----------
 create or replace function public.danas() returns date
 language sql stable as $$ select (now() at time zone 'Europe/Zagreb')::date $$;
@@ -302,6 +351,11 @@ $$ select exists (select 1 from public.clanovi
                   where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) $$;
 
 -- Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu.
+-- Smije li prijavljeni voditi blagajnu i dežurstva (pročelnik ili član s pravom blagajne).
+create or replace function public.smije_blagajnu() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and (uloga = 'procelnik' or blagajna)) $$;
+
 create or replace function public.je_procelnik() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and uloga = 'procelnik') $$;
@@ -436,8 +490,10 @@ begin
   v_ja := public.ja();
   if tg_op = 'INSERT' then
     if new.uloga = 'procelnik' then raise exception 'Ulogu pročelnika može dati samo pročelnik.'; end if;
+    if new.blagajna then raise exception 'Pravo na blagajnu daje pročelnik.'; end if;
     return new;
   end if;
+  if new.blagajna is distinct from old.blagajna then raise exception 'Pravo na blagajnu daje pročelnik.'; end if;
   -- prva prijava: samo moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
   if coalesce(current_setting('oruzarna.prva_prijava', true), '') = '1'
      and old.user_id is null and new.user_id = auth.uid() and new.email = old.email
@@ -579,7 +635,8 @@ do $$
 declare t text;
 begin
   foreach t in array array['clanovi','oprema','pregledi','dogadaji','zaduzenja','potrosno','rokovi','zone','kategorije','mjesta',
-                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi','nabava_plan','postavke'] loop
+                           'vrste','roba_artikli','roba_zaliha','roba_izdano','roba_zahtjevi','nabava_plan','postavke',
+                           'blagajna','blagajna_popisi','dezurstva'] loop
     execute format('drop trigger if exists dnevnik_%1$s on public.%1$I', t);
     execute format('create trigger dnevnik_%1$s after insert or update or delete on public.%1$I
                     for each row execute function public.zapisi_dnevnik()', t);
@@ -1352,8 +1409,202 @@ begin
   perform set_config('oruzarna.rpc', '', true);
 end $$;
 
+-- ---------- blagajna i dežurstva (radnje) ----------
+-- Stanje gotovine je zbroj svih promjena. Članu bez prava na blagajnu funkcija vraća null.
+create or replace function public.blagajna_stanje() returns bigint
+language sql stable security definer set search_path = public as
+$$ select case when public.smije_blagajnu() then (select coalesce(sum(promjena), 0)::bigint from public.blagajna) end $$;
+
+-- Stanje predujma: izdano, vraćeno, nadoknađeno, zadnje upisano potrošeno, je li zaključen i razlika
+-- (više od nule: član još treba vratiti gotovinu; manje od nule: stanica duguje članu). Stornirani upisi se ne broje.
+create or replace function public.predujam_stanje(p_id bigint)
+returns table(izdano bigint, vraceno bigint, nadoknadjeno bigint, potroseno bigint, zakljucen boolean, razlika bigint)
+language sql stable security definer set search_path = public as $$
+  with v as (select b.* from public.blagajna b
+              where b.predujam_id = p_id and b.vrsta <> 'STORNO'
+                and not exists (select 1 from public.blagajna s where s.storno_od = b.id)),
+       z as (select coalesce((select sum(iznos) from v where vrsta = 'POVRAT'), 0)::bigint as vraceno,
+                    coalesce((select sum(iznos) from v where vrsta = 'NADOKNADA'), 0)::bigint as nadoknadjeno,
+                    (select potroseno from v where vrsta in ('OBRACUN', 'ZAKLJUCENJE') order by id desc limit 1) as potroseno,
+                    exists (select 1 from v where vrsta = 'ZAKLJUCENJE') as zakljucen)
+  select p.iznos, z.vraceno, z.nadoknadjeno, z.potroseno, z.zakljucen,
+         (p.iznos + z.nadoknadjeno - z.vraceno - coalesce(z.potroseno, 0))::bigint
+    from public.blagajna p, z
+   where p.id = p_id and p.vrsta = 'PREDUJAM' and public.smije_blagajnu()
+$$;
+
+-- Upis u blagajnu: početno stanje, uplata, trošak, predujam članu te povrat, nadoknada, obračun i zaključenje predujma.
+-- Stanje gotovine nikad ne pada ispod nule. Predujam kojemu se poklope gotovina i potrošeno zaključuje se sam.
+create or replace function public.blagajna_upis(p_vrsta text, p_iznos bigint, p_datum date default null, p_opis text default '',
+    p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_opis text := coalesce(trim(p_opis), ''); v_datum date := coalesce(p_datum, public.danas());
+        v_promjena bigint; v_id bigint; p public.blagajna; st record; v_clan uuid := p_clan; v_potr bigint;
+        v_ime text := coalesce(public.moje_ime(), '');
+begin
+  if not public.smije_blagajnu() then raise exception 'Blagajnu vodi pročelnik ili član kojemu je pročelnik dao to pravo.'; end if;
+  perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
+  if p_vrsta is null or p_vrsta not in ('POCETNO','UPLATA','TROSAK','PREDUJAM','POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then
+    raise exception 'Nepoznata vrsta upisa u blagajnu.';
+  end if;
+  if v_datum > public.danas() then raise exception 'Datum ne može biti u budućnosti.'; end if;
+  p_iznos := coalesce(p_iznos, 0);
+  if p_iznos < 0 or p_iznos > 100000000 then raise exception 'Iznos nije ispravan.'; end if;
+  if p_vrsta in ('OBRACUN', 'ZAKLJUCENJE') then p_iznos := 0;
+  elsif p_vrsta <> 'POCETNO' and p_iznos = 0 then raise exception 'Upiši iznos veći od nule.'; end if;
+  if p_vrsta = 'POCETNO' and exists (select 1 from public.blagajna) then raise exception 'Početno stanje je već upisano.'; end if;
+  if p_vrsta <> 'POCETNO' and not exists (select 1 from public.blagajna) then raise exception 'Prvo upiši početno stanje blagajne.'; end if;
+  if p_vrsta = 'TROSAK' and v_opis = '' then raise exception 'Upiši za što je trošak.'; end if;
+  if p_vrsta = 'PREDUJAM' then
+    if not exists (select 1 from public.clanovi where id = p_clan and aktivan) then raise exception 'Odaberi člana kojemu se daje predujam.'; end if;
+  elsif p_vrsta in ('POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then
+    select * into p from public.blagajna b where b.id = p_predujam and b.vrsta = 'PREDUJAM'
+       and not exists (select 1 from public.blagajna s where s.storno_od = b.id);
+    if not found then raise exception 'Predujam nije pronađen.'; end if;
+    select * into st from public.predujam_stanje(p.id);
+    if st.zakljucen then raise exception 'Predujam je već zaključen.'; end if;
+    v_clan := p.clan_id;
+    if p_vrsta in ('OBRACUN','ZAKLJUCENJE') then
+      v_potr := coalesce(p_potroseno, st.potroseno);
+      if v_potr is null or v_potr < 0 or v_potr > 100000000 then raise exception 'Upiši koliko je stvarno potrošeno.'; end if;
+      if p_vrsta = 'ZAKLJUCENJE' and v_opis = '' and p.iznos + st.nadoknadjeno - st.vraceno - v_potr <> 0 then
+        raise exception 'Predujam se zaključuje s razlikom. Obrazloži je.';
+      end if;
+    end if;
+  else
+    v_clan := null;
+  end if;
+  v_promjena := case when p_vrsta in ('POCETNO','UPLATA','POVRAT') then p_iznos
+                     when p_vrsta in ('TROSAK','PREDUJAM','NADOKNADA') then -p_iznos else 0 end;
+  if (select coalesce(sum(promjena), 0) from public.blagajna) + v_promjena < 0 then
+    raise exception 'U blagajni nema toliko gotovine.';
+  end if;
+  insert into public.blagajna (vrsta, iznos, promjena, clan_id, predujam_id, potroseno, opis, datum, upisao)
+  values (p_vrsta, p_iznos, v_promjena, v_clan,
+          case when p_vrsta in ('POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then p.id end, v_potr, v_opis, v_datum, v_ime)
+  returning id into v_id;
+  if p_vrsta in ('POVRAT','NADOKNADA','OBRACUN') then
+    select * into st from public.predujam_stanje(p.id);
+    if st.potroseno is not null and st.razlika = 0 then
+      insert into public.blagajna (vrsta, iznos, promjena, clan_id, predujam_id, potroseno, opis, datum, upisao)
+      values ('ZAKLJUCENJE', 0, 0, v_clan, p.id, st.potroseno, 'Zaključen sam: gotovina i računi se poklapaju.', v_datum, v_ime);
+    end if;
+  end if;
+  return v_id;
+end $$;
+
+-- Korekcija stanja (+ ili −), uvijek s razlogom.
+create or replace function public.blagajna_korekcija(p_promjena bigint, p_opis text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_id bigint;
+begin
+  if not public.smije_blagajnu() then raise exception 'Blagajnu vodi pročelnik ili član kojemu je pročelnik dao to pravo.'; end if;
+  perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
+  if p_promjena is null or p_promjena = 0 or abs(p_promjena) > 100000000 then raise exception 'Upiši iznos korekcije.'; end if;
+  if coalesce(trim(p_opis), '') = '' then raise exception 'Upiši razlog korekcije.'; end if;
+  if (select coalesce(sum(promjena), 0) from public.blagajna) + p_promjena < 0 then
+    raise exception 'Korekcija bi stanje blagajne spustila ispod nule.';
+  end if;
+  insert into public.blagajna (vrsta, iznos, promjena, opis, datum, upisao)
+  values ('KOREKCIJA', abs(p_promjena), p_promjena, trim(p_opis), public.danas(), coalesce(public.moje_ime(), ''))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Storno: pogrešan upis poništava se novim, suprotnim upisom s razlogom. Ništa se ne briše.
+create or replace function public.blagajna_storno(p_id bigint, p_opis text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare b public.blagajna; v_id bigint;
+begin
+  if not public.smije_blagajnu() then raise exception 'Blagajnu vodi pročelnik ili član kojemu je pročelnik dao to pravo.'; end if;
+  perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
+  if coalesce(trim(p_opis), '') = '' then raise exception 'Upiši zašto se upis stornira.'; end if;
+  select * into b from public.blagajna where id = p_id;
+  if not found then raise exception 'Upis nije pronađen.'; end if;
+  if b.vrsta = 'STORNO' then raise exception 'Storno se ne stornira. Ako treba, upiši novi upis.'; end if;
+  if exists (select 1 from public.blagajna where storno_od = b.id) then raise exception 'Ovaj upis je već storniran.'; end if;
+  if b.vrsta = 'PREDUJAM' and exists (select 1 from public.blagajna x where x.predujam_id = b.id and x.vrsta <> 'STORNO'
+                                        and not exists (select 1 from public.blagajna s where s.storno_od = x.id)) then
+    raise exception 'Prvo storniraj povrate, nadoknade, obračune i zaključenje ovog predujma.';
+  end if;
+  if b.vrsta in ('POVRAT','NADOKNADA','OBRACUN') and (select zakljucen from public.predujam_stanje(b.predujam_id)) then
+    raise exception 'Predujam je zaključen. Prvo storniraj zaključenje.';
+  end if;
+  if (select coalesce(sum(promjena), 0) from public.blagajna) - b.promjena < 0 then
+    raise exception 'Storno bi stanje blagajne spustio ispod nule.';
+  end if;
+  insert into public.blagajna (vrsta, iznos, promjena, clan_id, storno_od, opis, datum, upisao)
+  values ('STORNO', abs(b.promjena), -b.promjena, b.clan_id, b.id, trim(p_opis), public.danas(), coalesce(public.moje_ime(), ''))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Fizički popis gotovine. Razlika se obrazlaže; po želji se odmah upiše i korekcija stanja.
+create or replace function public.blagajna_popis(p_stvarno bigint, p_korekcija boolean default true, p_opis text default '')
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_ocek bigint; v_kor bigint; v_id bigint; v_opis text := coalesce(trim(p_opis), '');
+begin
+  if not public.smije_blagajnu() then raise exception 'Blagajnu vodi pročelnik ili član kojemu je pročelnik dao to pravo.'; end if;
+  perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
+  if p_stvarno is null or p_stvarno < 0 or p_stvarno > 100000000 then raise exception 'Upiši koliko je gotovine izbrojeno.'; end if;
+  v_ocek := (select coalesce(sum(promjena), 0) from public.blagajna);
+  if p_stvarno <> v_ocek and v_opis = '' then raise exception 'Obrazloži razliku između izbrojenog i stanja u knjizi.'; end if;
+  if p_stvarno <> v_ocek and coalesce(p_korekcija, true) then
+    insert into public.blagajna (vrsta, iznos, promjena, opis, datum, upisao)
+    values ('KOREKCIJA', abs(p_stvarno - v_ocek), p_stvarno - v_ocek, 'Popis gotovine: ' || v_opis, public.danas(), coalesce(public.moje_ime(), ''))
+    returning id into v_kor;
+  end if;
+  insert into public.blagajna_popisi (ocekivano, stvarno, korekcija_id, opis, upisao)
+  values (v_ocek, p_stvarno, v_kor, v_opis, coalesce(public.moje_ime(), ''))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Imena članova za blagajnu (predujam, dežurstva): blagajnik koji nije oružar inače vidi samo sebe.
+create or replace function public.clanovi_za_blagajnu() returns table(id uuid, ime text, aktivan boolean)
+language sql stable security definer set search_path = public as
+$$ select c.id, c.ime, c.aktivan from public.clanovi c where public.smije_blagajnu() order by c.ime $$;
+
+-- Blagajna se ne mijenja izravno, samo kroz funkcije iznad (i to bez brisanja).
+create or replace function public.blagajna_zakljucana() returns trigger language plpgsql as $$
+begin
+  raise exception 'Upis u blagajnu se ne mijenja ni ne briše. Pogrešan upis storniraj.';
+end $$;
+drop trigger if exists blagajna_zakljucana on public.blagajna;
+create trigger blagajna_zakljucana before update or delete on public.blagajna
+  for each row execute function public.blagajna_zakljucana();
+
+-- Dežurstva: tko je upisao i kada ne mijenja se; datum plaćanja upisuje se kad se označi plaćeno.
+create or replace function public.dezurstva_prije() returns trigger language plpgsql as $$
+begin
+  new.naziv := trim(new.naziv); new.sudionici := trim(coalesce(new.sudionici, '')); new.napomena := trim(coalesce(new.napomena, ''));
+  if tg_op = 'INSERT' then new.upisao := coalesce(public.moje_ime(), ''); new.upisano := now();
+  else new.upisao := old.upisao; new.upisano := old.upisano; end if;
+  if not new.placeno then new.placeno_dana := null;
+  elsif tg_op = 'INSERT' or not old.placeno then new.placeno_dana := coalesce(new.placeno_dana, public.danas());
+  else new.placeno_dana := coalesce(new.placeno_dana, old.placeno_dana); end if;
+  if new.placeno_dana > public.danas() then raise exception 'Datum plaćanja ne može biti u budućnosti.'; end if;
+  return new;
+end $$;
+drop trigger if exists dezurstva_prije on public.dezurstva;
+create trigger dezurstva_prije before insert or update on public.dezurstva
+  for each row execute function public.dezurstva_prije();
+
 -- ---------- prava pristupa (RLS) ----------
 alter table public.clanovi    enable row level security;
+alter table public.blagajna   enable row level security;
+alter table public.blagajna_popisi enable row level security;
+alter table public.dezurstva  enable row level security;
+drop policy if exists citanje on public.blagajna;
+create policy citanje on public.blagajna for select to authenticated using (public.smije_blagajnu());
+drop policy if exists citanje on public.blagajna_popisi;
+create policy citanje on public.blagajna_popisi for select to authenticated using (public.smije_blagajnu());
+drop policy if exists citanje on public.dezurstva;
+create policy citanje on public.dezurstva for select to authenticated using (public.smije_blagajnu());
+drop policy if exists unos on public.dezurstva;
+create policy unos on public.dezurstva for insert to authenticated with check (public.smije_blagajnu());
+drop policy if exists izmjena on public.dezurstva;
+create policy izmjena on public.dezurstva for update to authenticated using (public.smije_blagajnu()) with check (public.smije_blagajnu());
 alter table public.zone       enable row level security;
 alter table public.kategorije enable row level security;
 alter table public.oprema     enable row level security;
@@ -1766,6 +2017,8 @@ grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
 grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
+grant select on public.blagajna, public.blagajna_popisi to authenticated;   -- pišu se samo kroz funkcije
+grant select, insert, update on public.dezurstva to authenticated;
 
 -- Servis je obavljen: novi rok sljedećeg servisa i zapis u povijest komada.
 -- Komad koji je bio na servisu vraća se na mjesto, a sigurnosna oprema prvo na pregled.
@@ -1817,7 +2070,10 @@ grant execute on function
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
   public.javi_povrat(bigint[], text),
   public.unesi_opremu(jsonb, jsonb, bigint),
-  public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid)
+  public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid),
+  public.smije_blagajnu(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
+  public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
+  public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text)
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
@@ -1884,7 +2140,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261220'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261221'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

@@ -136,6 +136,7 @@ export async function obradi(zahtjev, okolina) {
 
   // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.
   const polja = { ime: String(c.ime).trim(), email, uloga: c.uloga || 'clan', aktivan: c.aktivan !== false, spol: c.spol || null };
+  if (typeof c.blagajna === 'boolean') polja.blagajna = c.blagajna;   // pravo na blagajnu daje samo pročelnik (provjerava baza)
   // Lozinku koju oružar postavi drugome član pri prvoj prijavi zamjenjuje svojom. Oznaku ovdje samo postavljamo;
   // briše je baza tek nakon stvarne promjene lozinke (korak 0).
   if (lozinka && !(ja && cilj && ja.id === cilj.id)) polja.mora_promijeniti_lozinku = true;

@@ -346,6 +346,9 @@ function render(){
     ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
     ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0], ["izvjestaji", "Izvještaji", 0]);
   if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
+  // Blagajna i dežurstva: pročelnik i član kojemu je pročelnik dao pravo (i kad nije oružar)
+  if(smijeBlagajnu()) tabs.push(["blagajna", "Blagajna", blPredujmovi().filter(x => !x.s.zakljucen).length],
+    ["dezurstva", "Dežurstva", BLAG.dez.filter(d => !d.placeno).length]);
   // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.
   const dio = {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
   if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
@@ -370,7 +373,8 @@ function render(){
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
     Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "");
   const views = new Map([["ploca", vPloca], ["oprema", vOprema], ["karta", vKarta], ["zaduznice", vZad], ["pregledi", vPregledi], ["nabava", vNabava],
-    ["naljepnice", vNaljepnice], ["novo", vNovo], ["clanovi", vClanovi], ["vrijednost", vVrijednost], ["izvjestaji", vIzvjestaji], ["preslagivanje", vPreslagivanje], ["roba", vRoba]]);
+    ["naljepnice", vNaljepnice], ["novo", vNovo], ["clanovi", vClanovi], ["vrijednost", vVrijednost], ["izvjestaji", vIzvjestaji], ["preslagivanje", vPreslagivanje], ["roba", vRoba],
+    ["blagajna", vBlagajna], ["dezurstva", vDezurstva]]);
   const viewFn = views.has(TAB) ? views.get(TAB) : null;
   el("view").innerHTML = typeof viewFn === "function" ? viewFn() : vPloca();
   ukrasi();

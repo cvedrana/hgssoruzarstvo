@@ -1,0 +1,113 @@
+import { test, expect } from '@playwright/test';
+import { prijavi, otvori, pratiGreske, poruka, LOZINKA } from './pomoc.mjs';
+
+// Blagajna (korak 15 plana): početno stanje, uplata, trošak, predujam s obračunom i povratom, storno, popis gotovine
+// i izvoz. Vodi je pročelnik ili član kojemu pročelnik da pravo; oružar i član bez prava je ne vide.
+const stanje = (page) => page.locator('.kpi').filter({ hasText: 'Stanje gotovine' }).locator('.val');
+const list = (page) => page.locator('#sheet');
+
+test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storno i popis gotovine', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'procelnik@test.hr');
+  await otvori(page, 'Blagajna');
+  await page.locator('#bl_iznos').fill('200,00');
+  await page.getByRole('button', { name: 'Upiši početno stanje' }).click();
+  await expect(stanje(page)).toHaveText('200,00 €');
+
+  await page.locator('#view').getByRole('button', { name: 'Uplata' }).click();
+  await list(page).locator('#bl_iznos').fill('50');
+  await expect(list(page).locator('#bl_spremi')).toHaveText('Upiši uplatu · 50,00 €');
+  await list(page).locator('#bl_spremi').click();
+  await expect(stanje(page)).toHaveText('250,00 €');
+
+  await page.locator('#view').getByRole('button', { name: 'Trošak' }).click();
+  await list(page).locator('#bl_iznos').fill('30');
+  await list(page).locator('#bl_spremi').click();
+  await expect(poruka(page)).toContainText('Upiši za što je trošak.');
+  await list(page).locator('#bl_opis').fill('Gorivo za vozilo');
+  await list(page).locator('#bl_spremi').click();
+  await expect(stanje(page)).toHaveText('220,00 €');
+
+  await page.locator('#view').getByRole('button', { name: 'Predujam članu' }).click();
+  await list(page).locator('#bl_iznos').fill('100');
+  await list(page).locator('#bl_clan_f').selectOption({ label: 'Ana Članica' });
+  await expect(list(page).locator('#bl_spremi')).toHaveText('Daj predujam · 100,00 € · Ana Članica');
+  await list(page).locator('#bl_spremi').click();
+  await expect(stanje(page)).toHaveText('120,00 €');
+  const predujam = page.locator('.bl-pred').filter({ hasText: 'Ana Članica' });
+  await expect(predujam).toContainText('Čeka obračun računa.');
+
+  // obračun: potrošeno 80 od 100, pa član vraća 20; nakon povrata predujam se zaključi sam
+  await predujam.getByRole('button', { name: 'Obračun' }).click();
+  await list(page).locator('#bl_iznos').fill('80');
+  await expect(list(page).locator('#bl_razlika')).toContainText('Član treba vratiti 20,00 €.');
+  await list(page).locator('#bl_spremi').click();
+  await expect(predujam).toContainText('Član treba vratiti 20,00 €.');
+  await predujam.getByRole('button', { name: 'Vraćeno' }).click();
+  await expect(list(page).locator('#bl_iznos')).toHaveValue('20,00');
+  await expect(list(page).locator('#bl_razlika')).toContainText('Predujam se zaključuje.');
+  await list(page).locator('#bl_spremi').click();
+  await expect(page.locator('.bl-pred')).toHaveCount(0);
+  await expect(stanje(page)).toHaveText('140,00 €');
+  await expect(page.locator('#view table')).toContainText('Zaključen predujam');
+
+  // storno uplate: suprotan upis, izvorni ostaje označen
+  await page.locator('#view tr').filter({ hasText: 'Uplata' }).getByRole('button', { name: 'Storno' }).click();
+  await list(page).getByRole('button', { name: /^Storniraj/ }).click();
+  await expect(poruka(page)).toContainText('Upiši zašto se upis stornira.');
+  await list(page).locator('#bl_opis').fill('Upisano dvaput');
+  await list(page).getByRole('button', { name: 'Storniraj · 50,00 €' }).click();
+  await expect(stanje(page)).toHaveText('90,00 €');
+  await expect(page.locator('#view tbody tr').filter({ hasText: 'stornirano' })).toContainText('Uplata');
+
+  // popis gotovine s razlikom: obrazloženje je obavezno, a korekcija izjednači knjigu s izbrojenim
+  await page.locator('#view').getByRole('button', { name: 'Popis gotovine' }).click();
+  await list(page).locator('#bl_iznos').fill('95');
+  await expect(list(page).locator('#bl_razlika')).toContainText('Razlika +5,00 €');
+  await list(page).locator('#bl_spremi').click();
+  await expect(poruka(page)).toContainText('Obrazloži razliku');
+  await list(page).locator('#bl_opis').fill('Kovanice u drugoj kutiji');
+  await list(page).locator('#bl_spremi').click();
+  await expect(stanje(page)).toHaveText('95,00 €');
+  await expect(page.locator('.kpi').filter({ hasText: 'Zadnji popis gotovine' })).toContainText('razlika +5,00 €');
+
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvoz u tablicu' }).click()]);
+  expect(d.suggestedFilename()).toMatch(/^blagajna-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  expect(greske).toEqual([]);
+});
+
+test('oružar i član bez prava ne vide blagajnu; pročelnik daje pravo članu', async ({ page }) => {
+  const greske = pratiGreske(page);
+  const kao = async (email) => {
+    if (await page.locator('#app').isVisible()) await page.evaluate(() => odjavaSad());
+    await prijavi(page, email);
+  };
+  for (const email of ['clan@test.hr', 'oruzar@test.hr']) {
+    await kao(email);
+    await page.locator('#tabbar').getByRole('button', { name: /^Više/ }).click();
+    await expect(list(page).getByRole('button', { name: /^Blagajna/ })).toHaveCount(0);
+    await expect(list(page).getByRole('button', { name: /^Dežurstva/ })).toHaveCount(0);
+    await list(page).locator('button.x').first().click();
+  }
+  // oružar u obrascu člana ne vidi pravo na blagajnu
+  await otvori(page, 'Članovi');
+  await page.locator('#view tr').filter({ hasText: 'Ana Članica' }).getByRole('button', { name: 'Uredi' }).click();
+  await expect(list(page).locator('#c_blag')).toHaveCount(0);
+  await list(page).locator('button.x').first().click();
+
+  await kao('procelnik@test.hr');
+  await otvori(page, 'Članovi');
+  await page.locator('#view tr').filter({ hasText: 'Ana Članica' }).getByRole('button', { name: 'Uredi' }).click();
+  await list(page).locator('#c_blag').check();
+  await list(page).getByRole('button', { name: 'Spremi' }).click();
+  await expect(page.locator('#view tr').filter({ hasText: 'Ana Članica' })).toContainText('blagajna');
+
+  await page.evaluate(() => odjavaSad());
+  await page.locator('#p_email').fill('clan@test.hr');
+  await page.locator('#p_loz').fill(LOZINKA);
+  await page.locator('#p_gumb').click();
+  await expect(page.locator('#app')).toBeVisible();
+  await otvori(page, 'Blagajna');
+  await expect(stanje(page)).toBeVisible();
+  expect(greske).toEqual([]);
+});

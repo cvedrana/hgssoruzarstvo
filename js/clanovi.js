@@ -10,7 +10,7 @@ function vClanovi(){
       <button class="btn sm" onclick="clanForm()">Dodaj člana</button></div>
     <table><thead><tr><th>Ime</th><th>E-pošta</th><th>Uloga</th><th class="num">Zaduženo</th><th>Status</th><th></th></tr></thead><tbody>
     ${CL.map(c => `<tr class="click" onclick="clanKarton(${js(c.id)})"><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
-      <td>${ULOGE[c.uloga] || "član"}</td><td class="num">${poC[c.id] || 0}</td>
+      <td>${ULOGE[c.uloga] || "član"}${c.blagajna && c.uloga !== "procelnik" ? " · blagajna" : ""}</td><td class="num">${poC[c.id] || 0}</td>
       <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "Isključen" : c.user_id ? "Aktivan" : "Još bez prijave"}</span></td>
       <td style="text-align:right"><button class="btn sm alt" onclick="event.stopPropagation();clanForm(${js(c.id)})">Uredi</button></td></tr>`).join("")}
     </tbody></table>
@@ -48,6 +48,8 @@ function clanForm(id){
         <option value="M" ${c && c.spol === "M" ? "selected" : ""}>Muški</option>
         <option value="Z" ${c && c.spol === "Z" ? "selected" : ""}>Ženski</option></select>
         <div class="hint">Aplikacija prema tome piše uzeo ili uzela.</div></div>
+      ${jeProcelnik() ? `<div class="f full"><label class="cb"><input type="checkbox" id="c_blag" ${c && c.blagajna ? "checked" : ""}>
+        <span>Vodi blagajnu i dežurstva<small>Pročelnik ih vodi uvijek. Ovo pravo daje samo pročelnik.</small></span></label></div>` : ""}
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt">
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
@@ -65,6 +67,7 @@ function clanForm(id){
 }
 function spremiClana(id){
   const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da", spol: val("c_spol") || null};
+  if(el("c_blag")) p.blagajna = el("c_blag").checked;   // polje vidi samo pročelnik; baza to i provjerava
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
   if(!p.ime || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ toast("Upiši ime i ispravnu adresu e-pošte.", "warn"); return; }
   if(loz && loz.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
@@ -82,7 +85,8 @@ function spremiClana(id){
 const DN_VRSTE = {oprema: "oprema", zaduzenja: "zaduženje", pregledi: "pregled", dogadaji: "događaj", potrosno: "potrošno",
   rokovi: "rok", clanovi: "član", zone: "zona", kategorije: "kategorija", mjesta: "mjesto", vrste: "vrsta spašavanja",
   roba_artikli: "artikl robe", roba_zaliha: "zaliha robe", roba_izdano: "izdana roba", roba_zahtjevi: "zahtjev za robu",
-  nabava_plan: "nabava", postavke: "postavka", zaduznice_slike: "fotografija uz zadužnicu"};
+  nabava_plan: "nabava", postavke: "postavka", zaduznice_slike: "fotografija uz zadužnicu",
+  blagajna: "blagajna", blagajna_popisi: "popis gotovine", dezurstva: "dežurstvo"};
 const DN_RADNJE = {INSERT: "novo", UPDATE: "izmjena", DELETE: "brisanje"};
 const DN_KORAK = 100;
 /* Stanje prikaza ostaje i kad se kartica ponovno nacrta (npr. nakon povratka u aplikaciju). */
