@@ -7,7 +7,7 @@ function primijeniIzgled(){
   const i = izgled(), svijetli = i === "svijetli" || (i === "sustav" && matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.tema = svijetli ? "svijetla" : "tamna";
   const m = document.querySelector('meta[name="theme-color"]');
-  if(m) m.content = svijetli ? "#F2F4EF" : "#101713";
+  if(m) m.content = svijetli ? "#E3E9E0" : "#0A0F0C";   // boja neba iza zaglavlja
 }
 function postaviIzgled(i){ try{ localStorage.setItem("oruzarna_izgled", i); }catch(e){} primijeniIzgled(); }
 /* Gumb u izborniku: mijenja izgled i oznaku na gumbima, bez ponovnog crtanja izbornika. */

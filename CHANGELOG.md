@@ -122,6 +122,11 @@
   - Crtež je jednom, u zaglavlju, oko oznake „▲ Ivanščica 1060 m“, s vrhom iza oznake.
   - Rubovi se blago gube umjesto da ih reže okvir.
   - Na Početnoj i na Preslagivanju više ga nema, a na prijavi je cijeli.
+- Novi izgled „Greben“ umjesto izohipsi:
+  - Zaglavlje i izbornik su na tamnijem nebu, a na dnu je jedan obris planine, od ruba do ruba zaslona. Obris je boje stranice, pa planina prelazi u stranicu.
+  - Nema više izohipsi ni oznake „▲ Ivanščica 1060 m“.
+  - Isti obris je na dnu zaslona za prijavu.
+  - Brojke na pločicama su veće.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
