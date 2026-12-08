@@ -40,28 +40,35 @@ const val = id => { const e = el(id); return e ? String(e.value).trim() : ""; };
 /* ---------- sesija ---------- */
 const SES_K = "oruzarna_sesija_v1", OTV_K = "oruzarna_otvori_v1";
 let SES = null;
-function ucitajSes(){ try{ SES = JSON.parse(localStorage.getItem(SES_K) || "null"); }catch(e){ SES = null; } }
+/* Prijava spremljena na uređaju; null kad je nema. Ista je za sve kartice aplikacije u ovom pregledniku. */
+function procitajSes(){ try{ return JSON.parse(localStorage.getItem(SES_K) || "null"); }catch(e){ return null; } }
+function ucitajSes(){ SES = procitajSes(); }
 function spremiSes(s){
   SES = s;
   try{ if(s) localStorage.setItem(SES_K, JSON.stringify(s)); else localStorage.removeItem(SES_K); }catch(e){}
 }
 function izOdgovora(t){
+  // istek po satu ovog uređaja (expires_in): sat koji kasni ili žuri ne skraćuje prijavu ni ne tjera na stalno osvježavanje
+  const za = Number(t.expires_in), sad = Math.floor(Date.now() / 1000);
   return {access_token: t.access_token, refresh_token: t.refresh_token,
-          expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (Number(t.expires_in) || 3600)};
+          expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
 const SHEMA_TREBA = 20261225;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
-function korisnikIzSesije(){
-  try{ return JSON.parse(atob(SES.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; }catch(e){ return null; }
+function korisnikIz(s){
+  try{ return JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; }catch(e){ return null; }
 }
+const korisnikIzSesije = () => korisnikIz(SES);
+/* Od dvije prijave istog člana novija je ona koja kasnije istječe (osvježena je poslije). */
+const novijaSes = (a, b) => !a ? b : !b ? a : (Number(b.expires_at) > Number(a.expires_at) ? b : a);
 function mreznaGreska(){ const e = new Error("Nema veze s poslužiteljem. Provjeri mrežu i pokušaj ponovno."); e.mreza = true; return e; }
 /* Slab signal: zahtjev koji ne stigne na vrijeme prekida se i vodi se kao "nema veze". Čitanje čeka 12 s, spremanje 25 s
    (ono je možda ipak stiglo do baze, pa poruka kaže da se provjeri prije ponovnog pokušaja). Testovi skraćuju preko CEKANJE. */
 const CEKANJE = Object.assign({citanje: 12000, spremanje: 25000}, window.CEKANJE || {});
-async function dohvatiNaVrijeme(url, opc, spremanje){
-  const kontrola = new AbortController(), sat = setTimeout(() => kontrola.abort(), spremanje ? CEKANJE.spremanje : CEKANJE.citanje);
+async function dohvatiNaVrijeme(url, opc, spremanje, cekaj){
+  const kontrola = new AbortController(), sat = setTimeout(() => kontrola.abort(), cekaj || (spremanje ? CEKANJE.spremanje : CEKANJE.citanje));
   try{ return await fetch(url, Object.assign({}, opc, {signal: kontrola.signal})); }
   catch(e){
     if(kontrola.signal.aborted && spremanje){
@@ -71,6 +78,13 @@ async function dohvatiNaVrijeme(url, opc, spremanje){
   finally{ clearTimeout(sat); }
 }
 function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e; }
+/* Supabase privremeno ne odgovara (502, 503, 504, npr. kratki prekid ili ponovno pokretanje baze): isto kao bez veze,
+   pa aplikacija radi sa spremljenim podacima. Spremanje je možda ipak prošlo, pa tada poruka kaže da se provjeri. */
+const PREKID_POSLUZITELJA = [502, 503, 504];
+function nedostupno(spremanje){
+  const g = spremanje ? new Error("Poslužitelj nije odgovorio. Prije ponovnog pokušaja osvježi i provjeri je li se spremilo.") : mreznaGreska();
+  g.mreza = true; return g;
+}
 
 function porukaPrijave(t, status){
   const kod = t && (t.error_code || t.code), tekst = t && (t.msg || t.message || t.error_description || t.error) || "";
@@ -90,29 +104,52 @@ async function authPoziv(put, tijelo, tok, metoda){
   let r;
   const zagl = {"Content-Type": "application/json", "apikey": KLJUC};
   if(tok) zagl.Authorization = "Bearer " + tok;
-  try{ r = await fetch(BAZA + "/auth/v1/" + put, {method: metoda || "POST", headers: zagl, body: JSON.stringify(tijelo || {})}); }
-  catch(e){ throw mreznaGreska(); }
+  // i prijava odustaje kad odgovor ne stiže: osvježavanje nakon 12 s (dotad čeka svaki zahtjev), ostalo nakon 25 s
+  r = await dohvatiNaVrijeme(BAZA + "/auth/v1/" + put, {method: metoda || "POST", headers: zagl, body: JSON.stringify(tijelo || {})},
+    false, /^token\?grant_type=refresh_token/.test(put) ? CEKANJE.citanje : CEKANJE.spremanje);
   let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
   if(!r.ok){ const g = new Error(porukaPrijave(t, r.status)); g.status = r.status; throw g; }
   return t;
 }
+/* Osvježavanje prijave (korak 29 plana). Supabase žeton za osvježavanje prima jednom: kad kartica koja je dugo bila
+   u pozadini pošalje stari žeton, Supabase zatvori prijavu na svim karticama. Zato kartice osvježavaju jedna po jedna
+   (Web Locks), a svaka prije toga preuzme prijavu koju je druga kartica u međuvremenu osvježila i spremila.
+   Prekid ili preopterećenje Supabasea (bez veze, 5xx, 429) ne odjavljuje: prijava ostaje, aplikacija radi sa spremljenim
+   podacima i pokušava ponovno. Odjavljuje samo kad Supabase odbije žeton, i to tek kad ni druga kartica nema noviji. */
 let OSVJ = null;
-function osvjeziSes(){
+function osvjeziSes(odbijen){
   if(!SES || !SES.refresh_token) return Promise.reject(nijePrijavljen());
-  if(!OSVJ) OSVJ = (async () => {
-    try{
-      const t = await authPoziv("token?grant_type=refresh_token", {refresh_token: SES.refresh_token});
-      spremiSes(izOdgovora(t));
-    }catch(e){
-      if(e.mreza) throw e;
-      spremiSes(null); throw nijePrijavljen();
-    }finally{ OSVJ = null; }
-  })();
+  if(!OSVJ){
+    const posao = () => osvjeziJednom(odbijen || SES.access_token);
+    OSVJ = (navigator.locks && navigator.locks.request ? navigator.locks.request("oruzarna_prijava", posao) : posao())
+      .finally(() => { OSVJ = null; });
+  }
   return OSVJ;
+}
+const privremenaGreska = e => !!(e.mreza || e.status >= 500 || e.status === 429 || e.status === 408);
+async function osvjeziJednom(odbijen){
+  if(!SES) throw nijePrijavljen();
+  const ja = korisnikIz(SES), sp = procitajSes();
+  if(sp && korisnikIz(sp) === ja) SES = novijaSes(SES, sp);
+  // druga kartica je u međuvremenu osvježila prijavu, a njezin žeton još vrijedi
+  if(SES.access_token !== odbijen && SES.expires_at - Date.now() / 1000 >= 60) return;
+  const stari = SES.refresh_token;
+  try{
+    const t = await authPoziv("token?grant_type=refresh_token", {refresh_token: stari});
+    if(!SES) throw nijePrijavljen();   // odjava dok je osvježavanje trajalo: ne vraća se prijava
+    if(SES.refresh_token === stari) spremiSes(izOdgovora(t));
+  }catch(e){
+    if(e.odjava) throw e;
+    if(privremenaGreska(e)) throw mreznaGreska();
+    // odbijen je žeton koji je druga kartica upravo zamijenila: vrijedi njezin
+    const n = procitajSes();
+    if(n && n.refresh_token && n.refresh_token !== stari && korisnikIz(n) === ja){ SES = n; return; }
+    spremiSes(null); throw nijePrijavljen();
+  }
 }
 async function token(){
   if(!SES) throw nijePrijavljen();
-  if(SES.expires_at - Date.now() / 1000 < 60) await osvjeziSes();
+  if(SES.expires_at - Date.now() / 1000 < 60) await osvjeziSes(SES.access_token);
   return SES.access_token;
 }
 
@@ -136,8 +173,9 @@ async function rest(put, opc, ponovi){
       method: opc.method || "GET",
       headers: Object.assign({"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, opc.headers || {}),
       body: opc.body !== undefined ? JSON.stringify(opc.body) : undefined}, (opc.method || "GET") !== "GET");
-  if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return rest(put, opc, false); }
+  if(r.status === 401 && ponovi !== false){ await osvjeziSes(tk); return rest(put, opc, false); }
   if(r.status === 401) throw nijePrijavljen();
+  if(PREKID_POSLUZITELJA.includes(r.status)) throw nedostupno((opc.method || "GET") !== "GET");
   let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
   if(!r.ok){ const g = new Error(porukaBaze(t, r.status)); g.status = r.status; throw g; }
   return t;
@@ -148,7 +186,8 @@ async function funkcija(ime, tijelo, ponovi){
   const tk = await token();
   const r = await dohvatiNaVrijeme(BAZA + "/functions/v1/" + ime, {method: "POST",
     headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, body: JSON.stringify(tijelo || {})}, true);
-  if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return funkcija(ime, tijelo, false); }
+  if(r.status === 401 && ponovi !== false){ await osvjeziSes(tk); return funkcija(ime, tijelo, false); }
+  if(PREKID_POSLUZITELJA.includes(r.status)) throw nedostupno(true);
   let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
   if(!r.ok){ const g = new Error(t && t.message ? t.message : porukaBaze(t, r.status)); g.status = r.status; throw g; }
   return t;

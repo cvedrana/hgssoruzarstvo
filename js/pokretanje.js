@@ -19,6 +19,14 @@ document.addEventListener("visibilitychange", () => {
   if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
     osvjezi().catch(() => {});
 });
+// prijava je zajednička svim karticama: kad je druga kartica osvježi, ova preuzme novu, a kad se u drugoj kartici
+// odjavi ili prijavi netko drugi, ova se učita ispočetka (ne ostaje na podacima prethodnog člana)
+window.addEventListener("storage", e => {
+  if(!SES || (e.key !== SES_K && e.key !== null)) return;
+  const s = procitajSes();
+  if(s && korisnikIz(s) === korisnikIzSesije()){ SES = novijaSes(SES, s); return; }
+  location.reload();
+});
 // veza se vratila: svježi podaci umjesto spremljenih
 window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() => {}); });
 // događaj "online" ne stiže pouzdano na svakom uređaju, pa se bez veze pokušava i sam, svakih 20 sekundi
