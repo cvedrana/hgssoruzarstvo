@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; font-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Oružarstvo Zlatar Bistrica</title>
-<meta name="theme-color" content="#101713">
+<meta name="theme-color" content="#0A0F0C">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="ikone/ikona-192.png">
 <link rel="apple-touch-icon" href="ikone/apple-touch-icon.png">
@@ -21,7 +21,9 @@
 </head>
 <body>
 <div id="prijava" class="prijava-ov"></div>
-<div id="app" style="display:none"><div class="wrap">
+<div id="app" style="display:none">
+<!-- Nebo: zaglavlje i izbornik; na dnu je obris planine, a ispod njega počinje stranica. -->
+<div class="nebo"><div class="wrap nebo-w">
 
 <header>
   <div class="badge">HGSS</div>
@@ -30,16 +32,19 @@
     <p>Oprema, zadužnice i pregledi</p>
   </div>
   <div class="hspace"></div>
-  <span class="kota" aria-hidden="true"><b>▲</b> Ivanščica 1060 m</span>
   <div class="hbtns">
     <button class="hbtn hscan" onclick="scanPrompt()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/></svg>Skeniraj</button>
     <button class="hbtn" id="hja" onclick="otvoriVise()"></button>
   </div>
   <button class="hmeni" id="hmeni" onclick="otvoriVise()" aria-label="Izbornik"></button>
 </header>
-<div id="probni"></div>
-
 <nav id="nav"></nav>
+</div>
+<svg class="greben" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="g-ploha" d="M0 98L40 95L85 88L120 91L170 80L205 83L250 72L290 75L335 63L370 66L420 55L455 58L500 47L540 50L585 40L625 36L660 27L700 22L744 14L780 21L815 30L850 27L895 40L935 46L975 44L1015 57L1060 66L1100 64L1150 76L1200 82L1200 120L0 120Z"/><path class="g-rub" d="M0 98L40 95L85 88L120 91L170 80L205 83L250 72L290 75L335 63L370 66L420 55L455 58L500 47L540 50L585 40L625 36L660 27L700 22L744 14L780 21L815 30L850 27L895 40L935 46L975 44L1015 57L1060 66L1100 64L1150 76L1200 82"/></svg>
+</div>
+
+<div class="wrap">
+<div id="probni"></div>
 <div id="view"></div>
 <div class="tabbar" id="tabbar"></div>
 
