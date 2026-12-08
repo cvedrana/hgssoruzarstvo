@@ -57,6 +57,17 @@
   - Isti popis ne može se poslati dvaput dok se podaci osvježavaju. Ako se popis u međuvremenu promijenio, obrazac se osvježi i ništa se ne sprema.
   - Za rashod svih označenih gumb je crven („Rashoduj 3 komada“), a upozorenje kaže što se događa sa zaduženim komadom.
   - Kvačice su veće, za dodir rukavicom, a fokus tipkovnice ostaje na istom mjestu.
+- Karantena, drugi krug ispravaka nakon neovisnog pregleda:
+  - Sigurnosna oprema iz kompleta u karanteni ne može se izdvojiti iz njega bez pregleda. Ne može se ni prebaciti u „ostalu opremu“ dok je u karanteni, na pregledu ili na servisu.
+  - Rashod je konačan.
+  - Kad se komplet rashoduje iz karantene, sigurnosna oprema iz njega ide u karantenu.
+  - Pregled više ne vraća komad sa servisa. Sa servisa se vraća upisom servisa, a sigurnosna oprema zatim pregledom. Skupni pregled ne uzima komad na servisu.
+  - Komplet se ni preko servisa ni preko pregleda ne vraća dok mu sigurnosna oprema nije pregledana.
+  - Rok za pregled računa se od dana kad je komad izašao iz uporabe. Kasnija prijava starijeg pada ili stariji datum servisa ga ne pomiču unatrag.
+  - Komadi koji su već bili u karanteni, na pregledu ili na servisu dobili su vrijeme ulaska iz zadnje prijave ili dnevnika.
+  - Povijest pregleda i prijava piše samo baza. Aplikacija je samo čita, a unos opreme upisuje prvi pregled samo za novu opremu.
+  - Kartica kompleta pokazuje sadržaj koji baza još traži na pregled.
+  - Tekstovi: bez dvostrukih točaka, a „Ručno izdvojeno u karantenu“ umjesto „Oružar je komad izdvojio“.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

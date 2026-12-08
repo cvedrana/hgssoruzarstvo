@@ -61,7 +61,7 @@ function vPregledi(){
       return `<tr class="click" onclick="openItem(${js(i.id)})">
       ${or ? `<td class="sel" onclick="event.stopPropagation()"><label class="sel-l">${zaSkupniPregled(i)
         ? `<input type="checkbox" data-id="${esc(i.id)}" aria-label="Označi ${esc(i.id)}" ${PREG_SEL.has(i.id) ? "checked" : ""} onclick="pregSel(${js(i.id)}, this.checked)">`
-        : `<input type="checkbox" disabled aria-label="${esc(i.id)} je u karanteni, pregledava se na svojoj kartici" title="U karanteni: pregledaj ga na njegovoj kartici">`}</label></td>` : ""}
+        : `<input type="checkbox" disabled aria-label="${esc(i.id)} je ${i.status === "KARANTENA" ? "u karanteni" : "na servisu"}, pregledava se na svojoj kartici" title="Pregledaj ga na njegovoj kartici">`}</label></td>` : ""}
       <td class="mono">${esc(i.id)}</td>
       <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
       <td class="tsub">${uOruzarstvu(i) ? esc(gdjeTekst(i, 1)) : `<b class="vani">${esc(gdjeJe(i))}</b>`}</td>

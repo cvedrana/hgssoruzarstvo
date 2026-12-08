@@ -57,6 +57,7 @@ function openItem(id){
   if(or){
     if(loan) glavna = `<button class="btn vel" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
     else if(i.status === "NA SERVISU") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Servis je obavljen</button>`;
+    else if(nep.length) glavna = `<button class="btn vel" onclick="pregledajSadrzaj(${js(i.id)})">Pregledaj sadržaj (${nep.length})</button>`;
     else if(i.psa && (i.status === "KARANTENA" || i.status === "NA PREGLEDU")) glavna = `<button class="btn vel" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`;
     else if(i.status === "KARANTENA") glavna = nep.length
       ? `<button class="btn vel" onclick="pregledajSadrzaj(${js(i.id)})">Pregledaj sadržaj (${nep.length})</button>`
@@ -234,14 +235,14 @@ function logCheck(id){
     </div>`);
 }
 /* Sigurnosna oprema u karanteni, na pregledu ili na servisu: od kojeg datuma ispravan pregled vraća u uporabu. */
-const BLOK = {"KARANTENA": "u karanteni", "NA PREGLEDU": "na pregledu", "NA SERVISU": "na servisu"};
+const BLOK = {"KARANTENA": "u karanteni", "NA PREGLEDU": "na pregledu"};   // sa servisa se vraća upisom servisa
 const blokOd = i => i && i.psa && BLOK[i.status] ? i.pregledOd : null;
 function doCheck(id){
   const nalaz = val("c_nalaz"), dat = val("c_dat"), i = byId(id), od = blokOd(i);
   if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
   const blok = i && i.psa && BLOK[i.status] && /^ISPRAVNO/.test(nalaz);
   const poruka = !blok ? "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + "."
-    : od && dat < od ? "Pregled je upisan u povijest. Komad ostaje " + BLOK[i.status] + " jer je pregled stariji od " + fmt(od) + "."
+    : od && dat < od ? "Pregled je upisan u povijest. Komad ostaje " + BLOK[i.status] + " jer je pregled stariji od " + fmt(od)
     : "Pregled je upisan. Komad je vraćen u uporabu.";
   return radnja(() => rpc("upisi_pregled", {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
     p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}), poruka);
@@ -260,8 +261,8 @@ function vratiIzKarantene(id){
 /* Komplet iz karantene: skupni pregled sigurnosne opreme u njemu, pa natrag na karticu kompleta. */
 function pregledajSadrzaj(kid){
   const k = byId(kid); if(!k) return;
-  const a = nepregledaniSadrzaj(k).filter(zaSkupniPregled);
-  if(!a.length){ toast("Sigurnosnu opremu koja je i sama u karanteni pregledaj na njezinoj kartici.", "warn"); return; }
+  const a = nepregledaniSadrzaj(k).filter(x => zaSkupniPregled(x) && uOruzarstvu(x));
+  if(!a.length){ toast("Sigurnosnu opremu iz kompleta koja je u karanteni ili na servisu pregledaj na njezinoj kartici.", "warn"); return; }
   skupniPregledForm(a.map(x => x.id), kid);
 }
 function potvrdiRashod(id){

@@ -70,4 +70,5 @@ select t.kao('oruzar@test.hr');
 select public.upisi_pregled('ZB-KAR-002', public.danas(), 'Ivo', 'ISPRAVNO S NAPOMENOM', 'Zatvarač očišćen');
 reset role;
 select t.ok(public.psa_razlog(o) is null, 'ispravan pregled s napomenom vrijedi') from public.oprema o where id = 'ZB-KAR-002';
-select t.ok((select status = 'NA STANJU' from public.oprema where id = 'ZB-KAR-002'), 'ispravan pregled vraća komad sa servisa u uporabu');
+select t.ok((select status = 'NA SERVISU' from public.oprema where id = 'ZB-KAR-002'),
+  'pregled ne vraća komad sa servisa; to radi upis servisa (pa pregled)');

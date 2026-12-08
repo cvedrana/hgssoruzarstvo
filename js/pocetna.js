@@ -162,7 +162,7 @@ function posloviOruzara(){
   const kar = quarantine();
   if(kar.length) P.push({hitno: 1, ik: "pregled", vrsta: "Karantena",
     naslov: kar.length === 1 ? kar[0].naziv : brojRijec(kar.length, "komad", "komada", "komada") + " u karanteni",
-    opis: kar.length === 1 ? (kar[0].prijava ? prijavaTekst(kar[0]) : "Ne izdaje se dok ga ne pregledaš ili rashoduješ.")
+    opis: kar.length === 1 ? (kar[0].prijava ? prijavaTekst(kar[0]) : "Ne izdaje se do pregleda ili rashoda.")
       : "Ne izdaju se dok ih ne pregledaš ili rashoduješ.",
     stavke: kar.length > 1 ? kar.map(i => ({t: i.naziv + (i.prijava ? ": " + i.prijava.opis : ""), klik: "openItem(" + js(i.id) + ")"})) : [],
     gumbi: kar.length === 1 ? `<button class="btn sm" onclick="openItem(${js(kar[0].id)})">Pregledaj</button>` : `<button class="btn sm" onclick="naPreglede()">Pregledi</button>`});
