@@ -86,6 +86,23 @@ header p{margin:2px 0 0;font-size:12px;color:var(--head-muted)}
 .vise .izgled > span{font-size:13px;color:var(--muted)}
 
 
+/* izvještaji (ekran i A4) */
+.izvjestaj{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:14px;color:var(--ink)}
+.izv-glava{display:flex;gap:14px;align-items:center;border-bottom:2px solid var(--line-strong);padding-bottom:10px;margin-bottom:12px}
+.izv-znak{width:52px;height:39px;flex:0 0 auto}
+.izv-org{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.izv-glava h2{margin:2px 0 3px;font-size:19px}
+.izv-meta{font-size:12px;color:var(--muted)}
+.izv-sirina{overflow-x:auto}
+.izv-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.izv-t th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--line-strong);padding:5px 6px;white-space:nowrap}
+.izv-t td{border-bottom:1px solid var(--line);padding:4px 6px;vertical-align:top}
+.izv-t .num{text-align:right}
+.izv-t .izv-sk td{font-weight:600;background:var(--surface2);padding-top:7px}
+.izv-t tfoot td{font-weight:600;border-top:1.5px solid var(--line-strong)}
+.izv-zbroj{font-size:12.5px;margin:10px 0 0}
+.izv-dno{font-size:11px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+
 /* probni podaci */
 .sub b.pozor{color:var(--warn-fg);font-weight:600}
 .probni{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--ink);
@@ -1017,11 +1034,33 @@ svg.zig{display:block;width:100%;height:auto}
 
 @media print{
   @page{size:A4 portrait;margin:15.1mm 7mm}
-  :root{color-scheme:light}
+  /* Na papiru uvijek svijetle boje: isto kao :root[data-tema="svijetla"] (provjerava testovi/statika/stil.test.mjs). */
+  :root{
+  color-scheme: light;
+  --bg:#F2F4EF; --surface:#FFFFFF; --surface2:#F6F8F4; --line:#D9DED6; --line2:#E5E9E2; --line-strong:#B7C1B6;
+  --ink:#16211B; --muted:#55645A; --faint:#8A968D;
+  --accent:#79C39A; --accent2:#8FD0AB; --onaccent:#0B1A12; --accent-soft:#E2F1E8; --accent-ink:#2B7250;
+  --crit:#E2B544; --oncrit:#1A1404; --gold:#E2B544; --gold-ink:#7A5A0C;
+  --ok-bg:#E2F1E8; --ok-fg:#2B7250;
+  --warn-bg:#FAF1D6; --warn-fg:#7A5A0C;
+  --bad-fg:#7A5A0C;
+  --info-bg:#EEF2EC; --info-fg:#3F5A4C;
+  --mute-bg:#EEF0EC; --mute-fg:#5B6A60;
+  --head:transparent; --head2:#E9EEE6; --head-ink:#16211B; --head-muted:#55645A; --head-accent:#2B7250;
+  --kota:#8A6510;
+  --topo:rgba(150,110,20,.16);
+  --wall:#6B8378; --unit:#FFFFFF; --unit-line:#A9B8AF; --floor:#F8FAF6;
+  --scrim:rgba(10,18,14,.5); --shadow:none;
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.6l4.8 4.6 4.8-4.6' fill='none' stroke='%2355645A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
   body{background:#fff}
   header,nav,.tabbar,.dno,.noprint,.ov,.kos,.probni{display:none !important}
   .wrap{max-width:none;padding:0;margin:0}
   .printsheet{display:grid !important;grid-template-columns:repeat(3,63.5mm);
     column-gap:2.5mm;row-gap:0;justify-content:start}
   .plab{break-inside:avoid;page-break-inside:avoid}
+  .izvjestaj{border:0;padding:0;font-size:9.5pt}
+  .izv-t{font-size:8.8pt}
+  .izv-t tr{break-inside:avoid;page-break-inside:avoid}
+  .izv-sirina{overflow:visible}
 }
