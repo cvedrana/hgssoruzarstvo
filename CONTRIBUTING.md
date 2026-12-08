@@ -45,6 +45,7 @@ Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi 
 ## Sigurnost u kodu
 
 - Sve što dolazi od korisnika ili iz baze ide u HTML kroz `esc()`. Bez iznimke.
+- U `onclick` i ostalim `on…=` atributima vrijednost ide kroz `js()`: `onclick="otvori(${js(o.id)})"`. Nikad `'${esc(…)}'`, jer preglednik `&#39;` vrati u navodnik prije nego što pokrene kod.
 - U `index.html` je Content-Security-Policy: skripte i stil samo s ove stranice, mreža samo prema Supabaseu. Nova vanjska adresa znači promjenu tog pravila, pa dobro razmisli treba li.
 - U repozitorij nikad ne ide servisni (secret, service_role) ključ, ni podaci s pravog projekta. Cijeli popis tajni je u [SECURITY.md](SECURITY.md).
 

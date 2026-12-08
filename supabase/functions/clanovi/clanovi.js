@@ -2,6 +2,8 @@
 // Račun za prijavu ide kroz Supabaseov Admin API (ne izravno u tablice auth.*), a red u tablici clanovi
 // upisuje se s ovlastima oružara koji poziva, pa pravila baze i dnevnik vrijede kao i inače.
 // Ako upis člana ne uspije, novootvoreni račun se briše, da ne ostane račun bez člana.
+// Lozinka postojećeg računa mijenja se tek kad je član upisan, i to oružaru ili pročelniku samo kad
+// to radi pročelnik ili taj oružar sam.
 //
 // Obični JavaScript bez Deno ili Node posebnosti: isti kod pokreće Supabase (index.ts) i testovi.
 
@@ -55,14 +57,19 @@ export async function obradi(zahtjev, okolina) {
   if (lozinka && lozinka.length < NAJMANJE) throw new Greska(`Lozinka mora imati najmanje ${NAJMANJE} znakova.`);
   if (new TextEncoder().encode(lozinka).length > NAJVISE_BAJTOVA) throw new Greska('Lozinka je preduga.');
 
-  // 3. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),
-  //    a postojećem se mijenja lozinka ako je upisana. Sama aplikacija račune više ne otvara.
+  // 3. Tko poziva i čiji se red mijenja. Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.
+  const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0] || null;
+  const cilj = c.id ? ((await poziv('/rest/v1/clanovi?id=eq.' + encodeURIComponent(c.id) + '&select=id,uloga', { method: 'GET' }, kaoPozivatelj)) || [])[0] || null : null;
+  if (lozinka && cilj && cilj.uloga !== 'clan' && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
+    throw new Greska('Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.', 403);
+  }
+
+  // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte).
+  //    Postojeći se ovdje samo pronađe; lozinka mu se mijenja tek u koraku 6. Aplikacija sama računa ne otvara.
   let korisnik = null, novi = false;
   if (lozinka || !c.id) {
     korisnik = await poziv('/rest/v1/rpc/korisnik_po_emailu', { method: 'POST', body: JSON.stringify({ p_email: email }) }, kaoServis);
-    if (korisnik) {
-      if (lozinka) await poziv('/auth/v1/admin/users/' + korisnik, { method: 'PUT', body: JSON.stringify({ password: lozinka, email_confirm: true }) }, kaoServis);
-    } else {
+    if (!korisnik) {
       const u = await poziv('/auth/v1/admin/users', { method: 'POST',
         body: JSON.stringify(lozinka ? { email, password: lozinka, email_confirm: true } : { email, email_confirm: true }) }, kaoServis);
       korisnik = u && (u.id || (u.user && u.user.id));
@@ -71,7 +78,7 @@ export async function obradi(zahtjev, okolina) {
     }
   }
 
-  // 4. Član, s ovlastima oružara (pravila baze i dnevnik)
+  // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.
   const polja = { ime: String(c.ime).trim(), email, uloga: c.uloga || 'clan', aktivan: c.aktivan !== false, spol: c.spol || null };
   if (korisnik) polja.user_id = korisnik;
   else if (c.id && c.email_promijenjen) polja.user_id = null;
@@ -80,6 +87,10 @@ export async function obradi(zahtjev, okolina) {
       ? await poziv('/rest/v1/clanovi?id=eq.' + encodeURIComponent(c.id) + '&select=id', { method: 'PATCH', body: JSON.stringify(polja), headers: { Prefer: 'return=representation' } }, kaoPozivatelj)
       : await poziv('/rest/v1/clanovi?select=id', { method: 'POST', body: JSON.stringify(polja), headers: { Prefer: 'return=representation' } }, kaoPozivatelj);
     if (!red || !red[0]) throw new Greska('Član nije pronađen.', 404);
+    // 6. Tek sada lozinka postojećeg računa.
+    if (korisnik && !novi && lozinka) {
+      await poziv('/auth/v1/admin/users/' + korisnik, { method: 'PUT', body: JSON.stringify({ password: lozinka, email_confirm: true }) }, kaoServis);
+    }
     return { id: red[0].id };
   } catch (e) {
     if (novi) await poziv('/auth/v1/admin/users/' + korisnik, { method: 'DELETE' }, kaoServis).catch(() => {});

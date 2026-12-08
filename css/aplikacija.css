@@ -82,6 +82,7 @@ header p{margin:2px 0 0;font-size:12px;color:var(--head-muted)}
 .hmeni{display:none}
 
 /* probni podaci */
+.sub b.pozor{color:var(--warn-fg);font-weight:600}
 .probni{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--ink);
   border:1px dashed var(--crit);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:12.5px}
 .probni b{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn-fg)}

@@ -106,6 +106,7 @@ function procitajOpremu(){
 function vNovo(){
   return `<div class="card">
     <h2>Nova oprema</h2>
+    ${POST.probni_podaci === true ? `<p class="sub"><b class="pozor">Probni podaci su još uključeni.</b> Obriši ih prije unosa prave opreme (Više, Obriši probne podatke), jer se s njima briše sve što je upisano.</p>` : ""}
     <p class="sub">Za više jednakih komada upiši koliko ih je: oznake se dodjeljuju redom. Na popisu će biti jedan redak s brojem, a svaki komad i dalje ima svoju karticu.</p>
     ${poljaOpreme(null)}
     <div class="frm" style="margin-top:12px">
@@ -153,8 +154,8 @@ function urediForm(id){
   list(`${glava(i.id, "Uredi opremu")}
     <div class="sheet-b">${poljaOpreme(i)}
     <div class="acts">
-      <button class="btn" onclick="spremiOpremu('${esc(i.id)}')">Spremi</button>
-      <button class="btn alt" onclick="openItem('${esc(i.id)}')">Odustani</button></div></div>`);
+      <button class="btn" onclick="spremiOpremu(${js(i.id)})">Spremi</button>
+      <button class="btn alt" onclick="openItem(${js(i.id)})">Odustani</button></div></div>`);
 }
 async function spremiOpremu(id){
   const p = procitajOpremu();

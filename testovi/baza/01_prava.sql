@@ -49,8 +49,8 @@ select t.ok(t.broj('select * from public.nabava_plan') >= 0 and t.broj($q$ selec
   'oružar vidi nabavu i sve postavke');
 reset role;
 
--- uvijek mora ostati aktivan oružar ili pročelnik
-select t.kao('oruzar@test.hr');
+-- uvijek mora ostati aktivan oružar ili pročelnik (pročelnik smije mijenjati sve, pa se pravilo provjerava s njim)
+select t.kao('procelnik@test.hr');
 select t.greska($$ update public.clanovi set aktivan = false where uloga in ('oruzar','procelnik') $$,
   'barem jedan aktivan oružar', 'ne mogu se isključiti svi oružari');
 reset role;

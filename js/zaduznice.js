@@ -14,7 +14,7 @@ function stavkeSRokom(a){
   const m = new Map();
   a.forEach(l => { const it = byId(l.opr), k = (it ? it.naziv : l.opr) + "|" + (l.trajno ? "" : l.rok); if(!m.has(k)) m.set(k, []); m.get(k).push(l); });
   return `<div class="zad-s">${[...m.values()].map(ls => { const l = ls[0], it = byId(l.opr);
-    return `<button class="it${kasni(l) ? " k" : ""}" onclick="openItem('${esc(l.opr)}')">${esc(it ? it.naziv : l.opr)}${ls.length > 1 ? `<b>× ${ls.length}</b>` : ""}${l.trajno ? "" : `<i>do ${fmtKratko(l.rok)}</i>`}</button>`; }).join("")}</div>`;
+    return `<button class="it${kasni(l) ? " k" : ""}" onclick="openItem(${js(l.opr)})">${esc(it ? it.naziv : l.opr)}${ls.length > 1 ? `<b>× ${ls.length}</b>` : ""}${l.trajno ? "" : `<i>do ${fmtKratko(l.rok)}</i>`}</button>`; }).join("")}</div>`;
 }
 function tijeloClana(a){
   const sr = a.filter(l => !l.trajno).sort((x, y) => x.rok.localeCompare(y.rok)), tr = a.filter(l => l.trajno);
@@ -30,8 +30,8 @@ function clanKartica(c, radnje){
       <div class="red-p">${sr.length ? rokPill(sr[0]) : ""}${tr.length ? `<span class="pill p-mute">Trajno ${tr.length}</span>` : ""}</div></div>
     ${tijeloClana(c.a)}
     ${slikeClana(c.a, c.id)}
-    ${radnje ? `<div class="zad-a"><button class="btn sm" onclick="povratZad('${k}')">Zaprimi povrat</button>
-      <button class="btn sm alt" onclick="clanKarton('${esc(c.id)}')">Karton člana</button></div>` : ""}
+    ${radnje ? `<div class="zad-a"><button class="btn sm" onclick="povratZad(${js(k)})">Zaprimi povrat</button>
+      <button class="btn sm alt" onclick="clanKarton(${js(c.id)})">Karton člana</button></div>` : ""}
   </div>`;
 }
 /* Članovi vide kod koga je oprema (ime i rok), ali ne i tuđu povijest. */
@@ -53,7 +53,7 @@ function tablicaPovijesti(stara, sClanom){
   return `<table><thead><tr><th>Oznaka</th><th>Oprema</th>${sClanom ? "<th>Član</th>" : ""}<th>Izdano</th>
     <th>Vraćeno</th><th>Napomena</th><th>Status</th></tr></thead><tbody>
     ${stara.map(l => { const it = byId(l.opr), [k, t] = opis(l);
-      return `<tr class="click" onclick="openItem('${esc(l.opr)}')"><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it ? it.naziv : "-")}</td>
+      return `<tr class="click" onclick="openItem(${js(l.opr)})"><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it ? it.naziv : "-")}</td>
       ${sClanom ? `<td>${esc(l.clan)}</td>` : ""}<td>${fmt(l.od)}</td><td>${fmt(l.vrat)}</td>
       <td class="tsub">${esc(l.status === "ODBIJENO" ? (l.razlog || "-") : (l.stanje && l.stanje !== "ISPRAVNO" ? (NALAZ_NAZIV[l.stanje] || l.stanje) : (l.svrha || "-")))}</td>
       <td><span class="pill ${k}">${t}</span></td></tr>`;
@@ -104,8 +104,8 @@ function clanKarton(id){
         return `<div class="pv"><span class="pd">${fmt(l.vrat)}</span><span>${esc(it ? it.naziv : l.opr)} <span class="mono tsub">${esc(l.opr)}</span></span>
           ${l.stanje && l.stanje !== "ISPRAVNO" ? `<span class="ps">${esc(NALAZ_NAZIV[l.stanje] || l.stanje)}</span>` : ""}</div>`; }).join("")}</div>` : ""}
       <div class="acts">
-        ${akt.length ? `<button class="btn" onclick="povratZad('${k}')">Zaprimi povrat</button>` : ""}
-        ${c && c.aktivan ? `<button class="btn ${akt.length ? "alt" : ""}" onclick="zaduziClana('${esc(id)}')">Nova zadužnica za člana</button>` : ""}
+        ${akt.length ? `<button class="btn" onclick="povratZad(${js(k)})">Zaprimi povrat</button>` : ""}
+        ${c && c.aktivan ? `<button class="btn ${akt.length ? "alt" : ""}" onclick="zaduziClana(${js(id)})">Nova zadužnica za člana</button>` : ""}
         <button class="btn alt" onclick="closeSheet()">Zatvori</button></div>
     </div>`);
 }
@@ -128,8 +128,8 @@ function odobriZad(k){
         <input type="date" id="l_rok" min="${iso(0)}" value="${esc(l.rok && l.rok >= iso(0) ? l.rok : iso(PRAG.zaduzenje_dana))}">
         <div class="hint">Traženo do ${fmt(l.rok)}. Zaduženje počinje danas.</div></div></div>
       <div class="acts">
-        <button class="btn" onclick="odluciZad('${k}')">Odobri i izdaj</button>
-        <button class="btn alt" onclick="odbijZad('${k}')">Odbij sve</button>
+        <button class="btn" onclick="odluciZad(${js(k)})">Odobri i izdaj</button>
+        <button class="btn alt" onclick="odbijZad(${js(k)})">Odbij sve</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }
@@ -152,7 +152,7 @@ function odbijZad(k){
       <div class="frm"><div class="f full"><label for="l_raz">Obrazloženje</label>
         <input type="text" id="l_raz" placeholder="npr. treba nam za vježbu u subotu"></div></div>
       <div class="acts">
-        <button class="btn dgr" onclick="potvrdiOdbij('${k}')">Odbij zadužnicu</button>
+        <button class="btn dgr" onclick="potvrdiOdbij(${js(k)})">Odbij zadužnicu</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }

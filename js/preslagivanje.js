@@ -51,7 +51,7 @@ function prKartaSvg(U){
   U.forEach(u => {
     const zona = pr ? u.zp : u.zd, id = esc(u.id);
     const cls = ["mj", u.vrsta === "vozila" ? "voz" : "", prZ0(zona) ? "z0" : "", pr && u.zd !== u.zp ? "chg" : "", PRES.sel === u.id ? "sel" : ""].filter(Boolean).join(" ");
-    s += `<g class="${cls}" tabindex="0" role="button" aria-label="${esc(u.n)}" onclick="prOdaberi('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();prOdaberi('${id}')}">`;
+    s += `<g class="${cls}" tabindex="0" role="button" aria-label="${esc(u.n)}" onclick="prOdaberi(${js(id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();prOdaberi(${js(id)})}">`;
     (u.oblik || []).forEach(r => { s += `<rect class="s" x="${brojN(r[0])}" y="${brojN(r[1])}" width="${brojN(r[2])}" height="${brojN(r[3])}" rx="6"/>`; });
     ((pr && u.natpisP) || u.natpis || []).forEach(n => { const x = brojN(n.x), y = brojN(n.y), rot = brojN(n.rot);
       s += `<text x="${x}" y="${y}" dominant-baseline="central"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${esc(n.t)}</text>`; });
@@ -73,7 +73,7 @@ function prLegenda(){
     + `<span><i class="z0"></i>nova Zona 0</span><span><i class="chg"></i>mijenja zonu</span>`;
 }
 const prSegment = () => [["d", "Danas"], ["p", "Prijedlog"]].map(([k, l]) =>
-  `<button class="${PRES.mod === k ? "on" : ""}" aria-pressed="${PRES.mod === k}" onclick="prMod('${k}')">${l}</button>`).join("");
+  `<button class="${PRES.mod === k ? "on" : ""}" aria-pressed="${PRES.mod === k}" onclick="prMod(${js(k)})">${l}</button>`).join("");
 
 function prPanel(U){
   const P = POST.preslagivanje || {}, u = U.find(x => x.id === PRES.sel);
@@ -84,12 +84,12 @@ function prPanel(U){
   const foto = (x.foto || []).map(Number).filter(Boolean);
   return `<div class="prz">${zl(u.zd)}${u.zd !== u.zp ? `<span class="prs" aria-hidden="true">→</span>${zl(u.zp)}` : ""}</div>
     <h3>${esc(u.n)}</h3>
-    ${foto.length ? `<div class="fths">${foto.map(f => `<button type="button" class="fth" onclick="prFoto(${f},'${esc(u.id)}')" aria-label="Povećaj fotografiju"><img data-foto="${f}" alt=""></button>`).join("")}</div>` : ""}
+    ${foto.length ? `<div class="fths">${foto.map(f => `<button type="button" class="fth" onclick="prFoto(${f},${js(u.id)})" aria-label="Povećaj fotografiju"><img data-foto="${f}" alt=""></button>`).join("")}</div>` : ""}
     ${x.danas ? `<h4>Danas</h4><p>${esc(x.danas)}</p>` : ""}
     ${x.prijedlog ? `<h4>Prijedlog</h4><p>${esc(x.prijedlog)}</p>` : `<p class="sub">Za ovo mjesto nema prijedloga.</p>`}
     ${koraci.length || (st && st.n) ? `<div class="prv">
       ${koraci.length ? `<span>U planu: ${koraci.map(k => `<a href="#" onclick="prNaKorak(${k});return false">korak ${k}</a>`).join(", ")}</span>` : ""}
-      ${st && st.n ? `<a href="#" onclick="odaberiMjesto('${esc(u.id)}');return false">Oprema na ovom mjestu: ${komada(st.n)}</a>` : ""}</div>` : ""}`;
+      ${st && st.n ? `<a href="#" onclick="odaberiMjesto(${js(u.id)});return false">Oprema na ovom mjestu: ${komada(st.n)}</a>` : ""}</div>` : ""}`;
 }
 
 const BROJ_KORAKA = ["Jedan korak", "Dva koraka", "Tri koraka", "Četiri koraka", "Pet koraka", "Šest koraka", "Sedam koraka",
@@ -104,7 +104,7 @@ function prKoraci(){
       <p>${esc(k.tekst)}</p>
       ${k.zasto ? `<p class="zs"><b>Zašto:</b> ${esc(k.zasto)}</p>` : ""}
       <div class="prk-a">
-        ${k.mjesto ? `<button class="btn sm alt" onclick="prPokazi('${esc(k.mjesto)}')">Pokaži na karti</button>` : ""}
+        ${k.mjesto ? `<button class="btn sm alt" onclick="prPokazi(${js(k.mjesto)})">Pokaži na karti</button>` : ""}
         ${or ? `<label class="prchk" for="prchk${n}"><input type="checkbox" id="prchk${n}" ${g ? "checked" : ""} onchange="prNapravljeno(${n}, this.checked)">Napravljeno${g ? ` <span class="tsub">${esc(kad)}</span>` : ""}</label>` : ""}
       </div></li>`;
   }).join("");
@@ -180,9 +180,9 @@ async function prFoto(id, mjId){
   const f = FOTO && FOTO[id], u = prJedinica(mjId), sve = (u && (u.x.foto || []).map(Number)) || [id];
   list(`${glava(f && f.snimljeno ? "Snimljeno " + fmt(f.snimljeno) : "", u ? u.n : "Fotografija")}
     <div class="sheet-b"><figure class="fvel">
-      <img id="fvel" data-id="${Number(id)}"${f ? ` src="${f.slika}"` : ""} alt="${esc(f && f.opis ? "Fotografija: " + f.opis : "Fotografija")}">
+      <img id="fvel" data-id="${Number(id)}"${f ? ` src="${esc(f.slika)}"` : ""} alt="${esc(f && f.opis ? "Fotografija: " + f.opis : "Fotografija")}">
       ${f && f.opis ? `<figcaption>${esc(f.opis)}</figcaption>` : ""}</figure>
-      ${sve.length > 1 ? `<div class="acts fvel-a">${sve.map((n, i) => `<button class="btn sm ${n === Number(id) ? "" : "alt"}" onclick="prFoto(${n},'${esc(mjId)}')">Fotografija ${i + 1}</button>`).join("")}</div>` : ""}
+      ${sve.length > 1 ? `<div class="acts fvel-a">${sve.map((n, i) => `<button class="btn sm ${n === Number(id) ? "" : "alt"}" onclick="prFoto(${n},${js(mjId)})">Fotografija ${i + 1}</button>`).join("")}</div>` : ""}
     </div>`);
   prVelika(Number(id));
 }

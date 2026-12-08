@@ -54,3 +54,33 @@ test('ako upis člana ne uspije, novi račun za prijavu se briše', async ({ pag
   await page.locator('#p_gumb').click();
   await expect(page.locator('#prijava')).toContainText(/nisu točni/);
 });
+
+// Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam; postojeći račun se dira tek kad je član upisan.
+const pozoviClanove = (page, tijelo) => page.evaluate(async (t) => {
+  const s = JSON.parse(localStorage.getItem('oruzarna_sesija_v1'));
+  const r = await fetch('/functions/v1/clanovi', { method: 'POST', headers: { Authorization: 'Bearer ' + s.access_token, apikey: 'x', 'Content-Type': 'application/json' },
+    body: JSON.stringify(t) });
+  return { status: r.status, tijelo: await r.json() };
+}, tijelo);
+
+async function pročelnikSePrijavljuje(page) {
+  await page.evaluate(() => localStorage.clear());
+  await prijavi(page, 'procelnik@test.hr');
+  await expect(page.locator('#hja')).toContainText('Petra Pročelnik');
+}
+
+test('oružar ne mijenja lozinku pročelniku', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  const odg = await pozoviClanove(page, { clan: { id: '10000000-0000-4000-8000-000000000002', ime: 'Petra Pročelnik', email: 'procelnik@test.hr', uloga: 'procelnik' },
+    lozinka: 'tuda-lozinka-1234' });
+  expect(odg.status).toBe(403);
+  expect(odg.tijelo.message).toContain('samo pročelnik');
+  await pročelnikSePrijavljuje(page);
+});
+
+test('oružar ne preuzima pročelnikov račun kao "novog člana" s istom adresom', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  const odg = await pozoviClanove(page, { clan: { ime: 'Netko Novi', email: 'procelnik@test.hr', uloga: 'clan' }, lozinka: 'tuda-lozinka-1234' });
+  expect(odg.status).toBe(400);
+  await pročelnikSePrijavljuje(page);
+});

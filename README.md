@@ -64,6 +64,8 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
+- Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a e-poštu i lozinku oružara samo pročelnik ili taj oružar.
+- Probni podaci uključuju se samo u bazi, ne iz aplikacije, a njihovo brisanje zapisuje se u dnevnik.
 - Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
 
 ## Kako je složena

@@ -21,6 +21,10 @@ const d = s => s ? new Date(s + "T00:00:00") : null;
 const days = (a, b) => Math.round((a - b) / 86400000);
 const fmt = x => x ? new Date(String(x).slice(0, 10) + "T00:00:00").toLocaleDateString("hr-HR", {day:"2-digit", month:"2-digit", year:"numeric"}) : "-";
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Vrijednost kao tekst u JavaScriptu unutar HTML atributa, npr. onclick="otvori(${js(o.id)})".
+   esc() tu nije dovoljan: preglednik &#39; vrati u ' prije nego što pokrene kod, pa bi navodnik iz podataka
+   završio tekst i ostatak bi se izvršio. JSON.stringify ispravno označi navodnike, a esc() ih zatim sakrije od HTML-a. */
+const js = s => esc(JSON.stringify(String(s == null ? "" : s)));
 const isoLok = x => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
 function iso(off){ osvjeziDan(); const x = new Date(TODAY); x.setDate(x.getDate() + off); return isoLok(x); }
 function addM(isoD, m){
@@ -46,7 +50,7 @@ function izOdgovora(t){
           expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (Number(t.expires_in) || 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261208;
+const SHEMA_TREBA = 20261209;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIzSesije(){
@@ -102,7 +106,11 @@ async function token(){
 /* ---------- baza (Supabase Data API) ---------- */
 function porukaBaze(t, status){
   const kod = t && t.code, tekst = t && t.message || "";
-  if(kod === "23505") return "Ta oznaka već postoji. Broj se ne reciklira.";
+  if(kod === "23505"){
+    if(/zaduzenja_jedno_aktivno/.test(tekst + " " + (t.details || ""))) return "Taj komad je upravo izdan nekome drugom. Osvježi i pogledaj kod koga je.";
+    if(/oprema_pkey|duplicate key value violates unique constraint "oprema/.test(tekst)) return "Ta oznaka već postoji. Broj se ne reciklira.";
+    return "Takav zapis već postoji.";
+  }
   if(kod === "23503") return "Nepoznata zona, kategorija ili oznaka opreme.";
   if(kod === "23514" || kod === "22P02" || kod === "22007" || kod === "22008") return "Neki podatak nije u ispravnom obliku. Provjeri oznaku, datume i brojeve.";
   if(kod === "42501" || status === 403) return "Nemaš ovlasti za ovu radnju.";

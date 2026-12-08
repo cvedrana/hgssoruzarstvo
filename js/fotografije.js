@@ -43,7 +43,7 @@ const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<
 function slikeZad(z, clanId){
   const a = (z && SLIKE_Z[z]) || [], c = clanPo(clanId);
   if(!a.length) return "";
-  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku('${esc(x.put)}')" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${rod(c, x.vrsta === "VRACENO" ? "vratio" : "uzeo")} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
+  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku(${js(x.put)})" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${rod(c, x.vrsta === "VRACENO" ? "vratio" : "uzeo")} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
 }
 /* Fotografije sa svih zadužnica u popisu, npr. sve što je trenutno kod jednog člana. */
 const slikeClana = (a, clanId) => [...new Set(a.map(l => l.z).filter(Boolean))].map(z => slikeZad(z, clanId)).join("");

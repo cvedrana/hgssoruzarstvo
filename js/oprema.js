@@ -42,7 +42,7 @@ function vVrste(){
     ${or ? `<div class="bar"><span class="tsub">${komada(ukupno)} u uporabi</span><span style="flex:1"></span>
       <button class="btn alt sm" onclick="izvoz()">Izvoz u tablicu</button><button class="btn sm" onclick="go('novo')">Unos opreme</button></div>` : ""}
     <div class="vrste">${VRSTE.filter(v => st[v.id].uk).map(v => { const x = st[v.id], pct = Math.round(x.tu / x.uk * 100);
-      return `<button class="vrsta ${x.pz ? "pz" : ""}" onclick="otvoriVrstu('${esc(v.id)}')">
+      return `<button class="vrsta ${x.pz ? "pz" : ""}" onclick="otvoriVrstu(${js(v.id)})">
         <span class="vr-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VRSTA_IKONE[v.id] || VRSTA_IKONE._}</svg>
           ${x.pz ? `<span class="vr-p">${x.pz} ${x.pz === 1 ? "pregled" : "pregleda"}</span>` : ""}</span>
         <span class="vr-n">${esc(v.n)}</span>
@@ -99,12 +99,12 @@ function redGrupe(g, opc){
   const gdje = opc && opc.bezMjesta ? (i.mjesto || "") : gdjeTekst(i, 1);
   const pod = [g.n === 1 ? i.id : "", dj ? "komplet, " + komada(dj) : "", pm, gdje, g.n === 1 ? kodKoga(i) : ""].filter(Boolean).join(" · ");
   const bezPlusa = opc && opc.bezPlusa;
-  return `<div class="red gr" role="button" tabindex="0" onclick="otvoriGrupu('${gid}')" onkeydown="if(event.key==='Enter')otvoriGrupu('${gid}')">
+  return `<div class="red gr" role="button" tabindex="0" onclick="otvoriGrupu(${js(gid)})" onkeydown="if(event.key==='Enter')otvoriGrupu(${js(gid)})">
     <span class="kat">${esc(i.kat)}</span>
     <span class="red-m"><span class="red-t">${esc(i.naziv)}${g.n > 1 ? `<span class="x">× ${g.n}</span>` : ""}</span>
       <span class="red-s">${esc(pod)}</span></span>
     <span class="red-p">${pill}</span>
-    ${!bezPlusa && g.dost ? `<button class="plus ${uKos ? "je" : ""}" ${g.dost > uKos ? "" : "disabled"} onclick="event.stopPropagation();kosIzGrupe('${gid}',1)" aria-label="Dodaj na zadužnicu">${uKos || "+"}</button>` : ""}
+    ${!bezPlusa && g.dost ? `<button class="plus ${uKos ? "je" : ""}" ${g.dost > uKos ? "" : "disabled"} onclick="event.stopPropagation();kosIzGrupe(${js(gid)},1)" aria-label="Dodaj na zadužnicu">${uKos || "+"}</button>` : ""}
   </div>`;
 }
 const poNazivu = (a, b) => a.i.kat.localeCompare(b.i.kat) || a.i.naziv.localeCompare(b.i.naziv, "hr") || a.k.localeCompare(b.k);
@@ -125,7 +125,7 @@ function vOprema(){
     </div>
     ${filt.vrsta ? `<div class="vrsta-f"><span>Vrsta spašavanja</span><button class="chip on" onclick="filt.vrsta='';${poVrsti() ? "OPR_POGLED='vrste';" : ""}render()" aria-label="Makni filtar vrste">${esc(vrstaNaziv(filt.vrsta) || filt.vrsta)} <b aria-hidden="true">&times;</b></button></div>` : ""}
     <div class="chips"><button class="chip ${filt.kat ? "" : "on"}" onclick="filt.kat='';render()">Sve<b>${sve.length}</b></button>
-      ${Object.keys(KAT).filter(k => poKat[k]).map(k => `<button class="chip ${filt.kat === k ? "on" : ""}" onclick="filt.kat='${k}';render()">${esc(KAT[k])}<b>${poKat[k]}</b></button>`).join("")}</div>
+      ${Object.keys(KAT).filter(k => poKat[k]).map(k => `<button class="chip ${filt.kat === k ? "on" : ""}" onclick="filt.kat=${js(k)};render()">${esc(KAT[k])}<b>${poKat[k]}</b></button>`).join("")}</div>
     <div class="bar">
       <label class="sw"><input type="checkbox" ${filt.dost ? "checked" : ""} onchange="filt.dost=this.checked;render()">Samo dostupno</label>
       <select onchange="filt.zona=this.value;render()" aria-label="Zona">${zoneOpcije(filt.zona, "Sve zone")}</select>
@@ -165,14 +165,14 @@ function otvoriGrupu(gid){
       ${g.dost ? `<div class="blk"><span class="lab">Na zadužnicu</span>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div class="step"><button onclick="grKol(-1)" aria-label="Manje">&minus;</button><b id="gr_n">${Math.min(1, slob)}</b><button onclick="grKol(1)" aria-label="Više">+</button></div>
-          <button class="btn" ${slob ? "" : "disabled"} onclick="kosIzGrupe('${gid}', Number(el('gr_n').textContent), true)">Dodaj na zadužnicu</button>
+          <button class="btn" ${slob ? "" : "disabled"} onclick="kosIzGrupe(${js(gid)}, Number(el('gr_n').textContent), true)">Dodaj na zadužnicu</button>
           <span class="hint" style="margin:0">${g.dost} dostupno${uKos ? ", " + uKos + " već na zadužnici" : ""}</span>
         </div></div>` : ""}
-      <div class="pov"><h4>Komadi</h4><div class="lista">${g.a.map(x => `<button class="red" onclick="openItem('${esc(x.id)}')">
+      <div class="pov"><h4>Komadi</h4><div class="lista">${g.a.map(x => `<button class="red" onclick="openItem(${js(x.id)})">
         <span class="red-m"><span class="red-t mono">${esc(x.id)}</span>${kodKoga(x) ? `<span class="red-s">${esc(kodKoga(x))}</span>` : ""}</span>
         <span class="red-p">${statusPill(x)}${x.psa && psaStanje(x).k !== "ok" ? psaPill(psaStanje(x)) : ""}</span><span class="chev">&rsaquo;</span></button>`).join("")}</div></div>
       <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button>
-        ${jeOruzar() && g.a.some(x => x.psa) ? `<button class="btn alt" onclick="pregledGrupe('${gid}')">Upiši pregled za sve</button>` : ""}</div>
+        ${jeOruzar() && g.a.some(x => x.psa) ? `<button class="btn alt" onclick="pregledGrupe(${js(gid)})">Upiši pregled za sve</button>` : ""}</div>
     </div>`);
 }
 function pregledGrupe(gid){
@@ -186,8 +186,8 @@ function pregledGrupe(gid){
         <div class="f"><label for="c_tko">Pregled obavio</label><input type="text" id="c_tko" value="${esc(JA ? JA.ime : "")}"></div>
         <div class="f full"><label for="c_nap">Napomena</label><input type="text" id="c_nap"></div>
       </div>
-      <div class="acts"><button class="btn" onclick="spremiPregledGrupe('${gid}')">Svi su ispravni, spremi</button>
-        <button class="btn alt" onclick="otvoriGrupu('${gid}')">Odustani</button></div>
+      <div class="acts"><button class="btn" onclick="spremiPregledGrupe(${js(gid)})">Svi su ispravni, spremi</button>
+        <button class="btn alt" onclick="otvoriGrupu(${js(gid)})">Odustani</button></div>
     </div>`);
 }
 function spremiPregledGrupe(gid){
@@ -245,7 +245,7 @@ function otvoriZaduznicu(){
         return `<div class="red stat"><span class="kat">${esc(g.i.kat)}</span>
           <span class="red-m"><span class="red-t">${esc(g.i.naziv)}</span>
             <span class="red-s">${esc((g.n === 1 ? g.i.id + " · " : "") + gdjeTekst(g.i, 1))}</span></span>
-          <div class="step"><button onclick="kosKorak('${gid}',-1)" aria-label="Jedan manje">&minus;</button><b>${g.n}</b><button onclick="kosKorak('${gid}',1)" ${jos ? "" : "disabled"} aria-label="Jedan više">+</button></div></div>`; }).join("")}</div>
+          <div class="step"><button onclick="kosKorak(${js(gid)},-1)" aria-label="Jedan manje">&minus;</button><b>${g.n}</b><button onclick="kosKorak(${js(gid)},1)" ${jos ? "" : "disabled"} aria-label="Jedan više">+</button></div></div>`; }).join("")}</div>
       <div class="frm">
         ${or ? `<div class="f"><label for="k_clan">Kome</label><select id="k_clan">
           ${CL.filter(c => c.aktivan).map(c => `<option value="${esc(c.id)}" ${(KOS_F.clan || (JA && JA.id)) === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>

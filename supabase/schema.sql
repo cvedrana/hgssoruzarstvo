@@ -174,6 +174,9 @@ create table if not exists public.nabava_plan (
   promijenjeno date
 );
 alter table public.nabava_plan add column if not exists odlucio  text;
+-- Poveznica na proizvod: samo obična web adresa (ne javascript: ni slično), ili prazno.
+alter table public.nabava_plan drop constraint if exists nabava_plan_poveznica_web;
+alter table public.nabava_plan add constraint nabava_plan_poveznica_web check (poveznica = '' or poveznica ~* '^https?://');
 alter table public.nabava_plan add column if not exists odluceno date;
 alter table public.nabava_plan add column if not exists odgovor  text not null default '';
 alter table public.nabava_plan drop constraint if exists nabava_plan_status_check;
@@ -368,9 +371,35 @@ end $$;
 -- ---------- okidači ----------
 create or replace function public.clanovi_prije() returns trigger
 language plpgsql as $$
+declare v_ja uuid;
 begin
   new.email := lower(trim(new.email));
   new.ime := trim(new.ime);
+  -- Pročelnik odobrava nabavu, pa ulogu pročelnika daje i oduzima samo pročelnik, a njegov račun
+  -- (e-pošta, prijava, aktivnost) ne mijenja nitko drugi. E-poštu i račun oružara mijenja samo pročelnik
+  -- ili taj oružar, da jedan oružar ne preuzme račun drugoga. Bez prijave (SQL Editor) pravila ne vrijede.
+  if auth.uid() is null or public.je_procelnik() then return new; end if;
+  v_ja := public.ja();
+  if tg_op = 'INSERT' then
+    if new.uloga = 'procelnik' then raise exception 'Ulogu pročelnika može dati samo pročelnik.'; end if;
+    return new;
+  end if;
+  -- prva prijava: moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
+  if old.user_id is null and new.user_id = auth.uid() and new.email = old.email
+     and new.uloga = old.uloga and new.aktivan = old.aktivan then
+    return new;
+  end if;
+  if (new.uloga = 'procelnik') is distinct from (old.uloga = 'procelnik') then
+    raise exception 'Ulogu pročelnika može dati ili oduzeti samo pročelnik.';
+  end if;
+  if old.uloga = 'procelnik' and (new.email is distinct from old.email or new.user_id is distinct from old.user_id
+                                  or new.aktivan is distinct from old.aktivan) then
+    raise exception 'Račun pročelnika može mijenjati samo pročelnik.';
+  end if;
+  if old.uloga = 'oruzar' and old.id is distinct from v_ja
+     and (new.email is distinct from old.email or new.user_id is distinct from old.user_id) then
+    raise exception 'E-poštu i prijavu oružara mijenja samo pročelnik ili taj oružar.';
+  end if;
   return new;
 end $$;
 drop trigger if exists clanovi_prije on public.clanovi;
@@ -812,7 +841,23 @@ $$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
      from public.zaduzenja z
     where z.status = 'AKTIVNO' and public.ja() is not null $$;
 
--- Briše probne podatke. Radi samo dok je u postavkama uključena oznaka probni_podaci.
+-- Oznaku probni_podaci uključuje samo vlasnik baze (SQL Editor, alat za probne podatke). Iz aplikacije i
+-- preko API-ja smije se samo isključiti: dok je uključena, "Obriši probne podatke" briše sve iz inventara.
+create or replace function public.postavke_prije() returns trigger
+language plpgsql as $$
+begin
+  if new.kljuc = 'probni_podaci' and new.vrijednost = 'true'::jsonb and auth.uid() is not null
+     and (tg_op = 'INSERT' or old.vrijednost is distinct from new.vrijednost) then
+    raise exception 'Probni podaci uključuju se samo u bazi, ne iz aplikacije.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists postavke_prije on public.postavke;
+create trigger postavke_prije before insert or update on public.postavke
+  for each row execute function public.postavke_prije();
+
+-- Briše probne podatke. Radi samo dok je u postavkama uključena oznaka probni_podaci,
+-- a briše cijeli inventar (opremu, zadužnice, preglede, robu), ne samo probne retke.
 create or replace function public.obrisi_probne_podatke()
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -836,6 +881,9 @@ begin
   delete from auth.users where email like '%@primjer.test';
   delete from public.dnevnik where tablica not in ('zone', 'kategorije', 'mjesta');
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
+  insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
+  values (public.ja(), public.moje_ime(), 'postavke', 'UPDATE', 'Obrisani probni podaci',
+          jsonb_build_object('kljuc', 'probni_podaci', 'vrijednost', false));
 end $$;
 
 -- Lozinku članu postavlja Edge Function "clanovi" preko Supabaseovog Admin API-ja (supabase/functions/clanovi).
@@ -919,6 +967,10 @@ begin
     raise exception 'Taj artikl se više ne izdaje.';
   end if;
   if coalesce(trim(p_velicina), '') = '' then raise exception 'Odaberi veličinu.'; end if;
+  if exists (select 1 from public.roba_artikli where id = p_artikl and cardinality(velicine) > 0
+                and not (trim(p_velicina) = any(velicine))) then
+    raise exception 'Te veličine nema za taj artikl.';
+  end if;
   if exists (select 1 from public.roba_zahtjevi
               where clan = public.ja() and artikl = p_artikl and status in ('CEKA','NARUCENO')) then
     raise exception 'Takav zahtjev već čeka oružara.';
@@ -955,15 +1007,17 @@ begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if coalesce(p_kolicina, 0) < 1 then raise exception 'Količina mora biti barem 1.'; end if;
   if not exists (select 1 from public.clanovi where id = p_clan and aktivan) then raise exception 'Član nije aktivan.'; end if;
+  -- Zahtjev se zatvara prvi: ako je već riješen (npr. dvostruki dodir), ništa se ne izdaje.
+  if p_zahtjev is not null then
+    update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
+     where id = p_zahtjev and clan = p_clan and artikl = p_artikl and status in ('CEKA','NARUCENO');
+    if not found then raise exception 'Taj zahtjev je već riješen.'; end if;
+  end if;
   update public.roba_zaliha set kolicina = kolicina - p_kolicina
    where artikl = p_artikl and velicina = p_velicina and kolicina >= p_kolicina;
   if not found then raise exception 'Na skladištu nema dovoljno veličine %.', p_velicina; end if;
   insert into public.roba_izdano(clan, artikl, velicina, kolicina, izdao, napomena)
   values (p_clan, p_artikl, p_velicina, p_kolicina, coalesce(public.moje_ime(), ''), coalesce(trim(p_napomena), ''));
-  if p_zahtjev is not null then
-    update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
-     where id = p_zahtjev and status in ('CEKA','NARUCENO');
-  end if;
 end $$;
 
 -- Povrat robe (npr. kad član odlazi). Ispravna roba vraća se na zalihu.
@@ -1153,6 +1207,10 @@ create policy unos on public.zaduznice_slike for insert to authenticated
     and exists (select 1 from public.zaduzenja z where z.zaduznica = zaduznice_slike.zaduznica and z.clan_id = public.ja()));
 drop policy if exists brisanje on public.zaduznice_slike;
 create policy brisanje on public.zaduznice_slike for delete to authenticated using (public.je_oruzar());
+-- Putanja je uvijek član/zadužnica/vrsta-vrijeme-broj.jpg, kako je slaže aplikacija. Ništa drugo (npr. navodnici).
+alter table public.zaduznice_slike drop constraint if exists zaduznice_slike_put_oblik;
+alter table public.zaduznice_slike add constraint zaduznice_slike_put_oblik
+  check (put ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(uzeto|vraceno)-[0-9]+-[0-9]+\.jpg$');
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('zaduznice', 'zaduznice', false, 4194304, array['image/jpeg','image/png','image/webp'])
@@ -1536,7 +1594,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261208'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261209'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
