@@ -2,7 +2,19 @@
 /* Pokretanje aplikacije. Učitava se zadnja. */
 
 /* ---------- pokretanje ---------- */
-document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape") closeSheet();
+  // Tab kruži unutar otvorenog lista, ne odlazi na stranicu iza njega
+  if(e.key === "Tab" && el("ov").classList.contains("on")){
+    const f = [...el("sheet").querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
+      .filter(x => x.offsetParent !== null);
+    if(!f.length) return;
+    const a = document.activeElement, prvi = f[0], zadnji = f[f.length - 1];
+    if(!el("sheet").contains(a)){ e.preventDefault(); prvi.focus(); }
+    else if(e.shiftKey && (a === prvi || !f.includes(a) && a.matches(".sheet-h h3"))){ e.preventDefault(); zadnji.focus(); }
+    else if(!e.shiftKey && a === zadnji){ e.preventDefault(); prvi.focus(); }
+  }
+});
 document.addEventListener("visibilitychange", () => {
   if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
     osvjezi().catch(() => {});

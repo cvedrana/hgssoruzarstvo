@@ -79,15 +79,42 @@ window.addEventListener("popstate", () => {
   if(vise > 0 && TAB !== "ploca"){ TAB = "ploca"; render(); window.scrollTo(0, 0); }                             // Natrag vraća na Početnu
   povSkladi();                                         // Naprijed ili nesklad: povijest se vrati na stanje zaslona
 });
+/* Fokus u listu: kad se list otvori, fokus ide na njegov naslov (čitač zaslona čuje o čemu je), Tab kruži unutar
+   lista (pokretanje.js), a kad se list zatvori, fokus se vraća na gumb ili redak koji ga je otvorio.
+   Obrazac koji odmah fokusira polje to radi nakon list(), pa polje ostaje u fokusu. */
+let LIST_FOKUS = null;
 function list(html){
+  if(!el("ov").classList.contains("on")){
+    const a = document.activeElement;
+    LIST_FOKUS = a && a !== document.body && !el("sheet").contains(a) ? a : null;
+  }
   ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
   const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
   popuniSlikeZad();
+  datumiHr(el("sheet"));
   povSkladi();
+  const h = el("sheet").querySelector(".sheet-h h3"); if(h){ h.tabIndex = -1; try{ h.focus({preventScroll: true}); }catch(e){} }
 }
 function closeSheet(){
+  const bio = el("ov").classList.contains("on");
   ugasiKameru(); el("ov").classList.remove("on");
   povSkladi();
+  if(!bio) return;
+  const f = LIST_FOKUS; LIST_FOKUS = null;
+  if(f && document.contains(f) && f.offsetParent !== null) try{ f.focus({preventScroll: true}); }catch(e){}
+}
+/* Datum riječima uz polje za datum, kad mobitel nije na hrvatskom: izbornik datuma tada piše po pravilima mobitela
+   (npr. 12/09/2026), pa se ispod piše "srijeda, 9. prosinca 2026.". */
+const HR_JEZIK = /^(hr|bs|sr)/i.test(navigator.language || "");
+function datumiHr(korijen){
+  if(HR_JEZIK || !korijen) return;
+  korijen.querySelectorAll('input[type="date"]').forEach(p => {
+    if(p.dataset.hr) return;
+    p.dataset.hr = "1";
+    const s = document.createElement("small"); s.className = "dat-hr"; s.setAttribute("aria-hidden", "true");
+    const piši = () => { const v = p.value; s.textContent = v ? new Date(v + "T12:00:00").toLocaleDateString("hr-HR", {weekday: "long", day: "numeric", month: "long", year: "numeric"}) : ""; };
+    p.insertAdjacentElement("afterend", s); p.addEventListener("input", piši); p.addEventListener("change", piši); piši();
+  });
 }
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
   <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
@@ -390,9 +417,9 @@ function render(){
   if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
   TABS = tabs;
   el("nav").innerHTML = tabs.map(([k, l, n]) =>
-    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}" onclick="go(${js(k)})">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
+    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}"${TAB === k || dio[TAB] === k ? ' aria-current="page"' : ""} onclick="go(${js(k)})">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
   const tb = k => tabs.find(x => x[0] === k) || [k, "", 0];
-  const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}" onclick="go(${js(k)})">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
+  const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}"${on ? ' aria-current="page"' : ""} onclick="go(${js(k)})">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
   const glavne = ["ploca", "oprema", "karta", "novo", "zaduznice"];
   const viseN = tabs.filter(t => !glavne.includes(t[0])).reduce((a, t) => a + t[2], 0);
   el("tabbar").innerHTML = gumb("ploca", "Početna", tb("ploca")[2], TAB === "ploca")
@@ -414,6 +441,7 @@ function render(){
   const viewFn = views.has(TAB) ? views.get(TAB) : null;
   el("view").innerHTML = typeof viewFn === "function" ? viewFn() : vPloca();
   ukrasi();
+  datumiHr(el("view"));
   popuniFotografije();
   popuniSlikeZad();
   kosTraka();

@@ -184,7 +184,9 @@ function odbijRobuForm(id){
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function otkaziRobu(id){
-  potvrdi("Otkaži zahtjev", "Zahtjev za robu bit će otkazan.", "Otkaži zahtjev",
+  // potvrda kaže točno što se otkazuje
+  const x = ROBA.zah.find(r => r.id === Number(id)), a = x ? artOd(x.art) : null;
+  potvrdi("Otkaži zahtjev", (a ? a.n + ", " + velNaziv(x.vel) : "Zahtjev za robu") + ": zahtjev se otkazuje. Možeš ga poslati ponovno.", "Otkaži zahtjev",
     () => radnja(() => rpc("otkazi_robu", {p_zahtjev: id}), "Zahtjev je otkazan."));
 }
 function vratiRobuForm(id){

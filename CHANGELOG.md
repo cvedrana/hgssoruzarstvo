@@ -171,6 +171,10 @@
   - Zbroj u tablici na mobitelu ima ispravne naslove, a ispis kaže i odabrane filtre. Nakon odjave filtri se brišu.
   - Tekst: „Povrat predujma“, „Isplata članu“, „Zaključenje predujma“, „Povrat je upisan.“ i slično, bez „Upisao/la“.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Dobre ideje iz Ozrenove aplikacije:
+  - Kad se otvori list, fokus ide na njegov naslov, Tab ostaje u listu, a kad se list zatvori, fokus se vraća na gumb ili redak koji ga je otvorio. Aktivna kartica ima `aria-current`.
+  - Kad mobitel nije na hrvatskom, uz svako polje za datum piše i datum riječima („srijeda, 9. prosinca 2026.“). Izbornik datuma tada piše po pravilima mobitela, npr. 12/09/2026.
+  - „Plaćeno“ na dežurstvu poništava se gumbom „Poništi“. Potvrda otkazivanja zahtjeva za robu kaže koji se artikl i veličina otkazuju.
 - Poništavanje povrata, ispravci nakon pregleda PR-a #45:
   - Poništava samo onaj tko je zaprimio, prema oznaci člana, a ne prema imenu (ime se može promijeniti).
   - Sigurnosna oprema vraćena kao neispravna izlazi iz karantene pregledom, pa se njezin povrat ne poništava. Isto vrijedi za komplet sa sigurnosnom opremom.

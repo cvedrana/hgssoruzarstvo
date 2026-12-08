@@ -80,7 +80,9 @@ function dzSpremi(id){
     id ? "Dežurstvo je spremljeno." : "Dežurstvo je dodano.");
 }
 function dzPlaceno(id){
-  return radnja(() => izmijeni("dezurstva", "id", id, {placeno: true}), "Označeno kao plaćeno.");
+  // greškom označeno plaćeno vraća se jednim dodirom (datum plaćanja briše baza)
+  const vrati = () => radnja(() => izmijeni("dezurstva", "id", id, {placeno: false}), "Plaćanje je poništeno.", true);
+  return radnja(() => izmijeni("dezurstva", "id", id, {placeno: true}), "Označeno kao plaćeno.", false, vrati);
 }
 function dzIzvoz(){
   const g = String(DZ.godina || TODAY.getFullYear());
