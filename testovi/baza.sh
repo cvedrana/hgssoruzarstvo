@@ -21,6 +21,22 @@ shema() {
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti drugi put:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
 echo "✓ shema se pokreće i ponovno"
+
+# Nadogradnja: nova shema mora proći preko one s main (s podacima), kao u pravom Supabaseu.
+STARA="${TEST_STARA_SHEMA:-origin/main}"
+if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
+  N="${BAZA}_nadogradnja"
+  "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "create database $N" >/dev/null 2>&1
+  "${PSQL[@]}" -d "$N" -f testovi/baza/supabase_sloj.sql >/dev/null 2>&1
+  git show "$STARA:supabase/schema.sql" | sed -E '/^create extension if not exists (pg_net|pg_cron)/d' | "${PSQL[@]}" -d "$N" >/dev/null 2>&1
+  "${PSQL[@]}" -d "$N" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null 2>&1 || true
+  if izlaz=$(shema | "${PSQL[@]}" -d "$N" 2>&1); then
+    echo "✓ nadogradnja s $STARA ($("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme ostalo)"
+  else
+    echo "✗ nadogradnja s $STARA:"; grep -E 'ERROR' <<<"$izlaz" | head -5; exit 1
+  fi
+  "${PSQL[@]}" -d postgres -c "drop database if exists $N" >/dev/null 2>&1
+fi
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null
 # testovi u pregledniku trebaju samo pripremljenu bazu
 if [ "${TEST_SAMO_PRIPREMA:-}" = 1 ]; then exit 0; fi

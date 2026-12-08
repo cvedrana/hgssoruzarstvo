@@ -33,6 +33,8 @@ jobs:
       POSTGREST_VERZIJA: v16.5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # testovi/baza.sh provjerava nadogradnju sa sheme na main
 
       - name: Klijent za PostgreSQL
         run: sudo apt-get update -q && sudo apt-get install -yq postgresql-client
