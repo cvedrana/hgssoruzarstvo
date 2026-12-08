@@ -210,12 +210,17 @@ function povratStanje(b, ok){
 function zaprimiZad(){
   const st = [...document.querySelectorAll(".pov-st")].filter(s => s.querySelector(".r_cb").checked);
   if(!st.length){ toast("Označi barem jedan komad.", "warn"); return; }
-  const bez = st.find(s => s.dataset.ispravno === "ne" && !s.querySelector(".r_opis").value.trim());
+  // kao u bazi: razmaci, NBSP i nevidljivi razmak ne vrijede kao opis
+  const prazno = v => !v.replace(/[\s\u00a0\u200b\u2028\u2029\ufeff]/g, "");
+  const bez = st.find(s => s.dataset.ispravno === "ne" && prazno(s.querySelector(".r_opis").value));
   if(bez){ greskaPolja(bez.querySelector(".r_opis"), "Opiši što nije u redu."); return; }
   const stavke = st.map(s => ({id: Number(s.dataset.id), ispravno: s.dataset.ispravno !== "ne", opis: s.querySelector(".r_opis").value.trim()}));
-  const los = stavke.filter(x => !x.ispravno).length;
+  const los = stavke.filter(x => !x.ispravno).length, ids = stavke.map(x => x.id);
+  // Poništi (10 minuta, samo onaj tko je zaprimio): zaduženja su opet aktivna, a prijava oštećenja iz povrata nestaje
+  const ponisti = () => radnja(() => rpc("ponisti_povrat", {p_ids: ids}),
+    "Povrat je poništen. " + (ids.length === 1 ? "Komad je opet zadužen." : "Komadi su opet zaduženi."));
   return radnja(() => rpc("zaprimi_povrat", {p_stavke: stavke}), "Povrat je zaprimljen: " + komada(stavke.length) + "."
-    + (los ? (los === 1 ? " Komad koji nije u redu je u karanteni." : " Komadi koji nisu u redu su u karanteni.") : ""));
+    + (los ? (los === 1 ? " Komad koji nije u redu je u karanteni." : " Komadi koji nisu u redu su u karanteni.") : ""), false, ponisti);
 }
 function povratForm(lid){
   const l = S.loans.find(x => x.id === lid); if(!l) return;

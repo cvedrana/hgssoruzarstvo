@@ -160,9 +160,9 @@
   - Uspjeh ima kvačicu i svijetlu podlogu u tamnom izgledu, odnosno tamnu u svijetlom, pa se uvijek vidi. Na mobitelu stoji odmah iznad donje trake.
   - Dok je list otvoren, poruka je na vrhu, da ne prekrije gumbe na dnu lista.
   - „Na servis“ greškom poništava se gumbom „Poništi“, osim za sigurnosnu opremu, koja sa servisa izlazi pregledom.
-- Sitni ispravci izgleda:
-  - Traka zadužnice na dnu je puna i ima obrub, pa se popis više ne vidi kroz nju. Gumb „Otvori“ čitljiv je i u svijetlom izgledu.
-  - List mjesta s naljepnice police: brojke imaju razmak („41 komada · 0 vani“), naslov je samo jednom, a nema ni interne oznake mjesta.
+  - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci, 10 minuta nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
+- Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
