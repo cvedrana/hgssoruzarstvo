@@ -44,6 +44,18 @@ export async function obradi(zahtjev, okolina) {
     return j;
   }
 
+  // 0. Član mijenja svoju lozinku. Oznaka "mora promijeniti lozinku" briše se tek kad je lozinka stvarno promijenjena.
+  if ((zahtjev.tijelo || {}).akcija === 'moja_lozinka') {
+    const nova = String(zahtjev.tijelo.lozinka || '');
+    if (nova.length < NAJMANJE) throw new Greska(`Lozinka mora imati najmanje ${NAJMANJE} znakova.`);
+    if (new TextEncoder().encode(nova).length > NAJVISE_BAJTOVA) throw new Greska('Lozinka je preduga.');
+    const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0];
+    if (!ja || !ja.user_id) throw new Greska('Nisi na popisu članova.', 403);
+    await poziv('/auth/v1/admin/users/' + ja.user_id, { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoServis);
+    await poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
+    return { id: ja.id };
+  }
+
   // 1. Smije li pozivatelj ovo? Pita se baza, s njegovim ovlastima.
   const oruzar = await poziv('/rest/v1/rpc/je_oruzar', { method: 'POST', body: '{}' }, kaoPozivatelj);
   if (oruzar !== true) throw new Greska('Ovo smije samo oružar.', 403);
@@ -81,6 +93,8 @@ export async function obradi(zahtjev, okolina) {
 
   // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.
   const polja = { ime: String(c.ime).trim(), email, uloga: c.uloga || 'clan', aktivan: c.aktivan !== false, spol: c.spol || null };
+  // Lozinku koju oružar postavi drugome član pri prvoj prijavi zamjenjuje svojom.
+  if (lozinka) polja.mora_promijeniti_lozinku = !(ja && cilj && ja.id === cilj.id);
   if (korisnik) polja.user_id = korisnik;
   else if (c.id && c.email_promijenjen) polja.user_id = null;
   try {

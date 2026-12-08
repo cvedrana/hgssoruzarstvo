@@ -932,6 +932,13 @@ end $$;
 -- Stara funkcija postavi_lozinku pisala je izravno u auth.users i auth.identities, što se kvari kad Supabase promijeni te tablice.
 drop function if exists public.postavi_lozinku(uuid, text);
 
+-- Početnu lozinku postavlja oružar; član je pri prvoj prijavi mora zamijeniti svojom.
+alter table public.clanovi add column if not exists mora_promijeniti_lozinku boolean not null default false;
+-- Oznaku briše samo Edge Function clanovi, nakon što je članu promijenila lozinku. Smije je zvati samo servisna uloga.
+create or replace function public.lozinka_promijenjena(p_clan uuid) returns void
+language sql security definer set search_path = public as
+$$ update public.clanovi set mora_promijeniti_lozinku = false where id = p_clan $$;
+
 -- Edge Function traži račun za prijavu po adresi e-pošte. Smije je zvati samo servisna uloga.
 create or replace function public.korisnik_po_emailu(p_email text) returns uuid
 language sql stable security definer set search_path = public as
@@ -1609,7 +1616,7 @@ revoke execute on function public.obavijest(uuid, text, text, text, text, boolea
   public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti(),
   public.pozovi_slanje(), public.obavijesti_ponovi(), public.vrati_u_red(bigint, text)
 from authenticated, anon, public;
-grant execute on function public.uzmi_obavijesti(), public.vrati_u_red(bigint, text), public.korisnik_po_emailu(text) to service_role;
+grant execute on function public.uzmi_obavijesti(), public.vrati_u_red(bigint, text), public.korisnik_po_emailu(text), public.lozinka_promijenjena(uuid) to service_role;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
 -- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.
@@ -1669,7 +1676,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261211'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261212'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

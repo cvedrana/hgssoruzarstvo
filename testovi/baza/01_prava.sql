@@ -54,3 +54,12 @@ select t.kao('procelnik@test.hr');
 select t.greska($$ update public.clanovi set aktivan = false where uloga in ('oruzar','procelnik') $$,
   'barem jedan aktivan oružar', 'ne mogu se isključiti svi oružari');
 reset role;
+
+-- Oznaku početne lozinke briše samo Edge Function (servisna uloga), nakon promjene lozinke.
+update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr';
+select t.kao('clan@test.hr');
+select t.greska($$ select public.lozinka_promijenjena(public.ja()) $$, 'permission denied', 'član ne briše sam oznaku početne lozinke');
+update public.clanovi set mora_promijeniti_lozinku = false where id = public.ja();   -- pravila pristupa to tiho odbiju
+reset role;
+select t.ok((select mora_promijeniti_lozinku from public.clanovi where email = 'clan@test.hr'), 'član ne mijenja oznaku izravno u bazi');
+update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr';

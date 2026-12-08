@@ -168,14 +168,31 @@ function lozinkaForm(){
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }
+/* Lozinka se mijenja kroz Edge Function clanovi: ona briše i oznaku da je lozinka početna. */
 async function spremiLozinku(){
   const a = el("n_loz1").value, b = el("n_loz2").value;
   if(a.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
   if(a !== b){ toast("Lozinke nisu jednake.", "warn"); return; }
   try{
-    await authPoziv("user", {password: a}, await token(), "PUT");
-    closeSheet(); toast("Lozinka je spremljena.", "ok");
+    await funkcija("clanovi", {akcija: "moja_lozinka", lozinka: a});
+    const prva = !!(JA && JA.mora_promijeniti_lozinku);
+    if(JA) JA.mora_promijeniti_lozinku = false;
+    closeSheet(); if(prva) render(); toast("Lozinka je spremljena.", "ok");
   }catch(e){ greska(e); }
+}
+/* Prva prijava s početnom lozinkom: prije svega ostalog član postavlja svoju. */
+function vPrvaLozinka(){
+  return `<div class="card prva-lozinka">
+    <h2>Postavi svoju lozinku</h2>
+    <p class="sub">Početna lozinka služi samo za prvu prijavu. Sad postavi svoju, koju znaš samo ti.</p>
+    <div class="frm">
+      <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
+        <div class="hint">Najmanje 10 znakova.</div></div>
+      <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
+    </div>
+    <div class="acts" style="margin-top:12px"><button class="btn" onclick="spremiLozinku()">Spremi lozinku</button>
+      <button class="btn alt" onclick="odjava()">Odjava</button></div>
+  </div>`;
 }
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
@@ -240,6 +257,10 @@ function pokaziAplikaciju(){
 let TABS = [];
 function render(){
   osvjeziDan();
+  if(JA && JA.mora_promijeniti_lozinku && !BEZ_VEZE){
+    el("nav").innerHTML = ""; el("tabbar").innerHTML = ""; el("probni").innerHTML = "";
+    el("view").innerHTML = vPrvaLozinka(); return;
+  }
   const or = jeOruzar();
   const zahZ = poZaduznici(zahtjevi()), kas = kasne();
   const hitno = or
