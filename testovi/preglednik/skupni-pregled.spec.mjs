@@ -167,6 +167,8 @@ test('obrazac osvježen nakon odbijenog spremanja zadržava nalaz i napomenu', a
          select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'KARANTENA' where id = 'ZB-KAC-001';`);
     await sheet.locator('#sp_spremi').click();
     await expect(poruka(page)).toContainText('U karanteni');
+    // nakon odbijanja aplikacija osvježi podatke u pozadini; drugi dodir ima smisla tek kad stignu
+    await expect.poll(() => page.evaluate(() => byId('ZB-KAC-001').status)).toBe('KARANTENA');
     await sheet.locator('#sp_spremi').click();   // popis se osvježi, upisano ostaje
     await expect(sheet).toContainText('Skupni pregled, 1 komad');
     await expect(page.locator('#sp_nalaz')).toHaveValue('ZA RASHOD');

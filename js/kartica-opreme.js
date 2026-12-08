@@ -251,9 +251,16 @@ function doCheck(id){
 }
 function setStatus(id, st){
   const i = byId(id), prije = i && i.status;
-  // "Na servis" greškom: komad koji nije sigurnosna oprema vraća se jednim dodirom (sigurnosna oprema sa servisa izlazi pregledom)
-  const vrati = i && !i.psa && prije === "NA STANJU" && st === "NA SERVISU"
-    ? () => radnja(() => rpc("postavi_status", {p_oprema: id, p_status: prije}), i.naziv + ": vraćeno na stanje.") : null;
+  // "Na servis" greškom: komad koji nije sigurnosna oprema vraća se jednim dodirom (sigurnosna oprema sa servisa izlazi pregledom).
+  // Ne nudi se ako je netko tražio komad: servis odbija njegov zahtjev i šalje mu obavijest, a to se ne može poništiti.
+  const trazen = zahtjevi().some(l => l.opr === id);
+  const vrati = i && !i.psa && !trazen && prije === "NA STANJU" && st === "NA SERVISU"
+    ? () => radnja(async () => {
+        // komad se u međuvremenu možda promijenio (prijava oštećenja, karantena): tada se ne vraća
+        await osvjezi(); const sad = byId(id);
+        if(!sad || sad.status !== "NA SERVISU") throw new Error(i.naziv + " se u međuvremenu promijenio, pa se ne vraća.");
+        await rpc("postavi_status", {p_oprema: id, p_status: prije});
+      }, i.naziv + ": vraćeno na mjesto.", true) : null;
   return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".", false, vrati);
 }
 /* Komad koji nije sigurnosna oprema vraća se iz karantene uz potvrdu; sigurnosna oprema samo ispravnim pregledom. */

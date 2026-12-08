@@ -47,3 +47,26 @@ test('oružar radi izvještaje i ispisuje ih', async ({ page }) => {
     sql(`delete from public.zaduzenja where clan_ime = 'Ana Stara'`);
   }
 });
+
+// Dva brza pritiska na Prikaži: odgovor koji kasni ne prepisuje noviji izvještaj (nalaz pregleda PR-a #39).
+// Service worker bi zahtjeve uzeo prije page.route, pa je za ovaj test isključen.
+test.describe('bez service workera', () => {
+test.use({ serviceWorkers: 'block' });
+test('zakašnjeli odgovor ne prepisuje noviji izvještaj zaduženja', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Izvještaji');
+  let prvi = true;
+  await page.route(/\/rest\/v1\/zaduzenja\?/, async (r) => {
+    const ovaj = prvi; prvi = false;
+    if (ovaj) await new Promise((k) => setTimeout(k, 1500));
+    await r.continue();
+  });
+  await page.locator('#iz_od').fill('2020-01-01');
+  await page.getByRole('button', { name: 'Prikaži' }).click();      // spori zahtjev
+  await page.locator('#iz_od').fill('2026-06-01');
+  await page.getByRole('button', { name: 'Prikaži' }).click();      // brzi zahtjev
+  await expect(page.locator('#izv .izvjestaj h2')).toContainText('Zaduženja od 01. 06. 2026.');
+  await page.waitForTimeout(1800);                                   // spori stiže kasnije i ne smije ništa promijeniti
+  await expect(page.locator('#izv .izvjestaj h2')).toContainText('Zaduženja od 01. 06. 2026.');
+});
+});

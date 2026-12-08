@@ -25,11 +25,11 @@ test('greška stoji uz polje: polje je označeno i u fokusu, a poruka nestaje ka
   await opis.fill('Pao s police');
   await expect(gr).toHaveCount(0);
   await expect(opis).not.toHaveAttribute('aria-invalid', 'true');
-  // dok je list otvoren, poruka iz baze stoji na vrhu i ne prekriva gumbe na dnu lista
+  // dok je list otvoren, poruka iz baze stoji na vrhu (ne prekriva gumbe na dnu lista), a dodir prolazi kroz nju do ×
   await page.evaluate(() => toast('Nema veze s bazom.', 'bad'));
-  const [t, gumb] = await Promise.all([page.locator('.toast.t-bad').evaluate((e) => e.getBoundingClientRect().toJSON()),
-    page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' }).evaluate((e) => e.getBoundingClientRect().toJSON())]);
-  expect(t.bottom).toBeLessThan(gumb.top);
+  const t = await page.locator('.toast.t-bad').evaluate((e) => e.getBoundingClientRect().toJSON());
+  expect(t.top).toBeLessThan(60);
+  expect(await page.locator('.toast.t-bad').evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
 
   // obrazac člana: prazno ime i neispravna adresa svaka ima svoju poruku
   await page.locator('#sheet button.x').first().click();
@@ -60,8 +60,43 @@ test('uspjeh je iznad donje trake, čitljiv, a "Na servis" se može poništiti',
   expect(p.bottom).toBeLessThanOrEqual(traka.top);          // ne skriva se iza donje trake
   expect(traka.top - p.bottom).toBeLessThan(60);             // i stoji odmah iznad nje
   expect(await kontrast(page, '.toast.t-ok')).toBeGreaterThanOrEqual(4.5);
+  // i sama poruka se razlikuje od stranice (prije tamnozelena na tamnom, 1,1 : 1)
+  const podloga = await page.evaluate(() => [getComputedStyle(document.querySelector('.toast.t-ok')).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  expect(podloga[0]).not.toBe(podloga[1]);
   await poruka.getByRole('button', { name: 'Poništi' }).click();
-  await expect(page.locator('.toast.t-ok').filter({ hasText: 'vraćeno na stanje' })).toBeVisible();
+  await expect(page.locator('.toast.t-ok').filter({ hasText: 'vraćeno na mjesto' })).toBeVisible();
   expect(await page.evaluate(() => byId('ZB-RAS-001').status)).toBe('NA STANJU');
+  expect(greske).toEqual([]);
+});
+
+test('poruka je iznad trake zadužnice kad je ona otvorena', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Oprema');
+  await page.locator('#view input.search').fill('Duo S');
+  await page.getByRole('button', { name: 'Dodaj na zadužnicu', exact: true }).first().click();
+  await expect(page.locator('#kos')).toHaveClass(/on/);
+  await page.evaluate(() => toast('Probna poruka.', 'ok'));
+  const [t, kos] = await Promise.all([page.locator('.toast.t-ok').last().evaluate((e) => e.getBoundingClientRect().toJSON()),
+    page.locator('#kos').evaluate((e) => e.getBoundingClientRect().toJSON())]);
+  expect(t.bottom).toBeLessThanOrEqual(kos.top);
+  await page.evaluate(() => { KOS = []; kosSpremi(); kosTraka(); });
+});
+
+// Nalaz pregleda PR-a #43: obrazac opreme postoji i na kartici Novo i u listu za izmjenu, s istim oznakama polja.
+test('izmjena komada dok je otvorena kartica Novo sprema ono što je upisano u listu', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'oruzar@test.hr');
+  const staro = await page.evaluate(() => byId('ZB-RAS-001').naziv);
+  await page.evaluate(() => go('novo'));
+  await page.locator('#view #f_naziv').fill('Nešto sasvim drugo');
+  await page.evaluate(() => openItem('ZB-RAS-001'));
+  await page.locator('#sheet').getByRole('button', { name: 'Uredi' }).click();
+  await page.locator('#sheet #f_naziv').fill('');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await expect(page.locator('#sheet #f_naziv_gr')).toHaveText('Upiši naziv opreme.');   // poruka u listu, ne iza njega
+  await page.locator('#sheet #f_naziv').fill(staro + ' (izmjena)');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await expect.poll(() => page.evaluate(() => byId('ZB-RAS-001').naziv)).toBe(staro + ' (izmjena)');
+  await page.evaluate((n) => izmijeni('oprema', 'id', 'ZB-RAS-001', { naziv: n }), staro);
   expect(greske).toEqual([]);
 });

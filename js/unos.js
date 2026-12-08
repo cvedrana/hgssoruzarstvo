@@ -58,7 +58,7 @@ function poljaOpreme(i){
         <div class="hint">Prazno: kao za svu opremu, ${Number(POST.amortizacija_godina) || 5} godina. Promijeni samo za iznimke, npr. AED ili vozilo.</div></div>
       <div class="f"><label for="f_servis">Sljedeći servis do</label><input type="date" id="f_servis" value="${esc(i && i.servisDo || "")}">
         <div class="hint">Samo ako proizvođač propisuje servis, npr. sprave, nosila ili AED. Kad rok prođe, oprema se ne izdaje.</div></div>
-      <div class="f full"><label for="f_psa">Je li ovo sigurnosna oprema?</label><select id="f_psa" onchange="el('psafields').style.display=this.value==='da'?'grid':'none'">
+      <div class="f full"><label for="f_psa">Je li ovo sigurnosna oprema?</label><select id="f_psa" onchange="(this.closest('#sheet') || document).querySelector('#psafields').style.display=this.value==='da'?'grid':'none'">
         <option value="ne" ${psa ? "" : "selected"}>Ne</option><option value="da" ${psa ? "selected" : ""}>Da: prati se godišnji pregled i rok rashoda</option></select></div>
     </div>
     <div class="frm" id="psafields" style="display:${psa ? "grid" : "none"};margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
@@ -103,7 +103,12 @@ function promjenaKategorije(k){
   el("psafields").style.display = KATPSA[k] ? "grid" : "none";
   el("f_vijek").value = ["UZE", "POJ", "TRA", "KAC"].includes(k) ? 10 : 0;
 }
+/* Obrazac opreme ima ista polja na kartici Novo i u listu za izmjenu komada. Kad je list s obrascem otvoren,
+   čita se i označava njegov obrazac, a ne onaj na kartici iza njega. */
+const obrazacOpreme = () => { const s = el("sheet"); return el("ov").classList.contains("on") && s.querySelector("#f_naziv") ? s : document; };
+const poljeOpreme = id => obrazacOpreme().querySelector("#" + id);
 function procitajOpremu(){
+  const val = id => { const e = poljeOpreme(id); return e ? String(e.value).trim() : ""; }, el = poljeOpreme;
   const psa = val("f_psa") === "da", mv = val("f_mj");
   const p = {kat: val("f_kat"), naziv: val("f_naziv"), proizvodac: val("f_proiz"), model: val("f_model"), serijski: val("f_ser"),
     mjesto: val("f_mjesto"), vrijednost: Math.max(0, Number(String(val("f_vrij")).replace(",", ".")) || 0), nabava: val("f_nab") || null,
@@ -174,7 +179,7 @@ function urediForm(id){
 }
 async function spremiOpremu(id){
   const p = procitajOpremu();
-  if(!p.naziv){ greskaPolja("f_naziv", "Upiši naziv opreme."); return; }
+  if(!p.naziv){ greskaPolja(poljeOpreme("f_naziv"), "Upiši naziv opreme."); return; }
   if(await radnja(() => izmijeni("oprema", "id", id, p), id + " je spremljen.", true)) openItem(id);
 }
 
