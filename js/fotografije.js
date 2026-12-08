@@ -80,9 +80,9 @@ function javiPovratForm(k, nastavi){
         return `<label class="cb"><input type="checkbox" class="jp_cb" value="${x.id}" ${(POV_F.ids ? POV_F.ids.includes(x.id) : !x.trajno) ? "checked" : ""}>
           <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${it ? " · mjesto: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>`; }).join("")}</div>
       <div class="frm">
-        <div class="f full"><label for="jp_nap">Napomena <span class="opc">nije obavezno</span></label>
+        <div class="f full"><label for="jp_nap">Napomena <span class="opc">(nije obavezna)</span></label>
           <input type="text" id="jp_nap" maxlength="300" placeholder="npr. uže je mokro, suši se na zidu" value="${esc(POV_F.nap || "")}"></div>
-        <div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(POV_SL, "povSlika", "povMakni")}
+        <div class="f full"><label>Fotografija <span class="opc">(nije obavezna)</span></label>${slikeIzbor(POV_SL, "povSlika", "povMakni")}
           <div class="hint">Slikaj opremu na mjestu. Oružar tako vidi što je vraćeno i prije nego što dođe.</div></div>
       </div>
       <div class="acts"><button class="btn" onclick="posaljiPovrat()">Javi povrat</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div>

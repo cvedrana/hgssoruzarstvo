@@ -38,6 +38,9 @@ test('greška stoji uz polje: polje je označeno i u fokusu, a poruka nestaje ka
   await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
   await expect(page.locator('#c_ime_gr')).toHaveText('Upiši ime i prezime.');
   await page.locator('#c_ime').fill('Novi Član');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await expect(page.locator('#c_spol_gr')).toContainText('Odaberi spol.');   // spol je obavezan za novog člana
+  await page.locator('#c_spol').selectOption('M');
   await page.locator('#c_email').fill('nije-adresa');
   await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
   await expect(page.locator('#c_email_gr')).toHaveText('Upiši ispravnu adresu e-pošte.');

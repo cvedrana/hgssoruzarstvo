@@ -55,7 +55,7 @@ function dzForm(id){
         <div class="f"><label for="dz_dat">Datum</label><input type="date" id="dz_dat" value="${esc(d ? d.datum : iso(0))}"></div>
         <div class="f"><label for="dz_tr">Trošak (€)</label><input type="text" inputmode="decimal" id="dz_tr" value="${esc(trosak)}" placeholder="npr. 120,00"></div>
         <div class="f full"><label for="dz_naz">Naziv</label><input type="text" id="dz_naz" maxlength="200" value="${esc(d ? d.naziv : "")}" placeholder="npr. Dežurstvo na utrci, Ivanščica"></div>
-        <div class="f full"><label for="dz_sud">Sudionici <span class="opc">(nije obavezno)</span></label>
+        <div class="f full"><label for="dz_sud">Sudionici <span class="opc">(neobavezno)</span></label>
           <input type="text" id="dz_sud" maxlength="500" value="${esc(d ? d.sudionici : "")}" placeholder="imena, odvojena zarezom"></div>
         <div class="f full"><label for="dz_nap">Napomena <span class="opc">(nije obavezna)</span></label>
           <input type="text" id="dz_nap" maxlength="500" value="${esc(d ? d.napomena : "")}"></div>

@@ -160,6 +160,12 @@
   - Uspjeh ima kvačicu i svijetlu podlogu u tamnom izgledu, odnosno tamnu u svijetlom, pa se uvijek vidi. Na mobitelu stoji odmah iznad donje trake.
   - Dok je list otvoren, poruka je na vrhu, da ne prekrije gumbe na dnu lista.
   - „Na servis“ greškom poništava se gumbom „Poništi“, osim za sigurnosnu opremu, koja sa servisa izlazi pregledom.
+- Hrvatski bez zapinjanja:
+  - Nema više dvije točke iza datuma („rok 22. 12. 2026.“).
+  - Imena se ne sklanjaju krivo: „Zaduženo: 3 komada · Ana Perić · rok …“ i „Izdano: … · Ana Perić“.
+  - Oznake uz polja slažu se s njima: „Napomena (nije obavezna)“, „Fotografija (nije obavezna)“.
+  - Zadužnica koja čeka pokazuje korak „Čeka odobrenje“ umjesto „Odobrena“. Uputa članu više ne proturječi sama sebi.
+  - Spol je obavezan za novog člana, jer prema njemu aplikacija piše uzeo ili uzela.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci, 10 minuta nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
