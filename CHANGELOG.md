@@ -15,6 +15,11 @@
 - Traka „Probni podaci“ više se ne prikazuje ispod zaglavlja. Probni podaci i dalje se brišu u izborniku.
 - Micanje fotografije iz nove zadužnice opet radi.
 - Stranica se objavljuje samo nakon testova na grani main. Pull request iz tuđeg forka više je ne može objaviti.
+- Podaci više ne mogu postati kod: navodnik u veličini robe ili u nazivu fotografije nije mogao ubaciti naredbu koja bi se izvršila oružaru. Baza takve vrijednosti više ne prima, a objavljena stranica spaja se samo na naš Supabase.
+- Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a e-poštu i lozinku oružara samo pročelnik ili taj oružar.
+- Probni podaci uključuju se samo u bazi. Unos opreme upozorava dok su uključeni, dijalog za brisanje kaže da se briše cijeli inventar, a brisanje se zapisuje u dnevnik.
+- Dvostruki dodir ne šalje istu radnju dvaput, a ista roba se ne izdaje dvaput. Kad radnja uspije, a osvježavanje ne, aplikacija javlja uspjeh.
+- Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
 

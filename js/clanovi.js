@@ -9,10 +9,10 @@ function vClanovi(){
       <p class="sub">U aplikaciju ulazi samo onaj tko je na ovom popisu, i to adresom e-pošte koja je ovdje upisana. Dodir na člana otvara njegov karton.</p></div>
       <button class="btn sm" onclick="clanForm()">Dodaj člana</button></div>
     <table><thead><tr><th>Ime</th><th>E-pošta</th><th>Uloga</th><th class="num">Zaduženo</th><th>Status</th><th></th></tr></thead><tbody>
-    ${CL.map(c => `<tr class="click" onclick="clanKarton('${esc(c.id)}')"><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
+    ${CL.map(c => `<tr class="click" onclick="clanKarton(${js(c.id)})"><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
       <td>${ULOGE[c.uloga] || "član"}</td><td class="num">${poC[c.id] || 0}</td>
       <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "Isključen" : c.user_id ? "Aktivan" : "Još bez prijave"}</span></td>
-      <td style="text-align:right"><button class="btn sm alt" onclick="event.stopPropagation();clanForm('${esc(c.id)}')">Uredi</button></td></tr>`).join("")}
+      <td style="text-align:right"><button class="btn sm alt" onclick="event.stopPropagation();clanForm(${js(c.id)})">Uredi</button></td></tr>`).join("")}
     </tbody></table>
   </div>
   <div class="card tbl">
@@ -45,7 +45,7 @@ function clanForm(id){
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>
     </div>
     <div class="acts">
-      <button class="btn" onclick="spremiClana(${c ? "'" + esc(c.id) + "'" : "null"})">Spremi</button>
+      <button class="btn" onclick="spremiClana(${c ? js(c.id) : "null"})">Spremi</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiClana(id){
@@ -105,7 +105,7 @@ function vVrijednost(){
           ${[3, 4, 5, 7, 10].map(x => `<option value="${x}" ${x === g ? "selected" : ""}>Otpis kroz ${x} godina</option>`).join("")}</select>
         <button class="btn alt sm" onclick="izvozVrijednosti()">Izvoz u tablicu</button></div></div>
     ${red.length ? `<table><thead><tr><th>Kategorija</th><th class="num">Komada</th><th class="num">Nabavna vrijednost</th><th class="num">Sadašnja vrijednost</th></tr></thead><tbody>
-      ${red.map(([k, v]) => `<tr class="click" onclick="filt={q:'',zona:'',kat:'${esc(k)}',status:'',dost:false};go('oprema')">
+      ${red.map(([k, v]) => `<tr class="click" onclick="filt={q:'',zona:'',kat:${js(k)},status:'',dost:false};go('oprema')">
         <td class="tname">${esc(KAT[k] || k)}</td><td class="num">${v.n}</td><td class="num">${eur(v.nab)}</td><td class="num">${eur(v.sad)}</td></tr>`).join("")}
       </tbody><tfoot><tr><td>Ukupno</td><td class="num">${ziva.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td></tr></tfoot></table>`
       : `<div class="empty">Još nema upisane opreme.</div>`}

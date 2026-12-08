@@ -25,7 +25,7 @@ function vPregledi(){
     ${list.length ? `<table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Proizvedeno</th>
       <th>Rok rashoda</th><th>Zadnji pregled</th><th>Sljedeći</th><th>Stanje</th></tr></thead><tbody>
     ${list.map(({i, s}) => { const r = rashod(i), sp = sljPregled(i);
-      return `<tr class="click" onclick="openItem('${esc(i.id)}')">
+      return `<tr class="click" onclick="openItem(${js(i.id)})">
       <td class="mono">${esc(i.id)}</td>
       <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
       <td class="tsub">${esc(gdjeTekst(i, 1))}</td>
@@ -64,7 +64,7 @@ function planNabave(){
       return `<div class="red stat">
         <span class="kat">${esc(p.kat)}</span>
         <span class="red-m"><span class="red-t">${esc(p.n)}<span class="x">× ${p.kol}</span></span>
-          <span class="red-s">${esc(opis)}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span>
+          <span class="red-s">${esc(opis)}${/^https?:\/\//i.test(p.url || "") ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span>
           ${p.odgovor ? `<span class="red-s">Pročelnik: ${esc(p.odgovor)}</span>` : ""}</span>
         <span class="red-p"><span class="pill ${kl}">${t}</span>${gumbi}</span></div>`; }).join("")}</div>
       ${ukupno || bezCijene ? `<p class="hint">${ukupno ? "Procjena: " + eur(ukupno) + "." : ""}${bezCijene ? " Bez cijene: " + bezCijene + "." : ""}</p>` : ""}`
@@ -158,9 +158,9 @@ function vNabava(){
       <td class="num"><b>${low ? potreba(c) : 0}</b></td><td class="tsub">${esc([c.zona, c.mjesto].filter(Boolean).join(" · ") || "-")}</td>
       <td><span class="pill ${low ? (potreba(c) ? "p-bad" : "p-warn") : "p-ok"}">${low ? (potreba(c) ? "Naručiti" : "Na minimumu") : "Dovoljno"}</span></td>
       <td style="text-align:right">${or ? `
-        <button class="btn sm alt" onclick="adj('${esc(c.id)}',-1)" aria-label="Jedan manje">&minus;</button>
-        <button class="btn sm alt" onclick="adj('${esc(c.id)}',1)" aria-label="Jedan više">+</button>
-        <button class="btn sm alt" onclick="potrosnoForm('${esc(c.id)}')">Uredi</button>` : ""}</td></tr>`;
+        <button class="btn sm alt" onclick="adj(${js(c.id)},-1)" aria-label="Jedan manje">&minus;</button>
+        <button class="btn sm alt" onclick="adj(${js(c.id)},1)" aria-label="Jedan više">+</button>
+        <button class="btn sm alt" onclick="potrosnoForm(${js(c.id)})">Uredi</button>` : ""}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">Još nema upisanog potrošnog materijala.</div>`}
     ${ord.length ? `<div class="note w" style="margin:13px 0 0"><b>Lista za nabavu:</b> ${
       ord.map(c => esc(c.naziv) + " (" + (potreba(c) ? potreba(c) + " " + esc(c.jed) : "na minimumu") + ")").join(", ")}.</div>` : ""}
@@ -175,10 +175,10 @@ function vNabava(){
     ${S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).sort((a, b) => a.n - b.n).map(({r, n}) => { const uz = r.opr ? byId(r.opr) : null;
       return `<tr><td class="mono">${esc(r.id)}</td><td class="tname">${esc(r.naziv)}</td>
       <td class="tsub">${esc(r.vrsta || "-")}</td>
-      <td class="tsub">${uz ? `<a href="#" onclick="openItem('${esc(uz.id)}');return false">${esc(uz.naziv)}</a>` : esc(r.zona || "-")}</td>
+      <td class="tsub">${uz ? `<a href="#" onclick="openItem(${js(uz.id)});return false">${esc(uz.naziv)}</a>` : esc(r.zona || "-")}</td>
       <td class="num">${r.kol}</td><td>${fmt(r.rok)}</td>
       <td><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "Isteklo prije " + Math.abs(n) + " d" : n <= PRAG.rok_dana ? "Ističe za " + n + " d" : "U roku"}</span></td>
-      <td style="text-align:right">${or ? `<button class="btn sm alt" onclick="rokForm('${esc(r.id)}')">Uredi</button>` : ""}</td></tr>`;
+      <td style="text-align:right">${or ? `<button class="btn sm alt" onclick="rokForm(${js(r.id)})">Uredi</button>` : ""}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">Još nema upisanih rokova.</div>`}
     ${exp.filter(x => x.n < 0).length ? `<div class="note d" style="margin:13px 0 0">
       <b>Isteklo, zamijeniti:</b> ${exp.filter(x => x.n < 0).map(x => esc(x.r.naziv)).join(", ")}.</div>` : ""}
@@ -201,8 +201,8 @@ function potrosnoForm(id){
       <div class="f"><label for="t_mjesto">Ladica ili polica</label><input type="text" id="t_mjesto" value="${esc(c ? c.mjesto : "")}"></div>
     </div>
     <div class="acts">
-      <button class="btn" onclick="spremiPotrosno(${c ? "'" + esc(c.id) + "'" : "null"})">Spremi</button>
-      ${c ? `<button class="btn dgr" onclick="brisi('potrosno','${esc(c.id)}','${esc(c.naziv)}')">Obriši</button>` : ""}
+      <button class="btn" onclick="spremiPotrosno(${c ? js(c.id) : "null"})">Spremi</button>
+      ${c ? `<button class="btn dgr" onclick="brisi('potrosno',${js(c.id)},${js(c.naziv)})">Obriši</button>` : ""}
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiPotrosno(id){
@@ -229,8 +229,8 @@ function rokForm(id){
         <div class="hint">Rok se tada vidi i na kartici tog kompleta.</div></div>
     </div>
     <div class="acts">
-      <button class="btn" onclick="spremiRok(${r ? "'" + esc(r.id) + "'" : "null"})">Spremi</button>
-      ${r ? `<button class="btn dgr" onclick="brisi('rokovi','${esc(r.id)}','${esc(r.naziv)}')">Obriši</button>` : ""}
+      <button class="btn" onclick="spremiRok(${r ? js(r.id) : "null"})">Spremi</button>
+      ${r ? `<button class="btn dgr" onclick="brisi('rokovi',${js(r.id)},${js(r.naziv)})">Obriši</button>` : ""}
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiRok(id){

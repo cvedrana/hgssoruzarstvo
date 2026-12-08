@@ -258,9 +258,9 @@ function render(){
   if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
   TABS = tabs;
   el("nav").innerHTML = tabs.map(([k, l, n]) =>
-    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}" onclick="go('${k}')">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
+    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}" onclick="go(${js(k)})">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
   const tb = k => tabs.find(x => x[0] === k) || [k, "", 0];
-  const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}" onclick="go('${k}')">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
+  const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}" onclick="go(${js(k)})">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
   const glavne = ["ploca", "oprema", "karta", "novo", "zaduznice"];
   const viseN = tabs.filter(t => !glavne.includes(t[0])).reduce((a, t) => a + t[2], 0);
   el("tabbar").innerHTML = gumb("ploca", "Početna", tb("ploca")[2], TAB === "ploca")
@@ -292,7 +292,7 @@ function otvoriVise(){
   list(`${glava("", JA ? JA.ime : "Izbornik")}
     <div class="sheet-b"><div class="vise">
       ${JA ? `<div class="tko">${esc(JA.email)} · ${ULOGE[JA.uloga] || "član"}${KAO_CLAN ? " · trenutno gledaš kao član" : ""}</div>` : ""}
-      ${ostale.map(([k, l, n]) => `<button class="${TAB === k ? "on" : ""}" onclick="closeSheet();go('${k}')"><span>${l}</span>${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("")}
+      ${ostale.map(([k, l, n]) => `<button class="${TAB === k ? "on" : ""}" onclick="closeSheet();go(${js(k)})"><span>${l}</span>${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("")}
       ${ostale.length ? `<div class="sep"></div>` : ""}
       ${pravaOruzara() ? `<button onclick="pogledClana()"><span>${KAO_CLAN ? "Vrati pogled oružara" : "Pogledaj kao član"}</span></button>` : ""}
       <button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
@@ -307,7 +307,7 @@ function pogledClana(){
   toast(KAO_CLAN ? "Gledaš aplikaciju kao član. Vrati pogled oružara u izborniku." : "Vraćen je pogled oružara.", "ok");
 }
 function obrisiProbne(){
-  potvrdi("Brisanje probnih podataka", "Briše se sva probna oprema, zadužnice, pregledi, potrošno, rokovi i izmišljeni članovi. Zone, mjesta na karti i pravi članovi ostaju. Ovo se ne može poništiti.",
+  potvrdi("Brisanje probnih podataka", "Briše se sve iz inventara: oprema, zadužnice, pregledi, potrošno, rokovi i roba na skladištu. To uključuje i pravu opremu ako je već upisana. Ostaju zone, mjesta na karti, popis artikala robe i pravi članovi. Ovo se ne može poništiti.",
     "Obriši probne podatke", () => { KOS = []; kosSpremi(); radnja(() => rpc("obrisi_probne_podatke"), "Probni podaci su obrisani. Inventar je prazan i spreman za pravi unos."); }, true);
 }
 /* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */

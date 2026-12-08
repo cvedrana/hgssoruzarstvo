@@ -16,3 +16,9 @@ test('objavu ne može pokrenuti pull request, ni iz forka', () => {
   assert.match(uvjet, /workflow_run\.head_branch == 'main'/);
   assert.match(uvjet, /workflow_run\.head_repository\.full_name == github\.repository/);
 });
+
+test('objavljena stranica smije se spajati samo na Supabase projekt iz config.js', () => {
+  assert.match(yml, /sed -i "s#https:\/\/\\\*\\\.supabase\\\.co#\$H#g" _site\/index\.html/);
+  assert.match(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /connect-src 'self' https:\/\/\*\.supabase\.co;/,
+    'objava traži ovaj zapis u index.html da bi ga zamijenila');
+});

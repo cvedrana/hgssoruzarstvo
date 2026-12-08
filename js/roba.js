@@ -60,7 +60,7 @@ function zahtjeviLista(list, or, uKartonu){
       ${or && otvoren && a ? `${zalihaTraka(a, z.vel)}
         <p class="hint" style="margin:0">${n ? "Na skladištu: " + n + "." : "Veličine " + esc(velNaziv(z.vel)) + " nema na skladištu." + esc(najbliza(a, z.vel))}</p>` : ""}
       ${z.odgovor ? `<p class="hint" style="margin:0">Oružar: ${esc(z.odgovor)}</p>` : ""}
-      ${or && otvoren ? `<div class="zad-a"><button class="btn sm" onclick="izdajRobuForm('${esc(z.clan)}', ${Number(z.art)}, '${esc(z.vel)}', ${Number(z.id)})">Izdaj</button>
+      ${or && otvoren ? `<div class="zad-a"><button class="btn sm" onclick="izdajRobuForm(${js(z.clan)}, ${Number(z.art)}, ${js(z.vel)}, ${Number(z.id)})">Izdaj</button>
         ${z.status === "CEKA" ? `<button class="btn sm alt" onclick="odluciRobu(${Number(z.id)}, 'NARUCENO', '')">Naručeno</button>` : ""}
         <button class="btn sm alt" onclick="odbijRobuForm(${Number(z.id)})">Odbij</button></div>` : ""}
       ${!or && otvoren ? `<div class="zad-a"><button class="btn sm alt" onclick="otkaziRobu(${Number(z.id)})">Otkaži zahtjev</button></div>` : ""}
@@ -75,7 +75,7 @@ function vRobaClan(){
     <div class="ch"><div><h2>Moja roba</h2><p class="sub">Odjeća i obuća izdana tebi trajno. Novu tražiš ovdje, a izdaje je oružar.</p></div>
       ${ROBA.art.some(a => a.aktivan) ? `<button class="btn sm" onclick="zatraziRobuForm()">Zatraži robu</button>` : ""}</div>
     <div class="blk"><span class="lab">Moje veličine</span>${velicineKartice(MOJE_VEL)}
-      <p class="hint"><a href="#" onclick="velicineForm('${esc(JA.id)}');return false">Upiši ili promijeni veličine</a></p></div>
+      <p class="hint"><a href="#" onclick="velicineForm(${js(JA.id)});return false">Upiši ili promijeni veličine</a></p></div>
     <div class="blk"><span class="lab">Izdano tebi</span>${izdanoLista(moje, false)}</div>
     ${zah.length ? `<div class="blk"><span class="lab">Moji zahtjevi</span>${zahtjeviLista(zah, false)}</div>` : ""}
   </div>`;
@@ -110,7 +110,7 @@ function vRobaOruzar(){
       <div class="lista">${clanovi.map(c => { const v = c.velicine || {}, n = ROBA.izd.filter(x => x.clan === c.id).reduce((s, x) => s + x.kol, 0);
         const vs = Object.keys(MJERE).filter(k => v[k]).map(k => k === "kroj" ? (KROJ[v[k]] || "") : MJERE[k] + " " + v[k]).join(" · ");
         const t = otv.filter(z => z.clan === c.id).length;
-        return `<button class="red" onclick="robaKarton('${esc(c.id)}')"><span class="red-m"><span class="red-t">${esc(c.ime)}</span>
+        return `<button class="red" onclick="robaKarton(${js(c.id)})"><span class="red-m"><span class="red-t">${esc(c.ime)}</span>
           <span class="red-s">${vs ? esc(vs) : "veličine nisu upisane"}</span></span>
           <span class="red-p">${t ? `<span class="pill p-warn">Traži ${t}</span>` : ""}<span class="pill p-mute">${komada(n)}</span></span><span class="chev">&rsaquo;</span></button>`; }).join("")}</div>
     </div>`;
@@ -121,10 +121,10 @@ function robaKarton(id){
   list(`${glava("Roba", imeClana(id))}
     <div class="sheet-b">
       <div class="blk"><span class="lab">Veličine</span>${velicineKartice(velicineClana(id))}
-        <p class="hint"><a href="#" onclick="velicineForm('${esc(id)}');return false">Upiši ili promijeni veličine</a></p></div>
+        <p class="hint"><a href="#" onclick="velicineForm(${js(id)});return false">Upiši ili promijeni veličine</a></p></div>
       ${zah.length ? `<div class="blk"><span class="lab">Traži</span>${zahtjeviLista(zah, or, true)}</div>` : ""}
       <div class="blk"><span class="lab">Izdano</span>${izdanoLista(izd, or)}</div>
-      <div class="acts">${or ? `<button class="btn" onclick="izdajRobuForm('${esc(id)}')">Izdaj robu</button>` : ""}
+      <div class="acts">${or ? `<button class="btn" onclick="izdajRobuForm(${js(id)})">Izdaj robu</button>` : ""}
         <button class="btn alt" onclick="closeSheet()">Zatvori</button></div>
     </div>`);
 }
@@ -255,7 +255,7 @@ function velicineForm(clanId){
         <datalist id="vl_${k}">${VEL_PRIJEDLOG[k].split(", ").map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>`).join("")}
     </div>
     <p class="hint">Jakne i hlače ORT idu slovima, a Goretex i kombinezon brojem.</p>
-    <div class="acts"><button class="btn" onclick="spremiVelicine('${esc(clanId)}')">Spremi</button>
+    <div class="acts"><button class="btn" onclick="spremiVelicine(${js(clanId)})">Spremi</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiVelicine(clanId){

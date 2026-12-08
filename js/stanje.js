@@ -136,15 +136,27 @@ function greska(e){
   if(e && e.odjava){ JA = null; closeSheet(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
-/* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka. */
+/* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka.
+   Dok radnja traje, druga se ne pokreće, a pritisnuti gumb je zaključan: na slabom signalu dvostruki dodir
+   inače pošalje istu radnju dvaput. Ako je radnja uspjela, a osvježavanje nije, javlja se uspjeh,
+   da je korisnik ne ponovi. Nakon greške podaci se ipak osvježe, da drugi oružar ne radi na starom stanju. */
+let RADNJA_TECE = false;
 async function radnja(posao, poruka, ostaviList){
+  if(RADNJA_TECE) return false;
+  RADNJA_TECE = true;
+  const d = window.event && window.event.target, gumb = d && d.closest ? d.closest("button") : null;
+  if(gumb) gumb.disabled = true;
   try{
-    await posao();
+    try{ await posao(); }
+    catch(e){ greska(e); osvjezi().catch(() => {}); return false; }
     if(!ostaviList) closeSheet();
-    await osvjezi();
+    try{ await osvjezi(); }catch(e){ /* radnja je spremljena; podaci se osvježe pri sljedećem otvaranju */ }
     if(poruka) toast(poruka, "ok");
     return true;
-  }catch(e){ greska(e); return false; }
+  }finally{
+    RADNJA_TECE = false;
+    if(gumb) gumb.disabled = false;
+  }
 }
 
 /* ---------- izvedena stanja ---------- */

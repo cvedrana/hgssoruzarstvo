@@ -1,4 +1,6 @@
 "use strict";
+/* Koordinata za SVG: iz baze dolazi kao JSON, a u atribut smije ući samo broj. */
+const kb = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 /* Karta oružarstva. */
 
 /* ---------- karta oružarstva ---------- */
@@ -15,44 +17,44 @@ function pogledZaMjesto(m){
 }
 /* Pod, zidovi, prozori, vrata i natpisi prostorija; zajedničko karti oružarstva i prijedlogu preslagivanja. */
 function tlocrtOsnova(t, mini){
-  const L = (c, a) => `<line class="${c}" x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}"/>`;
+  const L = (c, a) => `<line class="${c}" x1="${kb(a[0])}" y1="${kb(a[1])}" x2="${kb(a[2])}" y2="${kb(a[3])}"/>`;
   let s = "";
-  (t.podovi || (t.pod ? [t.pod] : [])).forEach(p => { s += `<rect class="pod" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}"/>`; });
+  (t.podovi || (t.pod ? [t.pod] : [])).forEach(p => { s += `<rect class="pod" x="${kb(p[0])}" y="${kb(p[1])}" width="${kb(p[2])}" height="${kb(p[3])}"/>`; });
   (t.crte || []).forEach(c => { s += L("crta", c); });
   (t.zidovi || []).forEach(z => { s += L("zid", z); });
   (t.prozori || []).forEach(z => { s += L("prz2", z) + L("prz", z); });
   (t.vrata || []).forEach(v => {
     s += L(v.garazna ? "gvr" : "vr", [v.x1, v.y1, v.x2, v.y2]);
-    if(v.n && !mini) s += `<text class="sm" x="${v.lx}" y="${v.ly}"${v.rot ? ` transform="rotate(${Number(v.rot) || 0} ${v.lx} ${v.ly})"` : ""}>${esc(v.n)}</text>`;
+    if(v.n && !mini) s += `<text class="sm" x="${kb(v.lx)}" y="${kb(v.ly)}"${v.rot ? ` transform="rotate(${kb(Number(v.rot) || 0)} ${kb(v.lx)} ${kb(v.ly)})"` : ""}>${esc(v.n)}</text>`;
   });
   (t.ostalo || []).forEach(x => {
-    s += `<rect class="ost" x="${x.x}" y="${x.y}" width="${x.w}" height="${x.h}" rx="5"/>`;
-    if(x.n && !mini) s += `<text class="sm" x="${x.lx}" y="${x.ly}"${x.rot ? ` transform="rotate(${Number(x.rot) || 0} ${x.lx} ${x.ly})"` : ""}>${esc(x.n)}</text>`;
+    s += `<rect class="ost" x="${kb(x.x)}" y="${kb(x.y)}" width="${kb(x.w)}" height="${kb(x.h)}" rx="5"/>`;
+    if(x.n && !mini) s += `<text class="sm" x="${kb(x.lx)}" y="${kb(x.ly)}"${x.rot ? ` transform="rotate(${kb(Number(x.rot) || 0)} ${kb(x.lx)} ${kb(x.ly)})"` : ""}>${esc(x.n)}</text>`;
   });
   if(!mini) (t.prostorije || []).forEach(p => {
-    s += `<text class="pr${p.m ? " pm" : ""}" x="${p.x}" y="${p.y}"${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ""}>${esc(p.n)}</text>`; });
+    s += `<text class="pr${p.m ? " pm" : ""}" x="${kb(p.x)}" y="${kb(p.y)}"${p.rot ? ` transform="rotate(${kb(p.rot)} ${kb(p.x)} ${kb(p.y)})"` : ""}>${esc(p.n)}</text>`; });
   // Mjerilo u metrima: tlocrt je crtan prema izmjerenim zidovima.
   if(t.mjerilo && !mini){
     const m = t.mjerilo, n = m.m || 2, j = m.jm;
     let g = "";
-    for(let i = 0; i < n; i++) g += `<rect class="${i % 2 ? "b" : "a"}" x="${m.x + i * j}" y="${m.y}" width="${j}" height="7"/>`;
-    for(let i = 0; i <= n; i++) g += `<text x="${m.x + i * j}" y="${m.y + 24}">${i}${i === n ? " m" : ""}</text>`;
+    for(let i = 0; i < n; i++) g += `<rect class="${i % 2 ? "b" : "a"}" x="${kb(m.x + i * j)}" y="${kb(m.y)}" width="${kb(j)}" height="7"/>`;
+    for(let i = 0; i <= n; i++) g += `<text x="${kb(m.x + i * j)}" y="${kb(m.y + 24)}">${i}${i === n ? " m" : ""}</text>`;
     s += `<g class="mjer" aria-hidden="true">${g}</g>`;
   }
   return s;
 }
 function kartaSvg(o){
   const t = POST.tlocrt; if(!t) return "";
-  const pg = (t.pogledi || []).find(p => p.id === o.pogled), vb = (pg ? pg.vb : (t.vb || [0, 0, 1000, 660])).join(" ");
+  const pg = (t.pogledi || []).find(p => p.id === o.pogled), vb = (pg ? pg.vb : (t.vb || [0, 0, 1000, 660])).map(kb).join(" ");
   let s = tlocrtOsnova(t, o.mini);
   MJ.forEach(m => {
     const z = zonaOd(m.zona), st = o.mini ? null : stanjeMjesta(m.id);
     const cls = ["mj", m.vrsta === "vozila" ? "voz" : "", z && !z.posudiva ? "z0" : "", o.sel === m.id ? "sel" : ""].filter(Boolean).join(" ");
-    s += `<g class="${cls}"${o.mini ? "" : ` tabindex="0" role="button" aria-label="${esc(m.n)}" onclick="odaberiMjesto('${esc(m.id)}')" onkeydown="if(event.key==='Enter')odaberiMjesto('${esc(m.id)}')"`}>`;
-    m.oblik.forEach(r => { s += `<rect class="s" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="6"/>`; });
+    s += `<g class="${cls}"${o.mini ? "" : ` tabindex="0" role="button" aria-label="${esc(m.n)}" onclick="odaberiMjesto(${js(m.id)})" onkeydown="if(event.key==='Enter')odaberiMjesto(${js(m.id)})"`}>`;
+    m.oblik.forEach(r => { s += `<rect class="s" x="${kb(r[0])}" y="${kb(r[1])}" width="${kb(r[2])}" height="${kb(r[3])}" rx="6"/>`; });
     if(!o.mini){
-      m.natpis.forEach(n => { s += `<text x="${n.x}" y="${n.y}" dominant-baseline="central"${n.rot ? ` transform="rotate(${n.rot} ${n.x} ${n.y})"` : ""}>${esc(n.t)}</text>`; });
-      if(st.n && m.oblik[0]) s += `<circle class="tk ${st.up ? "up" : "ok"}" cx="${m.oblik[0][0] + m.oblik[0][2] - 4}" cy="${m.oblik[0][1] + 4}" r="6.5"/>`;
+      m.natpis.forEach(n => { s += `<text x="${kb(n.x)}" y="${kb(n.y)}" dominant-baseline="central"${n.rot ? ` transform="rotate(${kb(n.rot)} ${kb(n.x)} ${kb(n.y)})"` : ""}>${esc(n.t)}</text>`; });
+      if(st.n && m.oblik[0]) s += `<circle class="tk ${st.up ? "up" : "ok"}" cx="${kb(m.oblik[0][0] + m.oblik[0][2] - 4)}" cy="${kb(m.oblik[0][1] + 4)}" r="6.5"/>`;
     }
     s += `</g>`;
   });
@@ -97,10 +99,10 @@ function zonePregled(){
   return `<h2>Zone</h2>
     <p class="sub">Zona kaže gdje oprema živi i kamo se vraća. Dodirni regal na karti ili zonu na popisu.</p>
     <div class="zl">${ZONE.map(z => { const n = S.items.filter(i => i.zona === z.id && i.status !== "RASHODOVANO").length;
-      return `<div class="red" role="button" tabindex="0" onclick="filt={q:'',zona:'${esc(z.id)}',kat:'',status:'',dost:false};go('oprema')" onkeydown="if(event.key==='Enter')this.click()">
+      return `<div class="red" role="button" tabindex="0" onclick="filt={q:'',zona:${js(z.id)},kat:'',status:'',dost:false};go('oprema')" onkeydown="if(event.key==='Enter')this.click()">
         ${zchip(z.id)}<span class="red-m"><span class="red-t">${esc(z.n)}</span><span class="red-s">${esc(z.loc || "")}${z.posudiva ? "" : " · ne posuđuje se"}</span></span>
         <span class="red-p"><span class="tsub">${n}</span></span>
-        ${or ? `<button class="btn sm alt" onclick="event.stopPropagation();zonaForm('${esc(z.id)}')">Uredi</button>` : ""}</div>`; }).join("")}</div>`;
+        ${or ? `<button class="btn sm alt" onclick="event.stopPropagation();zonaForm(${js(z.id)})">Uredi</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function vKarta(){
   const t = POST.tlocrt;
@@ -111,7 +113,7 @@ function vKarta(){
   const bez = S.items.filter(i => !i.mjId && i.status !== "RASHODOVANO").length;
   return `<div class="bar">${segOprema()}
       ${pogledi.length > 1 ? `<div class="seg" role="group" aria-label="Dio stanice">${pogledi.map(p =>
-        `<button class="${KARTA.pogled === p.id ? "on" : ""}" onclick="KARTA.pogled='${esc(p.id)}';render()">${esc(p.n)}</button>`).join("")}</div>` : ""}
+        `<button class="${KARTA.pogled === p.id ? "on" : ""}" onclick="KARTA.pogled=${js(p.id)};render()">${esc(p.n)}</button>`).join("")}</div>` : ""}
     </div>
     <div class="kgrid">
       <div><div class="kartaw">${kartaSvg({pogled: KARTA.pogled, sel: KARTA.sel})}</div>
@@ -128,16 +130,16 @@ function otvoriMjesto(kod){
   list(`${glava(m.id, m.n + (det ? " · " + det : ""))}
     <div class="sheet-b">${mjestoSadrzaj(m.id, det || "")}
       <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button>
-        <button class="btn alt" onclick="closeSheet();odaberiMjesto('${esc(m.id)}')">Pokaži na karti</button></div></div>`);
+        <button class="btn alt" onclick="closeSheet();odaberiMjesto(${js(m.id)})">Pokaži na karti</button></div></div>`);
 }
 function gdjeBlok(i){
   const mj = mjOd(i.mjId), z = zonaOd(i.zona), kpl = i.komplet ? byId(i.komplet) : null;
   const naziv = mj ? mj.n : (z ? z.n : i.zona), zn = z && z.n !== naziv ? z.n : "";
   const tekst = `<div><b>${esc(naziv)}</b>
     <span class="gs">${zchip(i.zona)} ${esc([zn, i.mjesto].filter(Boolean).join(" · "))}</span>
-    ${kpl ? `<span class="gs">u kompletu <a href="#" onclick="openItem('${esc(kpl.id)}');return false">${esc(kpl.naziv)}</a></span>` : ""}</div>`;
+    ${kpl ? `<span class="gs">u kompletu <a href="#" onclick="openItem(${js(kpl.id)});return false">${esc(kpl.naziv)}</a></span>` : ""}</div>`;
   if(!mj || !POST.tlocrt) return `<div class="gdje">${tekst}</div>`;
-  return `<div class="gdje"><a class="mk" href="#" onclick="closeSheet();odaberiMjesto('${esc(mj.id)}');return false" aria-label="Pokaži na karti">
+  return `<div class="gdje"><a class="mk" href="#" onclick="closeSheet();odaberiMjesto(${js(mj.id)});return false" aria-label="Pokaži na karti">
     ${kartaSvg({pogled: pogledZaMjesto(mj), sel: mj.id, mini: true})}</a>${tekst}</div>`;
 }
 function zonaForm(id){
@@ -151,7 +153,7 @@ function zonaForm(id){
         <option value="da" ${z.posudiva ? "selected" : ""}>Da</option><option value="ne" ${z.posudiva ? "" : "selected"}>Ne, to je oprema za akciju</option></select></div>
     </div>
     <div class="acts">
-      <button class="btn" onclick="spremiZonu('${esc(z.id)}')">Spremi</button>
+      <button class="btn" onclick="spremiZonu(${js(z.id)})">Spremi</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiZonu(id){
