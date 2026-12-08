@@ -11,12 +11,30 @@ function toast(tekst, vrsta, trajanje){
   TOAST_HR.appendChild(e);
   setTimeout(() => e.remove(), trajanje || (vrsta === "bad" ? 7000 : 4200));
 }
+/* Natrag (Android i preglednik): zatvara otvorenu karticu, s druge kartice vraća na Početnu, a tek s Početne izlazi.
+   Otvoren list i kartica koja nije Početna imaju svoj unos u povijesti. Kad ih zatvori sama aplikacija (gumb, Esc),
+   povijest se vrati korak natrag, a popstate koji zbog toga stigne prepoznaje se i preskače.
+   Stanja: 0 nema unosa, 1 unos postoji, 2 aplikacija ga je vratila i čeka popstate,
+   3 (list) novi list otvoren dok se čeka, 4 (kartica) vrati i karticu kad stigne popstate lista, 5 (kartica) ponovno dodaj. */
+const POV = {list: 0, tab: 0};
+const povDodaj = s => { try{ history.pushState({oruzarna: s}, ""); return 1; }catch(e){ return 0; } };
+window.addEventListener("popstate", () => {
+  if(POV.list === 2){ POV.list = 0; if(POV.tab === 4){ POV.tab = 2; history.back(); } return; }
+  if(POV.list === 3){ POV.list = povDodaj("list"); return; }
+  if(POV.list === 1){ POV.list = 0; ugasiKameru(); el("ov").classList.remove("on"); return; }   // Natrag zatvara list
+  if(POV.tab === 2 || POV.tab === 5){ const opet = POV.tab === 5; POV.tab = opet ? povDodaj("tab") : 0; return; }
+  if(POV.tab === 1){ POV.tab = 0; TAB = "ploca"; render(); window.scrollTo(0, 0); }               // Natrag vraća na Početnu
+});
 function list(html){
   ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
   const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
   popuniSlikeZad();
+  if(POV.list === 0) POV.list = povDodaj("list"); else if(POV.list === 2) POV.list = 3;
 }
-function closeSheet(){ ugasiKameru(); el("ov").classList.remove("on"); }
+function closeSheet(){
+  ugasiKameru(); el("ov").classList.remove("on");
+  if(POV.list === 1){ POV.list = 2; history.back(); } else if(POV.list === 3) POV.list = 2;
+}
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
   <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
 function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
@@ -329,7 +347,12 @@ function render(){
   popuniSlikeZad();
   kosTraka();
 }
-function go(t){ TAB = t; render(); window.scrollTo(0, 0); }
+function go(t){
+  TAB = t; render(); window.scrollTo(0, 0);
+  if(t !== "ploca"){ if(POV.tab === 0) POV.tab = povDodaj("tab"); else if(POV.tab === 2) POV.tab = 5; }
+  else if(POV.tab === 1){ if(POV.list === 0){ POV.tab = 2; history.back(); } else POV.tab = 4; }
+  else if(POV.tab === 5) POV.tab = 2;
+}
 function otvoriVise(){
   const glavne = uskiZaslon() ? ["ploca", "oprema", "zaduznice"] : TABS.map(t => t[0]);
   const ostale = TABS.filter(t => !glavne.includes(t[0]));
