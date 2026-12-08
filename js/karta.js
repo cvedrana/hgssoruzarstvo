@@ -7,7 +7,7 @@ const kb = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 function stanjeMjesta(id, det){
   const it = S.items.filter(i => i.mjId === id && i.status !== "RASHODOVANO" && (!det || i.mjesto === det));
   return {it, n: it.length, vani: it.filter(i => i.status === "ZADUŽENO" || i.status === "U AKCIJI").length,
-    up: it.filter(i => { const p = psaStanje(i); return (p && p.k === "bad") || i.status === "KARANTENA"; }).length};
+    up: it.filter(nijeZaUporabu).length};
 }
 function pogledZaMjesto(m){
   const t = POST.tlocrt; if(!t || !m || !m.oblik.length) return "sve";

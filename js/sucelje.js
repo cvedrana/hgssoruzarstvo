@@ -243,7 +243,7 @@ function render(){
   const or = jeOruzar();
   const zahZ = poZaduznici(zahtjevi()), kas = kasne();
   const hitno = or
-    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length + poClanovima(javljeni()).length
+    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...servisAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length + poClanovima(javljeni()).length
     : kas.filter(moja).length;
   const tabs = [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
     ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.concat(javljeni()).map(l => l.z || l.id)).size : kas.filter(moja).length],

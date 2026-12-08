@@ -212,7 +212,9 @@ create table if not exists public.dogadaji (
 );
 create index if not exists dogadaji_oprema on public.dogadaji(oprema_id);
 -- Događaj je oštećenje ili problem (komad ide u karantenu), a servis zapis da je servis obavljen.
-alter table public.dogadaji add column if not exists vrsta text not null default 'DOGADAJ' check (vrsta in ('DOGADAJ','SERVIS'));
+alter table public.dogadaji add column if not exists vrsta text not null default 'DOGADAJ';
+alter table public.dogadaji drop constraint if exists dogadaji_vrsta_check;
+alter table public.dogadaji add constraint dogadaji_vrsta_check check (vrsta in ('DOGADAJ','SERVIS'));
 
 create table if not exists public.zaduzenja (
   id            bigint generated always as identity primary key,
@@ -671,6 +673,8 @@ begin
     update public.zaduzenja set status = 'ODBIJENO', odlucio = public.moje_ime(),
            odluceno = now(), razlog = 'Oprema povučena nakon pregleda.'
      where oprema_id = o.id and status = 'ZAHTJEV';
+  elsif o.status = 'NA PREGLEDU' then
+    update public.oprema set status = 'NA STANJU' where id = o.id;   -- ispravan pregled vraća komad u uporabu
   end if;
 end $$;
 
@@ -1543,9 +1547,9 @@ grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authen
 grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
 
-revoke execute on all functions in schema public from public, anon, authenticated;
 -- Servis je obavljen: novi rok sljedećeg servisa i zapis u povijest komada.
--- Komad koji je bio na servisu vraća se na mjesto.
+-- Komad koji je bio na servisu vraća se na mjesto, a sigurnosna oprema prvo na pregled.
+-- Upis starijeg servisa (dopuna povijesti) ne mijenja noviji rok.
 create or replace function public.upisi_servis(p_oprema text, p_datum date, p_servis_do date, p_napomena text default '')
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema;
@@ -1555,8 +1559,12 @@ begin
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if o.status = 'RASHODOVANO' then raise exception '% je rashodovan.', o.id; end if;
   if p_datum is null or p_datum > public.danas() then raise exception 'Datum servisa ne može biti prazan ni u budućnosti.'; end if;
-  if p_servis_do is not null and p_servis_do <= p_datum then raise exception 'Sljedeći servis mora biti nakon ovoga.'; end if;
-  update public.oprema set servis_do = p_servis_do where id = o.id;
+  if p_servis_do is not null and (p_servis_do <= p_datum or p_servis_do <= public.danas()) then
+    raise exception 'Sljedeći servis mora biti nakon današnjeg dana.';
+  end if;
+  if not exists (select 1 from public.dogadaji where oprema_id = o.id and vrsta = 'SERVIS' and datum > p_datum) then
+    update public.oprema set servis_do = p_servis_do where id = o.id;
+  end if;
   insert into public.dogadaji (oprema_id, datum, vrsta, opis, odluka, prijavio)
   values (o.id, p_datum, 'SERVIS', coalesce(nullif(trim(p_napomena), ''), 'Servis obavljen.'),
           case when p_servis_do is null then 'Sljedeći servis nije zadan.'
@@ -1564,9 +1572,11 @@ begin
           coalesce(public.moje_ime(), ''));
   if o.status = 'NA SERVISU' then
     perform set_config('oruzarna.rpc', '1', true);
-    update public.oprema set status = 'NA STANJU' where id = o.id;
+    update public.oprema set status = case when o.psa then 'NA PREGLEDU' else 'NA STANJU' end where id = o.id;
   end if;
 end $$;
+
+revoke execute on all functions in schema public from public, anon, authenticated;
 
 grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
