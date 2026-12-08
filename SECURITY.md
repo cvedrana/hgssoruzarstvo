@@ -48,7 +48,7 @@ Baza treba imati shemu iz iste verzije (`supabase/schema.sql`). Kad je baza star
 
 Na primjer:
 
-- član vidi ili mijenja ono što smiju samo oružar i pročelnik: nabavu, vrijednost opreme, članove, dnevnik ili tuđu povijest zaduženja
+- član vidi ili mijenja ono što smiju samo oružar i pročelnik: nabavu, članove, dnevnik ili tuđu povijest zaduženja
 - član sam sebi odobri zadužnicu, upiše povrat ili promijeni ulogu
 - netko zaobiđe pravilo koje provodi baza, npr. izda opremu iz Zone 0 ili sigurnosnu opremu bez valjanog pregleda, ili odobri nabavu umjesto pročelnika
 - netko vidi tuđe fotografije uz zadužnice
@@ -62,6 +62,7 @@ Na primjer:
 ## Što nije propust
 
 - Adresa Supabase projekta, javni ključ (`sb_publishable_…`) i javni VAPID ključ u `config.js`. Javni su namjerno. Podatke štite pravila u bazi, a ne skriveni ključ.
+- Cijena i vrijednost opreme koje član može pročitati iz baze. To znamo: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
 - Propusti u samom Supabaseu, GitHubu ili pregledniku. Njih prijavi tim tvrtkama. Nama ih prijavi ako ih omogućuje naša postavka.
 - Zaglavlja koja GitHub Pages ne dopušta postaviti, npr. `X-Frame-Options`.
 - Preopterećenje i rušenje usluge, velik broj zahtjeva i neželjena pošta.
@@ -110,7 +111,7 @@ Lokalni alati i podaci drže se u mapi `supabase/lokalno/`, koju Git ne prati.
 - **Procurila tajna funkcije `obavijesti`:** upiši novu u tajne funkcije i u tablicu `privatno.tajne`.
 - **Procurio osobni token za Supabase:** obriši ga na supabase.com, Account, Access Tokens.
 - **Tajna u commitu:** prvo je zamijeni. Brisanje iz povijesti ne pomaže, jer je javni repozitorij možda već netko kopirao.
-- **Što se mijenjalo:** kartica Članovi, gumb Prikaži dnevnik. Dnevnik bilježi svaki unos i izmjenu, s imenom i vremenom.
+- **Što se mijenjalo:** kartica Članovi, gumb Prikaži dnevnik. Dnevnik bilježi svaki unos, izmjenu i brisanje, s imenom i vremenom, a uz izmjenu i staro stanje. Može se filtrirati i preuzeti za Excel.
 - **Procurili osobni podaci članova:** odmah javi pročelniku stanice. Ako to može ugroziti članove, povreda se u roku od 72 sata prijavljuje Agenciji za zaštitu osobnih podataka (AZOP).
 
 ## English
