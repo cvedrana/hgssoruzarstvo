@@ -64,10 +64,11 @@ export async function obradi(zahtjev, okolina) {
     throw new Greska('Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.', 403);
   }
 
-  // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte).
+  // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),
+  //    a i postojeći kad mu se mijenja adresa, da se novom može prijaviti.
   //    Postojeći se ovdje samo pronađe; lozinka mu se mijenja tek u koraku 6. Aplikacija sama računa ne otvara.
   let korisnik = null, novi = false;
-  if (lozinka || !c.id) {
+  if (lozinka || !c.id || c.email_promijenjen) {
     korisnik = await poziv('/rest/v1/rpc/korisnik_po_emailu', { method: 'POST', body: JSON.stringify({ p_email: email }) }, kaoServis);
     if (!korisnik) {
       const u = await poziv('/auth/v1/admin/users', { method: 'POST',

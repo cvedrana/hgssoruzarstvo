@@ -48,26 +48,26 @@ function openItem(id){
   const mojZ = zahtjevi().find(l => l.opr === i.id && moja(l));
   const z = zonaOd(i.zona), z0 = z ? !z.posudiva : false, zap = zapreka(i);
   const dj = DJECA[i.id] || [], uKos = KOS.includes(i.id), rokovi = S.rokovi.filter(x => x.opr === i.id);
-  const naZad = uKos ? `<button class="btn alt vel" onclick="kosMakni([${js(eid)}]);closeSheet();render()">Makni sa zadužnice</button>`
-                     : `<button class="btn vel" onclick="naZaduznicu(${js(eid)})">Dodaj u zadužnicu</button>`;
+  const naZad = uKos ? `<button class="btn alt vel" onclick="kosMakni([${js(i.id)}]);closeSheet();render()">Makni sa zadužnice</button>`
+                     : `<button class="btn vel" onclick="naZaduznicu(${js(i.id)})">Dodaj u zadužnicu</button>`;
   /* Glavna radnja je na vrhu kartice, uz nju najčešće dvije; rjeđe radnje su na dnu. */
   let glavna = "", druge = [], ostalo = "";
-  const prijavi = `<button class="btn alt" onclick="prijaviDogadaj(${js(eid)})">Prijavi oštećenje</button>`;
+  const prijavi = `<button class="btn alt" onclick="prijaviDogadaj(${js(i.id)})">Prijavi oštećenje</button>`;
   if(or){
     if(loan) glavna = `<button class="btn vel" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
     else if(i.status === "NA SERVISU") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Servis je obavljen</button>`;
-    else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus(${js(eid)},'NA STANJU')">Vraćeno s akcije</button>`;
+    else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus(${js(i.id)},'NA STANJU')">Vraćeno s akcije</button>`;
     else if(!zap) glavna = naZad;
-    else if(dj.length && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(eid)})">Komplet je potpun</button>`;
-    if(i.psa && i.status !== "RASHODOVANO") druge.push(`<button class="btn alt" onclick="logCheck(${js(eid)})">Upiši pregled</button>`);
+    else if(dj.length && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    if(i.psa && i.status !== "RASHODOVANO") druge.push(`<button class="btn alt" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`);
     if(i.status !== "RASHODOVANO") druge.push(prijavi);
-    if(dj.length && i.status !== "RASHODOVANO" && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(eid)})">Komplet je potpun</button>`;
-    if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'U AKCIJI')">Izlazi na akciju</button>`;
+    if(dj.length && i.status !== "RASHODOVANO" && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'U AKCIJI')">Izlazi na akciju</button>`;
     if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv)) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
-    ostalo += `<button class="btn alt" onclick="urediForm(${js(eid)})">Uredi</button>`;
-    if(["KARANTENA", "NA SERVISU", "NA PREGLEDU"].includes(i.status)) ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'NA STANJU')">Vrati u uporabu</button>`;
-    if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'NA SERVISU')">Na servis</button>`;
-    if(i.status === "KARANTENA" || i.status === "NA SERVISU") ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(eid)})">Rashoduj</button>`;
+    ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
+    if(["KARANTENA", "NA SERVISU", "NA PREGLEDU"].includes(i.status)) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
+    if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
+    if(i.status === "KARANTENA" || i.status === "NA SERVISU") ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
   }else{
     if(loan && moja(loan)) glavna = `<button class="btn vel" disabled>${loan.trajno ? "Trajno kod tebe" : "Kod tebe do " + fmt(loan.rok)}</button>`;
     else if(mojZ) glavna = `<button class="btn vel" disabled>Čeka odobrenje</button>`;

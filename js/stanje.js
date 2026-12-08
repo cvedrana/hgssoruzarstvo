@@ -142,21 +142,18 @@ function greska(e){
    da je korisnik ne ponovi. Nakon greške podaci se ipak osvježe, da drugi oružar ne radi na starom stanju. */
 let RADNJA_TECE = false;
 async function radnja(posao, poruka, ostaviList){
-  if(RADNJA_TECE) return false;
+  if(RADNJA_TECE){ toast("Pričekaj, prethodna radnja još traje.", "warn", 1800); return false; }
   RADNJA_TECE = true;
   const d = window.event && window.event.target, gumb = d && d.closest ? d.closest("button") : null;
   if(gumb) gumb.disabled = true;
-  try{
-    try{ await posao(); }
-    catch(e){ greska(e); osvjezi().catch(() => {}); return false; }
-    if(!ostaviList) closeSheet();
-    try{ await osvjezi(); }catch(e){ /* radnja je spremljena; podaci se osvježe pri sljedećem otvaranju */ }
-    if(poruka) toast(poruka, "ok");
-    return true;
-  }finally{
-    RADNJA_TECE = false;
-    if(gumb) gumb.disabled = false;
-  }
+  const pusti = () => { RADNJA_TECE = false; if(gumb) gumb.disabled = false; };
+  try{ await posao(); }
+  catch(e){ pusti(); greska(e); osvjezi().catch(() => {}); return false; }
+  pusti();
+  if(!ostaviList) closeSheet();
+  try{ await osvjezi(); }catch(e){ /* radnja je spremljena; podaci se osvježe pri sljedećem otvaranju */ }
+  if(poruka) toast(poruka, "ok");
+  return true;
 }
 
 /* ---------- izvedena stanja ---------- */

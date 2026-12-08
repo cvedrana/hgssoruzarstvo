@@ -315,9 +315,11 @@ begin
     select lower(u.email) into v_email from auth.users u
      where u.id = auth.uid() and u.email_confirmed_at is not null;
     if v_email is not null then
+      perform set_config('oruzarna.prva_prijava', '1', true);
       update public.clanovi set user_id = auth.uid()
        where email = v_email and user_id is null
        returning * into v;
+      perform set_config('oruzarna.prva_prijava', '', true);
     end if;
   end if;
   if v.id is not null and v.aktivan then
@@ -394,8 +396,9 @@ begin
     if new.uloga = 'procelnik' then raise exception 'Ulogu pročelnika može dati samo pročelnik.'; end if;
     return new;
   end if;
-  -- prva prijava: moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
-  if old.user_id is null and new.user_id = auth.uid() and new.email = old.email
+  -- prva prijava: samo moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
+  if coalesce(current_setting('oruzarna.prva_prijava', true), '') = '1'
+     and old.user_id is null and new.user_id = auth.uid() and new.email = old.email
      and new.uloga = old.uloga and new.aktivan = old.aktivan then
     return new;
   end if;
@@ -405,6 +408,9 @@ begin
   if old.uloga = 'procelnik' and (new.email is distinct from old.email or new.user_id is distinct from old.user_id
                                   or new.aktivan is distinct from old.aktivan) then
     raise exception 'Račun pročelnika može mijenjati samo pročelnik.';
+  end if;
+  if old.uloga = 'oruzar' and old.id is distinct from v_ja and new.uloga is distinct from old.uloga then
+    raise exception 'Ulogu oružaru mijenja samo pročelnik ili on sam.';
   end if;
   if old.uloga = 'oruzar' and old.id is distinct from v_ja
      and (new.email is distinct from old.email or new.user_id is distinct from old.user_id) then
@@ -494,7 +500,8 @@ declare n jsonb := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
 begin
   if tg_op = 'UPDATE' and n = s then return null; end if;
   insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo, staro)
-  values (public.ja(), public.moje_ime(), tg_table_name, tg_op, coalesce(j->>'id', j->>'kljuc'), n, s);
+  values (public.ja(), public.moje_ime(), tg_table_name, tg_op,
+          coalesce(j->>'id', j->>'kljuc', nullif(concat_ws(' / ', j->>'artikl', j->>'velicina'), '')), n, s);
   return null;
 end $$;
 do $$
@@ -863,6 +870,9 @@ $$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
 create or replace function public.postavke_prije() returns trigger
 language plpgsql as $$
 begin
+  if auth.uid() is not null and tg_op = 'UPDATE' and new.kljuc is distinct from old.kljuc then
+    raise exception 'Ključ postavke se ne mijenja.';
+  end if;
   if new.kljuc = 'probni_podaci' and new.vrijednost = 'true'::jsonb and auth.uid() is not null
      and (tg_op = 'INSERT' or old.vrijednost is distinct from new.vrijednost) then
     raise exception 'Probni podaci uključuju se samo u bazi, ne iz aplikacije.';
@@ -896,8 +906,11 @@ begin
   delete from public.oprema;
   delete from public.clanovi where email like '%@primjer.test';
   delete from auth.users where email like '%@primjer.test';
-  delete from public.dnevnik where tablica not in ('zone', 'kategorije', 'mjesta');
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
+  delete from public.dnevnik
+   where tablica not in ('zone', 'kategorije', 'mjesta', 'vrste', 'roba_artikli', 'postavke', 'clanovi')
+      or (tablica = 'postavke' and redak = 'probni_podaci')
+      or (tablica = 'clanovi' and coalesce(novo, staro)->>'email' like '%@primjer.test');
   insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
   values (public.ja(), public.moje_ime(), 'postavke', 'UPDATE', 'Obrisani probni podaci',
           jsonb_build_object('kljuc', 'probni_podaci', 'vrijednost', false));
@@ -1027,7 +1040,7 @@ begin
   -- Zahtjev se zatvara prvi: ako je već riješen (npr. dvostruki dodir), ništa se ne izdaje.
   if p_zahtjev is not null then
     update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
-     where id = p_zahtjev and clan = p_clan and artikl = p_artikl and status in ('CEKA','NARUCENO');
+     where id = p_zahtjev and status in ('CEKA','NARUCENO');
     if not found then raise exception 'Taj zahtjev je već riješen.'; end if;
   end if;
   update public.roba_zaliha set kolicina = kolicina - p_kolicina

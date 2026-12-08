@@ -34,3 +34,10 @@ test('nijedno globalno ime nije zadano dvaput', () => {
     rmSync(mapa, { recursive: true, force: true });
   }
 });
+
+test("u onclick i ostalim on…= atributima nema '${esc(…)}' (vidi js() u jezgra.js)", () => {
+  for (const s of skripte.filter(s => s.startsWith('js/'))) {
+    const losi = citaj(s).split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /\bon[a-z]+="[^"]*'\$\{esc\(/.test(l));
+    assert.deepEqual(losi.map(([n]) => s + ':' + n), [], 'u atributu on…= vrijednost ide kroz js()');
+  }
+});
