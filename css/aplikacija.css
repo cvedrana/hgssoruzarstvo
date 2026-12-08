@@ -928,6 +928,13 @@ svg.zig{display:block;width:100%;height:auto}
 .prh .prnap .k{font:400 13px var(--f-mono)}
 .bar > .seg + .seg{margin-left:26px}
 
+/* blagajna i dežurstva */
+.bl-pred{flex-wrap:wrap;justify-content:space-between;margin-top:8px}
+.bl-pred .red-t{flex:1 1 260px;min-width:0}
+.bl-pred .acts{margin:0;flex-wrap:wrap}
+.bl-stornirano td{color:var(--muted)}
+.bl-stornirano td:nth-child(5),.bl-stornirano td:nth-child(6){text-decoration:line-through}
+
 /* ---------- mobitel ---------- */
 @media screen and (max-width:720px){
   body{font-size:15px}

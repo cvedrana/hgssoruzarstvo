@@ -146,6 +146,14 @@
   - Okvir za prijavu na niskom zaslonu više nije odrezan na vrhu.
   - Veće brojke na pločicama ne lome se ni na uskom mobitelu.
   - Boja aplikacije pri pokretanju jednaka je nebu.
+- Blagajna i dežurstva:
+  - Blagajna: početno stanje, uplate, troškovi i predujmovi članovima. Predujam se obračuna s računima i zaključi se sam kad se gotovina i računi poklope.
+  - Ništa se ne briše. Pogrešan upis poništava se stornom, uz razlog. Stanje gotovine nikad ne pada ispod nule.
+  - Popis gotovine uspoređuje izbrojeno s knjigom. Razlika se obrazlaže i po želji odmah ispravlja korekcijom.
+  - Dežurstva: datum, naziv, sudionici, trošak i plaćeno. Datum plaćanja upisuje se sam.
+  - Izvoz u tablicu za oboje, a za blagajnu i ispis blagajničkog izvještaja za odabrano razdoblje.
+  - Vodi ih pročelnik ili član kojemu pročelnik da pravo (Članovi, Uredi, „Vodi blagajnu i dežurstva“). Ostali ih ne vide, ni oružar.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
