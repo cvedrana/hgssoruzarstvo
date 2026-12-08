@@ -19,6 +19,6 @@ self.addEventListener("notificationclick", e => {
     for(const p of prozori){
       if(p.url.startsWith(self.registration.scope)){ await p.focus(); p.postMessage({t}); return; }
     }
-    await self.clients.openWindow(new URL(t ? "./?t=" + encodeURIComponent(t) : "./", self.registration.scope).href);
+    await self.clients.openWindow(new URL(t ? "./#t=" + encodeURIComponent(t) : "./", self.registration.scope).href);
   })());
 });

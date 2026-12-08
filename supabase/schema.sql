@@ -329,7 +329,9 @@ begin
   if o.vijek > 0 and (o.dat_proiz + make_interval(years => o.vijek))::date <= public.danas() then
     return 'Istekao rok uporabe';
   end if;
-  select max(datum) into zp from public.pregledi where oprema_id = o.id;
+  -- vrijedi samo pregled s ispravnim nalazom; "za servis" i "za rashod" nisu potvrda ispravnosti
+  select max(datum) into zp from public.pregledi
+   where oprema_id = o.id and nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM');
   if zp is null then return 'Nema pregleda'; end if;
   if (zp + interval '12 months')::date < public.danas() then return 'Pregled istekao'; end if;
   return null;
@@ -460,14 +462,15 @@ begin
   end loop;
 end $$;
 
--- ---------- pogled: oprema sa zadnjim pregledom ----------
+-- ---------- pogled: oprema sa zadnjim valjanim pregledom ----------
 drop view if exists public.oprema_stanje;
 create view public.oprema_stanje with (security_invoker = true) as
 select o.*, p.datum as zadnji_pregled, p.pregledao
 from public.oprema o
 left join lateral (
   select datum, pregledao from public.pregledi
-  where oprema_id = o.id order by datum desc, id desc limit 1
+  where oprema_id = o.id and nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
+  order by datum desc, id desc limit 1
 ) p on true;
 
 -- ---------- radnje (pozivaju se iz aplikacije) ----------

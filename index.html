@@ -1067,13 +1067,15 @@ const KLJUC = String(CFG.SUPABASE_KEY || "").trim();
 const POSTAVLJENO = /^https?:\/\//.test(BAZA) && KLJUC.length > 20;
 const ADRESA = location.origin + location.pathname;
 
-const TODAY = new Date(new Date().toDateString());
+let TODAY = new Date(new Date().toDateString());
+/* Aplikacija na mobitelu ostaje otvorena danima: datum se osvježava kod svakog crtanja. */
+function osvjeziDan(){ const d = new Date(new Date().toDateString()); if(d.getTime() !== TODAY.getTime()) TODAY = d; }
 const d = s => s ? new Date(s + "T00:00:00") : null;
 const days = (a, b) => Math.round((a - b) / 86400000);
 const fmt = x => x ? new Date(String(x).slice(0, 10) + "T00:00:00").toLocaleDateString("hr-HR", {day:"2-digit", month:"2-digit", year:"numeric"}) : "-";
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isoLok = x => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
-function iso(off){ const x = new Date(TODAY); x.setDate(x.getDate() + off); return isoLok(x); }
+function iso(off){ osvjeziDan(); const x = new Date(TODAY); x.setDate(x.getDate() + off); return isoLok(x); }
 function addM(isoD, m){
   if(!isoD) return null;
   const x = d(isoD), uk = x.getMonth() + m, g = x.getFullYear() + Math.floor(uk / 12), mj = ((uk % 12) + 12) % 12;
@@ -1798,6 +1800,7 @@ async function start(){
 /* ---------- okvir ---------- */
 let TABS = [];
 function render(){
+  osvjeziDan();
   const or = jeOruzar();
   const zahZ = poZaduznici(zahtjevi()), kas = kasne();
   const hitno = or
