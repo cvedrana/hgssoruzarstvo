@@ -49,7 +49,7 @@ function vNaljepnice(){
       ${mjesta ? "Naljepnicu mjesta zalijepi na policu, kuku ili ladicu. Tako oznaku ima i sitna oprema na koju naljepnica ne može."
         : "Prije pravog ispisa pusti jedan list na običnom papiru i prisloni ga na samoljepljivi, da provjeriš poravnanje."}</div>
     ${l.length ? `<table><thead><tr><th style="width:34px"></th><th>Oznaka</th><th>Naziv</th><th>${mjesta ? "Pripada" : "Mjesto"}</th>${mjesta ? "" : "<th>Gdje se lijepi</th>"}</tr></thead><tbody>
-      ${l.map(x => { const k = kljuc(x), kk = esc(k).replace(/'/g, "\\'");
+      ${l.map(x => { const k = kljuc(x), kk = esc(k).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         return `<tr class="click" onclick="labTog('${kk}')">
         <td><input type="checkbox" ${labSel.has(k) ? "checked" : ""} onclick="event.stopPropagation();labTog('${kk}')" aria-label="Označi"></td>
         <td class="mono">${esc(mjesta ? x.v : x.id)}</td><td class="tname">${esc(mjesta ? x.n : x.naziv)}</td>

@@ -277,8 +277,10 @@ function render(){
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
     Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "") + (POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
     <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "");
-  el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, karta: vKarta, zaduznice: vZad, pregledi: vPregledi, nabava: vNabava,
-    naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje, roba: vRoba})[TAB]();
+  const views = new Map([["ploca", vPloca], ["oprema", vOprema], ["karta", vKarta], ["zaduznice", vZad], ["pregledi", vPregledi], ["nabava", vNabava],
+    ["naljepnice", vNaljepnice], ["novo", vNovo], ["clanovi", vClanovi], ["vrijednost", vVrijednost], ["preslagivanje", vPreslagivanje], ["roba", vRoba]]);
+  const viewFn = views.has(TAB) ? views.get(TAB) : null;
+  el("view").innerHTML = typeof viewFn === "function" ? viewFn() : vPloca();
   ukrasi();
   popuniFotografije();
   popuniSlikeZad();
