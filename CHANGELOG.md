@@ -171,6 +171,14 @@
   - Zbroj u tablici na mobitelu ima ispravne naslove, a ispis kaže i odabrane filtre. Nakon odjave filtri se brišu.
   - Tekst: „Povrat predujma“, „Isplata članu“, „Zaključenje predujma“, „Povrat je upisan.“ i slično, bez „Upisao/la“.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Blagajna, drugi krug ispravaka nakon pregleda PR-a #48:
+  - Pravo na blagajnu daje se tek kad član postavi svoju lozinku. Početnu lozinku zna i oružar koji ju je postavio. Kad član dobije pravo, odjavljuje se sa svih uređaja i prijavljuje ponovno.
+  - Član s početnom lozinkom nema pristup blagajni ni kad ima pravo.
+  - Tuđi oružar više ne može isključiti ni uključiti člana koji vodi blagajnu, a u obrascu takvog člana nema polja za lozinku.
+  - Povrat predujma nakon obračuna je najviše onoliko koliko je član dužan. Iznosi u porukama baze pišu se kao u aplikaciji (1.234,56 €).
+  - Iznos razumije i „12,-“, „12 eura“ i „,50“. Trošak dežurstva upisuje se isto kao iznos u blagajni.
+  - Brisanje probnih podataka ne briše dnevnik blagajne. Ako se ne učitaju samo dežurstva, blagajna i dalje radi.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Dobre ideje iz Ozrenove aplikacije:
   - Kad se otvori list, fokus ide na njegov naslov, Tab ostaje u listu, a kad se list zatvori, fokus se vraća na gumb ili redak koji ga je otvorio. Aktivna kartica ima `aria-current`.
   - Kad mobitel nije na hrvatskom, uz svako polje za datum piše i datum riječima („srijeda, 9. prosinca 2026.“). Izbornik datuma tada piše po pravilima mobitela, npr. 12/09/2026.

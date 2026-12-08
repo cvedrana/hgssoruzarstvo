@@ -23,7 +23,8 @@ function vClanovi(){
         ${CL.slice().sort((a, b) => a.ime.localeCompare(b.ime, "hr")).map(c => `<option value="${esc(c.id)}" ${DN.vrijednosti.tko === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}
         <option value="-" ${DN.vrijednosti.tko === "-" ? "selected" : ""}>Sustav</option></select></div>
       <div class="f"><label for="dn_sto">Što</label><select id="dn_sto"><option value="">Sve</option>
-        ${Object.entries(DN_VRSTE).map(([k, n]) => `<option value="${esc(k)}" ${DN.vrijednosti.sto === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+        ${Object.entries(DN_VRSTE).filter(([k]) => smijeBlagajnu() || !["blagajna", "blagajna_popisi", "dezurstva"].includes(k))
+          .map(([k, n]) => `<option value="${esc(k)}" ${DN.vrijednosti.sto === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
       <div class="f"><label for="dn_od">Od</label><input type="date" id="dn_od" value="${esc(DN.vrijednosti.od || "")}"></div>
       <div class="f"><label for="dn_do">Do</label><input type="date" id="dn_do" value="${esc(DN.vrijednosti.do || "")}"></div>
     </div>
@@ -48,8 +49,10 @@ function clanForm(id){
         <option value="M" ${c && c.spol === "M" ? "selected" : ""}>Muški</option>
         <option value="Z" ${c && c.spol === "Z" ? "selected" : ""}>Ženski</option></select>
         <div class="hint">Aplikacija prema tome piše uzeo ili uzela.</div></div>
-      ${jeProcelnik() ? `<div class="f full"><label class="cb"><input type="checkbox" id="c_blag" ${c && c.blagajna ? "checked" : ""}>
-        <span>Vodi blagajnu i dežurstva<small>Pročelnik ih vodi uvijek. Ovo pravo daje samo pročelnik.</small></span></label></div>` : ""}
+      ${jeProcelnik() && c ? `<div class="f full"><label class="cb"><input type="checkbox" id="c_blag" ${c.blagajna ? "checked" : ""} ${c.mora_promijeniti_lozinku && !c.blagajna ? "disabled" : ""}>
+        <span>Vodi blagajnu i dežurstva<small>${c.mora_promijeniti_lozinku && !c.blagajna
+          ? "Pravo se daje kad član postavi svoju lozinku (početnu lozinku zna i onaj tko ju je postavio)."
+          : "Pročelnik ih vodi uvijek. Ovo pravo daje samo pročelnik. Kad ga dobije, član se mora ponovno prijaviti."}</small></span></label></div>` : ""}
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt">
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
@@ -57,6 +60,7 @@ function clanForm(id){
           Ako mijenjaš adresu, ovdje joj možeš postaviti lozinku.</div></div>
         <div class="f full" id="c_loz_f" style="display:none"><label for="c_loz">Lozinka za novu adresu</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="hint">Najmanje 10 znakova. Bez nje se novom adresom prijavljuješ poveznicom iz e-pošte.</div></div>`
+        : c && c.blagajna && !jeProcelnik() ? `<div class="f full"><div class="hint">Lozinku članu koji vodi blagajnu postavlja pročelnik.</div></div>`
         : `<div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Pri sljedećoj prijavi postavit će svoju.
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>`}

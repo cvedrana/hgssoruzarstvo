@@ -15,6 +15,9 @@ test('pročelnik upisuje dežurstvo, označi ga plaćenim i izveze popis', async
   await list(page).getByRole('button', { name: 'Dodaj dežurstvo' }).click();
   await expect(page.locator('#dz_naz_gr')).toHaveText('Upiši naziv dežurstva.');
   await list(page).locator('#dz_naz').fill('Utrka na Ivanščici');
+  await list(page).locator('#dz_tr').fill('0.500');                        // dvosmisleno: nije 500 €
+  await list(page).getByRole('button', { name: 'Dodaj dežurstvo' }).click();
+  await expect(page.locator('#dz_tr_gr')).toContainText('Trošak upiši u eurima');
   await list(page).locator('#dz_tr').fill('120,50');
   await list(page).locator('#dz_sud').fill('Ana, Marko');
   await list(page).getByRole('button', { name: 'Dodaj dežurstvo' }).click();

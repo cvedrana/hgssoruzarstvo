@@ -119,3 +119,37 @@ select t.kao('procelnik@test.hr');
 delete from public.dezurstva where naziv = 'Dežurstvo na Ivanščici';
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok(t.broj($q$ select 1 from public.dezurstva where naziv = 'Dežurstvo na Ivanščici' $q$) = 0, 'pročelnik briše dežurstvo upisano greškom');
+
+-- Nalazi pregleda PR-a #48.
+-- pravo na blagajnu tek nakon vlastite lozinke: početnu lozinku zna i onaj tko ju je postavio
+update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan2@test.hr';
+select t.kao('procelnik@test.hr');
+select t.greska($$ update public.clanovi set blagajna = true where email = 'clan2@test.hr' $$, 'još nije postavio svoju lozinku',
+  'pravo se ne daje dok član ima početnu lozinku');
+reset role; select set_config('request.jwt.claims', '{}', true);
+update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr';
+select t.kao('clan@test.hr');
+select t.greska($$ select public.blagajna_upis('UPLATA', 100, null, 'Pokušaj') $$, 'član s pravom', 's početnom lozinkom nema blagajne ni s pravom');
+reset role; select set_config('request.jwt.claims', '{}', true);
+update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr';
+-- odjava starih prijava pri dodjeli smije samo pročelnik
+select t.kao('oruzar@test.hr');
+select t.greska($$ select public.odjavi_racun_clana(t.id('clan@test.hr')) $$, 'samo pročelnik', 'oružar ne odjavljuje tuđe račune');
+-- tuđi oružar ne isključuje člana koji vodi blagajnu
+select t.greska($$ update public.clanovi set aktivan = false where email = 'clan@test.hr' $$, 'vodi blagajnu', 'oružar ne isključuje blagajnika');
+reset role; select set_config('request.jwt.claims', '{}', true);
+-- povrat nakon obračuna: najviše koliko je član dužan; iznos u poruci kao u aplikaciji
+select t.kao('procelnik@test.hr');
+create temp table pr4 on commit drop as select public.blagajna_upis('PREDUJAM', 500, null, 'Gorivo', t.id('clan@test.hr')) as id;
+grant select on pr4 to authenticated;
+select public.blagajna_upis('OBRACUN', 0, null, 'Računi', null, (select id from pr4), 300);
+select t.greska($$ select public.blagajna_upis('POVRAT', 500, null, '', null, (select id from pr4)) $$, 'najviše 2,00 €',
+  'nakon obračuna član vraća najviše ono što je dužan');
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok(public.eur_tekst(123456) = '1.234,56' and public.eur_tekst(5) = '0,05', 'iznos u porukama kao u aplikaciji: 1.234,56');
+-- brisanje probnih podataka ne briše dnevnik blagajne
+update public.postavke set vrijednost = 'true'::jsonb where kljuc = 'probni_podaci';
+select t.kao('oruzar@test.hr');
+select public.obrisi_probne_podatke();
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok(t.broj($q$ select 1 from public.dnevnik where tablica in ('blagajna', 'dezurstva') $q$) > 5, 'dnevnik blagajne ostaje nakon brisanja probnih podataka');

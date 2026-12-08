@@ -11,7 +11,8 @@ const eurC = c => (Number(c || 0) / 100).toLocaleString("hr-HR", {minimumFractio
    točka je tisućica samo u skupinama po tri ("1.234"), pa se "0.500" i "12,5,3" odbijaju, a ne pretvaraju u krivi iznos.
    Vraća cente ili NaN (i za prazno polje). Nula samo gdje je dopuštena. */
 function iznosUCentima(s, nula){
-  s = String(s == null ? "" : s).replace(/[\s\u00a0\u202f]|€|eur/gi, "");
+  s = String(s == null ? "" : s).trim().replace(/^€|€$|^eur[ao]?\.?|eur[ao]?\.?$/gi, "").replace(/[\s\u00a0\u202f]/g, "")
+    .replace(/[.,]-?$/, "").replace(/^[.,](?=\d)/, "0,");
   let x = NaN;
   if(/^\d+([.,]\d{1,2})?$/.test(s)) x = Number(s.replace(",", "."));
   else if(/^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(s)) x = Number(s.replace(/\./g, "").replace(",", "."));
@@ -70,7 +71,7 @@ function blOpis(b){
 }
 
 function vBlagajna(){
-  if(BLAG.greska) return `<div class="card"><h2>Blagajna</h2>
+  if(BLAG.greskaBl) return `<div class="card"><h2>Blagajna</h2>
     <div class="note w">Blagajna se nije učitala. Provjeri vezu ili javi oružaru da baza možda treba ažuriranje.</div>
     <div class="acts"><button class="btn alt" onclick="rucnoOsvjezi()">Pokušaj ponovno</button></div></div>`;
   if(!BLAG.stavke.length) return `<div class="card">
@@ -248,8 +249,8 @@ function blPredSpremi(id, vrsta){
   if(isNaN(c)){ greskaPolja("bl_iznos", potrosnja ? "Upiši koliko je potrošeno prema računima." : "Upiši iznos veći od nule."); return; }
   if(!blDatumOk(dat)) return;
   const p = BLAG.stavke.find(b => b.id === Number(id)), s = blPredujam(p, blStornirani());
-  const kodClana = s.izdano + s.isplaceno - s.vraceno;
-  if(vrsta === "POVRAT" && c > kodClana){ greskaPolja("bl_iznos", "Kod člana je najviše " + eurC(kodClana) + " iz ovog predujma."); return; }
+  // prije obračuna član vraća najviše ono što je kod njega, a poslije najviše ono što je dužan
+  if(vrsta === "POVRAT" && c > Math.max(s.razlika, 0)){ greskaPolja("bl_iznos", "Član treba vratiti najviše " + eurC(Math.max(s.razlika, 0)) + "."); return; }
   if(vrsta === "NADOKNADA" && s.potroseno == null){ greskaPolja("bl_iznos", "Prvo upiši obračun predujma: koliko je potrošeno prema računima."); return; }
   if(vrsta === "NADOKNADA" && c > -s.razlika){ greskaPolja("bl_iznos", "Članu se duguje najviše " + eurC(Math.max(-s.razlika, 0)) + "."); return; }
   if(vrsta === "NADOKNADA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }

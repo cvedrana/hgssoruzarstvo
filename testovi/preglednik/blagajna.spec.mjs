@@ -124,7 +124,13 @@ test('iznos u eurima: dvosmisleni upisi se odbijaju, a prazno nije nula', async 
   expect(await c('1.234,56')).toBe(123456);
   expect(await c('1 234,56 €')).toBe(123456);
   expect(await c('12.500')).toBe(1250000);       // skupine po tri: dvanaest tisuća petsto
-  for (const los of ['', '0.500', '12,5,3', '0,005', '50 kn', '-5', 'abc']) expect(await c(los)).toBeNaN();
+  for (const los of ['', '0.500', '12,5,3', '0,005', '50 kn', '-5', 'abc', '1eur2', '1,234.56']) expect(await c(los)).toBeNaN();
+  // kako ljudi još pišu iznose (nalaz pregleda PR-a #48)
+  expect(await c('12,-')).toBe(1200);
+  expect(await c('12.-')).toBe(1200);
+  expect(await c('12 eura')).toBe(1200);
+  expect(await c('€ 12,50')).toBe(1250);
+  expect(await c(',50')).toBe(50);
   expect(await c('0', true)).toBe(0);
   expect(await c('', true)).toBeNaN();             // prazno nije početno stanje 0
 });
@@ -135,4 +141,12 @@ test('blagajna koja se nije učitala javlja grešku, a ne nudi upis početnog st
   await otvori(page, 'Blagajna');
   await expect(page.locator('#view')).toContainText('Blagajna se nije učitala');
   await expect(page.locator('#view')).not.toContainText('Upiši početno stanje');
+});
+
+test('oružar ne postavlja lozinku članu koji vodi blagajnu', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Članovi');
+  await page.locator('#view tr').filter({ hasText: 'Ana Članica' }).getByRole('button', { name: 'Uredi' }).click();
+  await expect(page.locator('#sheet')).toContainText('Lozinku članu koji vodi blagajnu postavlja pročelnik.');
+  await expect(page.locator('#sheet #c_loz')).toHaveCount(0);
 });
