@@ -204,6 +204,12 @@
   - Oznake uz polja slažu se s njima: „Napomena (nije obavezna)“, „Fotografija (nije obavezna)“.
   - Zadužnica koja čeka pokazuje korak „Čeka odobrenje“ umjesto „Odobrena“. Uputa članu više ne proturječi sama sebi.
   - Spol je obavezan za novog člana, jer prema njemu aplikacija piše uzeo ili uzela.
+- Slab signal:
+  - Kad na mobitelu postoje zadnji podaci, aplikacija se odmah otvara s njima i osvježava ih u pozadini.
+  - Zahtjev koji ne stigne odustaje: čitanje nakon 12 sekundi, spremanje nakon 25. Kad ne stigne odgovor na spremanje, poruka kaže da se prije ponovnog pokušaja provjeri je li se spremilo.
+  - Spremljeni podaci na uređaju više se ne prepisuju praznim popisima kad dio podataka ne stigne zbog veze.
+  - Bez veze gumb za spremanje kaže „čeka vezu“. Ništa se ne šalje, a upisano ostaje u obrascu.
+  - Starije učitavanje koje stigne zadnje više ne vraća stanje od prije radnje.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
