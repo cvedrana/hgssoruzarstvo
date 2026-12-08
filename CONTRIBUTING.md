@@ -5,6 +5,7 @@ Za svakoga tko mijenja aplikaciju, uključujući AI pomoćnike. Postavljanje Sup
 ## Kako je složeno
 
 - **Bez biblioteka i bez builda.** `index.html` učitava `css/aplikacija.css` i skripte iz `js/` redom. To su obične skripte (ne moduli) i dijele isti globalni opseg. Nova datoteka u `js/` dodaje se u `index.html`, na mjesto u redoslijedu prije prve datoteke koja je koristi pri učitavanju.
+- **Svako globalno ime samo jednom.** Dvije funkcije istog imena u dvije skripte ne javljaju grešku: kasnija tiho zamijeni raniju. To provjerava `testovi/statika/skripte.test.mjs`.
 - **Pravila žive u bazi.** Tko što smije i što je dopušteno (Zona 0, pregledi, kompleti, nabava) provodi `supabase/schema.sql`: RLS, okidači i funkcije. Sučelje samo skriva ono što korisnik ionako ne smije. Novo pravilo ide u bazu, ne samo u JS.
 - **Radnja koja mijenja više stvari je jedna funkcija u bazi** (npr. `unesi_opremu`, `odluci_zaduznicu`), da se upiše sve ili ništa.
 - **Računi za prijavu** idu kroz Edge Function `clanovi` i Supabaseov Admin API, nikad izravno u tablice `auth`.
@@ -15,6 +16,7 @@ Treba: PostgreSQL 15+ (`psql`), [PostgREST](https://postgrest.org) u PATH-u (`br
 
 ```sh
 npm ci                                   # samo alati za testove; aplikacija nema ovisnosti
+npm run test:statika                     # bez baze: dvostruka imena u skriptama, uvjet za objavu
 export PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=...
 testovi/baza.sh                          # pravila i prava pristupa u bazi
 testovi/preglednik.sh                    # aplikacija u pregledniku (Playwright)

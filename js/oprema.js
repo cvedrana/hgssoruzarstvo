@@ -254,7 +254,7 @@ function otvoriZaduznicu(){
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
           <input type="date" id="k_rok" min="${iso(0)}" value="${esc(KOS_F.rok || iso(PRAG.zaduzenje_dana))}"></div>
         <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
-        ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakni")}
+        ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakniSliku")}
           <div class="hint">Ako oružar nije na stanici, slikaj što uzimaš. Oružar tada može odobriti i na daljinu.</div></div>`}
       </div>
       ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Opremu preuzimaš kad je odobri.</p>`}

@@ -4,7 +4,8 @@
   "description": "Aplikacija nema ovisnosti. Ovdje su samo alati za testove (npm ci && npm test).",
   "type": "module",
   "scripts": {
-    "test": "testovi/baza.sh && testovi/preglednik.sh",
+    "test": "node --test testovi/statika/*.test.mjs && testovi/baza.sh && testovi/preglednik.sh",
+    "test:statika": "node --test testovi/statika/*.test.mjs",
     "test:baza": "testovi/baza.sh",
     "test:preglednik": "testovi/preglednik.sh"
   },

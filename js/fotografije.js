@@ -65,7 +65,7 @@ function pogledajSliku(put){
   list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
 }
 async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
-function kosMakni(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
+function kosMakniSliku(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
 
 /* Član javlja povrat kad oružara nema. Oprema ostaje zadužena dok oružar ne zaprimi povrat. */
 function javiPovratForm(k, nastavi){
