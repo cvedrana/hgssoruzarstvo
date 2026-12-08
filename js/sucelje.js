@@ -251,7 +251,7 @@ function render(){
   // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
   if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length + servisAlerts().length],
     ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
-    ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
+    ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0], ["izvjestaji", "Izvještaji", 0]);
   if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
   // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.
   const dio = {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
@@ -277,7 +277,7 @@ function render(){
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
     Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "");
   const views = new Map([["ploca", vPloca], ["oprema", vOprema], ["karta", vKarta], ["zaduznice", vZad], ["pregledi", vPregledi], ["nabava", vNabava],
-    ["naljepnice", vNaljepnice], ["novo", vNovo], ["clanovi", vClanovi], ["vrijednost", vVrijednost], ["preslagivanje", vPreslagivanje], ["roba", vRoba]]);
+    ["naljepnice", vNaljepnice], ["novo", vNovo], ["clanovi", vClanovi], ["vrijednost", vVrijednost], ["izvjestaji", vIzvjestaji], ["preslagivanje", vPreslagivanje], ["roba", vRoba]]);
   const viewFn = views.has(TAB) ? views.get(TAB) : null;
   el("view").innerHTML = typeof viewFn === "function" ? viewFn() : vPloca();
   ukrasi();
@@ -314,7 +314,7 @@ function obrisiProbne(){
 }
 /* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */
 function ukrasi(){
-  document.querySelectorAll("#view table").forEach(t => {
+  document.querySelectorAll("#view table:not(.izv-t)").forEach(t => {
     const hs = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
     t.querySelectorAll("tbody tr, tfoot tr").forEach(tr => {
       let imaId = false, imaMain = false;
