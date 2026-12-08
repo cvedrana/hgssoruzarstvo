@@ -48,6 +48,8 @@ function poljaOpreme(i){
       <div class="f"><label for="f_vrij">Nabavna cijena (EUR)</label><input type="number" id="f_vrij" value="${i ? i.vrijednost : 0}" min="0" step="0.01" inputmode="decimal">
         <div class="hint">Ako je ne znaš, upiši procjenu.</div></div>
       <div class="f"><label for="f_nab">Datum nabave</label><input type="date" id="f_nab" value="${esc(i && i.nabava || "")}" max="${iso(0)}"></div>
+      <div class="f"><label for="f_servis">Sljedeći servis do</label><input type="date" id="f_servis" value="${esc(i && i.servisDo || "")}">
+        <div class="hint">Samo ako proizvođač propisuje servis, npr. sprave, nosila ili AED. Kad rok prođe, oprema se ne izdaje.</div></div>
       <div class="f full"><label for="f_psa">Je li ovo sigurnosna oprema?</label><select id="f_psa" onchange="el('psafields').style.display=this.value==='da'?'grid':'none'">
         <option value="ne" ${psa ? "" : "selected"}>Ne</option><option value="da" ${psa ? "selected" : ""}>Da: prati se godišnji pregled i rok rashoda</option></select></div>
     </div>
@@ -95,6 +97,7 @@ function procitajOpremu(){
   const psa = val("f_psa") === "da", mv = val("f_mj");
   const p = {kat: val("f_kat"), naziv: val("f_naziv"), proizvodac: val("f_proiz"), model: val("f_model"), serijski: val("f_ser"),
     mjesto: val("f_mjesto"), vrijednost: Math.max(0, Number(String(val("f_vrij")).replace(",", ".")) || 0), nabava: val("f_nab") || null,
+    servis_do: val("f_servis") || null,
     napomena: val("f_nap"), psa, norma: psa ? val("f_norma") : "",
     dat_proiz: psa ? (val("f_dproiz") || null) : null, prva_uporaba: psa ? (val("f_prva") || null) : null,
     vijek: psa ? Math.max(0, Number(val("f_vijek")) || 0) : 0, komplet: val("f_kpl") || null};
@@ -165,7 +168,7 @@ async function spremiOpremu(id){
 
 /* ---------- uvoz i izvoz ---------- */
 const CSV_STUPCI = ["oznaka", "kategorija", "naziv", "proizvodac", "model", "serijski", "zona", "mjesto na karti", "polica", "komplet",
-  "sigurnosna", "norma", "datum proizvodnje", "prva uporaba", "vijek", "nabavna cijena", "datum nabave", "zadnji pregled", "napomena"];
+  "sigurnosna", "norma", "datum proizvodnje", "prva uporaba", "vijek", "nabavna cijena", "datum nabave", "zadnji pregled", "sljedeći servis", "napomena"];
 function preuzmi(ime, redovi){
   const csv = "\uFEFF" + redovi.map(r => r.map(c => `"${String(c == null ? "" : c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a"), u = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
@@ -175,13 +178,13 @@ function preuzmi(ime, redovi){
 function predlozak(){
   preuzmi("oruzarstvo-predlozak.csv", [CSV_STUPCI,
     ["ZB-UZE-900", "UZE", "Statičko uže 10,5 mm, 60 m", "Beal", "Industrie", "", "Z1", MJ.some(m => m.id === "H-ZID") ? "H-ZID" : "", "A2 · 60 m", "",
-      "DA", "EN 1891 A", "15.01.2021.", "14.06.2021.", 10, 180, "01.03.2021.", "18.04.2026.", "primjer, obriši ovaj red"]]);
+      "DA", "EN 1891 A", "15.01.2021.", "14.06.2021.", 10, 180, "01.03.2021.", "18.04.2026.", "", "primjer, obriši ovaj red"]]);
 }
 function izvoz(){
   const red = [CSV_STUPCI.concat(["status"])];
   for(const i of S.items) red.push([i.id, i.kat, i.naziv, i.proiz || "", i.model || "", i.ser || "", i.zona, i.mjId || "", i.mjesto || "", i.komplet || "",
     i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, String(i.vrijednost || 0).replace(".", ","), i.nabava || "",
-    i.zadnjiPregled || "", i.nap || "", STATUS_NAZIV[i.status] || i.status]);
+    i.zadnjiPregled || "", i.servisDo || "", i.nap || "", STATUS_NAZIV[i.status] || i.status]);
   preuzmi("oruzarstvo-" + iso(0) + ".csv", red);
 }
 function parsirajCsv(t){
@@ -252,7 +255,8 @@ function pripremiUvoz(tekst){
     if(kpl && kpl === id) g2.push("komad ne može biti dio samog sebe");
     const sigTxt = norm(g(r, "sigurnosna", "psa")), psa = sigTxt ? ["da", "d", "1", "true", "x"].includes(sigTxt) : !!KATPSA[kat];
     const dp = datumIzCsv(g(r, "datum proizvodnje")), pu = datumIzCsv(g(r, "prva uporaba")), zp = datumIzCsv(g(r, "zadnji pregled")), nb = datumIzCsv(g(r, "datum nabave"));
-    if(dp === undefined || pu === undefined || zp === undefined || nb === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
+    const sd = datumIzCsv(g(r, "sljedeci servis", "servis do"));
+    if(dp === undefined || pu === undefined || zp === undefined || nb === undefined || sd === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
     if(zp && d(zp) > TODAY) g2.push("zadnji pregled je u budućnosti");
     const broj = x => Number(String(x).replace(/\s/g, "").replace(",", ".")) || 0;
     const vijekTxt = g(r, "vijek");
@@ -262,7 +266,7 @@ function pripremiUvoz(tekst){
       zona, mjesto_id: mj || null, mjesto: g(r, "polica", "mjesto"), komplet: kpl || null, psa, norma: g(r, "norma"),
       dat_proiz: psa ? dp : null, prva_uporaba: psa ? pu : null,
       vijek: psa ? Math.min(50, Math.max(0, Math.round(vijekTxt === "" ? (["UZE", "POJ", "TRA", "KAC"].includes(kat) ? 10 : 0) : broj(vijekTxt)))) : 0,
-      vrijednost: Math.max(0, broj(g(r, "nabavna cijena", "vrijednost"))), nabava: nb, napomena: g(r, "napomena")});
+      vrijednost: Math.max(0, broj(g(r, "nabavna cijena", "vrijednost"))), nabava: nb, servis_do: sd, napomena: g(r, "napomena")});
     if(psa && zp) pregledi.push({oprema_id: id, datum: zp, pregledao: JA.ime, nalaz: "ISPRAVNO", napomena: "Upisano pri uvozu."});
   });
   UVOZ = {oprema, pregledi};
