@@ -171,6 +171,11 @@
   - Zbroj u tablici na mobitelu ima ispravne naslove, a ispis kaže i odabrane filtre. Nakon odjave filtri se brišu.
   - Tekst: „Povrat predujma“, „Isplata članu“, „Zaključenje predujma“, „Povrat je upisan.“ i slično, bez „Upisao/la“.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Poništavanje povrata, ispravci nakon pregleda PR-a #45:
+  - Poništava samo onaj tko je zaprimio, prema oznaci člana, a ne prema imenu (ime se može promijeniti).
+  - Sigurnosna oprema vraćena kao neispravna izlazi iz karantene pregledom, pa se njezin povrat ne poništava. Isto vrijedi za komplet sa sigurnosnom opremom.
+  - Povrat se ne poništava ni kad se komad u međuvremenu premjesti između karantene, servisa i pregleda, ni kad se promijeni sadržaj kompleta.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Ispravci nakon neovisnih pregleda PR-ova #39 i #43:
   - Poveznica s naljepnice otvorena dok je na zaslonu prijava: komad se otvori nakon prijave, a Natrag radi korak po korak.
   - Kartica otvorena iz izbornika Više počinje na vrhu, a ne na mjestu prethodnog zaslona.
@@ -187,7 +192,7 @@
   - Oznake uz polja slažu se s njima: „Napomena (nije obavezna)“, „Fotografija (nije obavezna)“.
   - Zadužnica koja čeka pokazuje korak „Čeka odobrenje“ umjesto „Odobrena“. Uputa članu više ne proturječi sama sebi.
   - Spol je obavezan za novog člana, jer prema njemu aplikacija piše uzeo ili uzela.
-  - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci, 10 minuta nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
+  - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

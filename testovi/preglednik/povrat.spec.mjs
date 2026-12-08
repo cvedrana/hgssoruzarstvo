@@ -32,16 +32,40 @@ test('oružar zaprima povrat po komadu: jedan u redu s napomenom, drugi nije u r
     expect(sql(`select povrat_opis from public.zaduzenja where oprema_id = 'ZB-RAS-001' and id in (${z})`)).toBe('Malo prljavo');
     expect(sql(`select prijava_opis from public.oprema_stanje where id = 'ZB-UZE-003'`)).toBe('Vraćeno oštećeno: Plašt prerezan na 20 m');
 
-    // Poništi (korak 24): povrat je zaprimljen greškom, pa se jednim dodirom vraća kako je bio
-    await page.locator('.toast').filter({ hasText: 'Povrat je zaprimljen' }).getByRole('button', { name: 'Poništi' }).click();
-    await expect(page.locator('.toast').filter({ hasText: 'Povrat je poništen. Komadi su opet zaduženi.' })).toBeVisible();
-    expect(sql(`select string_agg(status, ',' order by id) from public.oprema where id in ('ZB-RAS-001', 'ZB-UZE-003')`)).toBe('ZADUŽENO,ZADUŽENO');
-    expect(sql(`select count(*) from public.zaduzenja where id in (${z}) and status = 'AKTIVNO' and vrat is null`)).toBe('2');
-    expect(sql(`select count(*) from public.dogadaji where oprema_id = 'ZB-UZE-003' and opis like 'Vraćeno oštećeno%'`)).toBe('0');
-    await expect(page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' })).toBeVisible();   // članova napomena ostaje
+    // uže je sigurnosna oprema vraćena kao neispravna: iz karantene izlazi pregledom, pa nema Poništi
+    await expect(page.locator('.toast').filter({ hasText: 'Povrat je zaprimljen' }).getByRole('button', { name: 'Poništi' })).toHaveCount(0);
     expect(greske).toEqual([]);
   } finally {
     sql(`delete from public.zaduzenja where id in (${z}); delete from public.dogadaji where oprema_id = 'ZB-UZE-003';
          select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id in ('ZB-RAS-001', 'ZB-UZE-003')`);
+  }
+});
+
+// Poništi (korak 24): povrat zaprimljen greškom vraća se jednim dodirom, ako nije sigurnosna oprema koja nije u redu.
+test('povrat zaprimljen greškom poništava se jednim dodirom', async ({ page }) => {
+  const greske = pratiGreske(page);
+  const z = sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status, zaduznica, javljen_povrat)
+    values ('ZB-RAS-001', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 3, public.danas() + 4, 'AKTIVNO', '00000000-0000-4000-8000-0000000000ab', now()),
+           ('ZB-RAS-002', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 3, public.danas() + 4, 'AKTIVNO', '00000000-0000-4000-8000-0000000000ab', now())
+    returning id`).split('\n').join(',');
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'ZADUŽENO' where id in ('ZB-RAS-001', 'ZB-RAS-002')`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' }).getByRole('button', { name: 'Zaprimi povrat' }).first().click();
+    const sheet = page.locator('#sheet');
+    const druga = sheet.locator('.pov-st').filter({ hasText: 'ZB-RAS-002' });
+    await druga.getByRole('button', { name: 'Nije u redu' }).click();
+    await druga.locator('.r_opis').fill('Kućište puklo');
+    await sheet.getByRole('button', { name: 'Zaprimi označeno' }).click();
+    await page.locator('.toast').filter({ hasText: 'Povrat je zaprimljen' }).getByRole('button', { name: 'Poništi' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'Povrat je poništen. Komadi su opet zaduženi.' })).toBeVisible();
+    expect(sql(`select string_agg(status, ',' order by id) from public.oprema where id in ('ZB-RAS-001', 'ZB-RAS-002')`)).toBe('ZADUŽENO,ZADUŽENO');
+    expect(sql(`select count(*) from public.zaduzenja where id in (${z}) and status = 'AKTIVNO' and vrat is null`)).toBe('2');
+    expect(sql(`select count(*) from public.dogadaji where oprema_id = 'ZB-RAS-002' and opis like 'Vraćeno oštećeno%'`)).toBe('0');
+    await expect(page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' })).toBeVisible();   // članova napomena ostaje
+    expect(greske).toEqual([]);
+  } finally {
+    sql(`delete from public.zaduzenja where id in (${z}); delete from public.dogadaji where oprema_id = 'ZB-RAS-002';
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id in ('ZB-RAS-001', 'ZB-RAS-002')`);
   }
 });
