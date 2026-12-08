@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
 
 // Bez unaprijed odabranih osoba (korak 20 plana): "Kome" i "Član" počinju s "Odaberi člana…",
-// gumb ponavlja izbor, a "Isprazni" se može vratiti.
-test('zadužnica: nitko nije unaprijed odabran, gumb ponavlja izbor, Isprazni se može vratiti', async ({ page }) => {
+// gumb ponavlja izbor, a "Isprazni" se može poništiti.
+test('zadužnica: nitko nije unaprijed odabran, gumb ponavlja izbor, Isprazni se može poništiti', async ({ page }) => {
   const greske = pratiGreske(page);
   await prijavi(page, 'oruzar@test.hr');
   await otvori(page, 'Oprema');
@@ -19,8 +19,14 @@ test('zadužnica: nitko nije unaprijed odabran, gumb ponavlja izbor, Isprazni se
   await expect(gumb).toHaveText('Izdaj · 1 komad · Ana Članica');
   await sheet.getByRole('button', { name: 'Isprazni' }).click();
   await expect(page.locator('.toast').filter({ hasText: 'Zadužnica je ispražnjena.' })).toBeVisible();
-  await page.locator('.toast').getByRole('button', { name: 'Vrati' }).click();
+  await expect(page.locator('.toasti')).toHaveAttribute('aria-live', 'polite');   // čitač zaslona čuje poruku
+  const ponisti = page.locator('.toast').getByRole('button', { name: 'Poništi' });
+  await expect(ponisti).toBeFocused();                                             // fokus ne pada na dno stranice
+  await page.evaluate(() => { KOS.push('ZB-UZE-001'); kosSpremi(); });             // u međuvremenu dodano
+  await ponisti.click();
   await expect(sheet).toContainText('Nova zadužnica');
+  expect(await page.evaluate(() => KOS.length)).toBe(2);                           // vraćeno ispražnjeno, dodano ostaje
+  await page.evaluate(() => { KOS = KOS.filter((id) => id !== 'ZB-UZE-001'); kosSpremi(); otvoriZaduznicu(); });
   await expect(gumb).toHaveText('Izdaj · 1 komad · Ana Članica');   // vraćeni su i komadi i odabir
   await sheet.getByRole('button', { name: 'Isprazni' }).click();
   expect(greske).toEqual([]);

@@ -124,7 +124,8 @@ function skupniPregledForm(ids, nazad){
 function spNalaz(v){
   const u = el("sp_upoz"), b = el("sp_spremi"), n = SP.ids.length;
   u.style.display = /^ZA /.test(v) ? "" : "none";
-  u.textContent = (v === "ZA RASHOD" ? "Svi označeni komadi trajno se rashoduju." : "Svi označeni komadi idu na servis.") + " Ako je neki zadužen, vodi se kao vraćen.";
+  const svi = SP.nazad ? "Svi komadi" : "Svi označeni komadi";
+  u.textContent = svi + (v === "ZA RASHOD" ? " trajno se rashoduju." : " idu na servis.") + " Ako je neki zadužen, vodi se kao vraćen.";
   b.className = "btn" + (v === "ZA RASHOD" ? " dgr" : "");
   b.textContent = (v === "ZA RASHOD" ? "Rashoduj " : "Spremi pregled za ") + komada(n);
 }
@@ -203,8 +204,12 @@ let NAB_NIZ = false;
 async function odluciNabavu(id, odobri, odgovor){
   const ok = await radnja(() => izmijeni("nabava_plan", "id", id, {status: odobri ? "ODOBRENO" : "ODBIJENO", odgovor: odgovor || ""}),
     odobri ? "Zahtjev je odobren. Oružar ga može naručiti." : "Zahtjev je odbijen.");
-  const sljedeci = ok && NAB_NIZ ? PLAN.filter(p => p.status === "CEKA").sort((a, b) => a.id - b.id)[0] : null;
-  if(sljedeci) odlukaNabave(sljedeci.id, true); else NAB_NIZ = false;
+  // ako se popis nije osvježio, i dalje zna da je o ovom zahtjevu odlučeno, pa se ne otvara ponovno
+  const p = ok && PLAN.find(x => x.id === Number(id)); if(p && p.status === "CEKA") p.status = odobri ? "ODOBRENO" : "ODBIJENO";
+  const sljedeci = ok && NAB_NIZ ? PLAN.filter(x => x.status === "CEKA" && x.id !== Number(id)).sort((a, b) => a.id - b.id)[0] : null;
+  if(!sljedeci){ NAB_NIZ = false; return; }
+  odlukaNabave(sljedeci.id, true);
+  const h = el("sheet").querySelector(".sheet-h h3"); if(h){ h.tabIndex = -1; h.focus(); }   // čitač zaslona čuje sljedeći zahtjev
 }
 /* Pročelnik odlučuje s cijelim zahtjevom pred sobom: količina, cijena i ukupno, razlog, poveznica i tko ga je poslao.
    Odobrenje se ne može poništiti, pa gumb ponavlja što se odobrava. */

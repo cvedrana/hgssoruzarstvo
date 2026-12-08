@@ -176,11 +176,12 @@ function povratZad(k, skenirano){
   const imaSig = a.some(x => { const it = byId(x.opr); return it && it.psa; });
   // nakon skeniranja označeno je točno ono što je skenirano; inače sve osim trajno zaduženog
   const oznaci = x => skenirano ? skenirano.has(x.id) : (a.length === 1 || !x.trajno);
+  const napomene = [...new Set(g.a.filter(x => x.status === "AKTIVNO").map(x => x.pnap).filter(Boolean))];   // svaka napomena člana, jednom
   list(`${glava("", "Povrat: " + g.l.clan)}
     <div class="sheet-b">
       <div class="note">Označi što je vraćeno; neoznačeno ostaje zaduženo. Za svaki komad odaberi je li u redu.
         Komad koji nije u redu ide u karantenu, s tvojim opisom.${imaSig ? " Sigurnosnu opremu pregledaj prije nego što je vratiš na mjesto." : ""}</div>
-      ${g.a.map(x => x.pnap).filter(Boolean).length ? `<div class="note w">${esc(g.l.clan)} uz povrat: ${esc(g.a.map(x => x.pnap).filter(Boolean)[0])}</div>` : ""}
+      ${napomene.length ? `<div class="note w">${esc(g.l.clan)} uz povrat: ${napomene.map(esc).join(" · ")}</div>` : ""}
       <div class="pov-lista">${a.map(x => { const it = byId(x.opr);
         return `<div class="pov-st" data-id="${Number(x.id)}">
           <label class="cb"><input type="checkbox" class="r_cb" value="${Number(x.id)}" ${oznaci(x) ? "checked" : ""}>
@@ -200,7 +201,10 @@ function povratStanje(b, ok){
   const st = b.closest(".pov-st"), inp = st.querySelector(".r_opis");
   st.dataset.ispravno = ok ? "" : "ne"; st.classList.toggle("nije", !ok);
   b.parentNode.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+  const kod = st.querySelector(".mono").textContent;
   inp.placeholder = ok ? "Napomena, nije obavezna" : "Što nije u redu? Obavezno";
+  inp.setAttribute("aria-label", ok ? "Napomena za " + kod : "Što nije u redu sa " + kod + ", obavezno");
+  inp.setAttribute("aria-required", String(!ok));
   if(!ok){ st.querySelector(".r_cb").checked = true; inp.focus(); }
 }
 function zaprimiZad(){
