@@ -172,15 +172,17 @@ function otvoriGrupu(gid){
         <span class="red-m"><span class="red-t mono">${esc(x.id)}</span>${kodKoga(x) ? `<span class="red-s">${esc(kodKoga(x))}</span>` : ""}</span>
         <span class="red-p">${statusPill(x)}${x.psa && psaStanje(x).k !== "ok" ? psaPill(psaStanje(x)) : ""}${servisStanje(x) && servisStanje(x).k !== "ok" ? servisPill(servisStanje(x)) : ""}</span><span class="chev">&rsaquo;</span></button>`).join("")}</div></div>
       <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button>
-        ${jeOruzar() && g.a.some(x => x.psa) ? `<button class="btn alt" onclick="pregledGrupe(${js(gid)})">Upiši pregled za sve</button>` : ""}</div>
+        ${jeOruzar() && g.a.some(zaSkupniPregled) ? `<button class="btn alt" onclick="pregledGrupe(${js(gid)})">Upiši pregled za sve</button>` : ""}</div>
     </div>`);
 }
 function pregledGrupe(gid){
   const g = grupaPoKljucu(GRK[gid]); if(!g) return;
-  const a = g.a.filter(x => x.psa);
+  const a = g.a.filter(zaSkupniPregled), kar = g.a.filter(x => x.psa && x.status === "KARANTENA");
+  if(!a.length) return;
   list(`${glava(KAT[g.i.kat] || g.i.kat, "Pregled: " + g.i.naziv + " × " + a.length)}
     <div class="sheet-b">
       <div class="note">Jedan upis vrijedi za sve komade ove skupine. Komad koji nije ispravan izdvoji i upiši mu pregled zasebno, na njegovoj kartici.</div>
+      ${kar.length ? `<div class="note d">U karanteni, ne upisuje se ovdje: ${esc(kar.map(x => x.id).join(", "))}. Takav komad pregledaj zasebno, na njegovoj kartici.</div>` : ""}
       <div class="frm">
         <div class="f"><label for="c_dat">Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}" max="${iso(0)}"></div>
         <div class="f"><label for="c_tko">Pregled obavio</label><input type="text" id="c_tko" value="${esc(JA ? JA.ime : "")}"></div>
@@ -192,9 +194,10 @@ function pregledGrupe(gid){
 }
 function spremiPregledGrupe(gid){
   const g = grupaPoKljucu(GRK[gid]); if(!g) return;
-  const dat = val("c_dat"), tko = val("c_tko"), nap = val("c_nap"), a = g.a.filter(x => x.psa);
+  const dat = val("c_dat"), tko = val("c_tko"), nap = val("c_nap"), a = g.a.filter(zaSkupniPregled);
+  if(!a.length) return;
   if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
-  return radnja(async () => { for(const x of a) await rpc("upisi_pregled", {p_oprema: x.id, p_datum: dat, p_pregledao: tko, p_nalaz: "ISPRAVNO", p_napomena: nap}); },
+  return radnja(() => rpc("upisi_preglede", {p_oprema: a.map(x => x.id), p_datum: dat, p_pregledao: tko, p_nalaz: "ISPRAVNO", p_napomena: nap}),
     "Pregled je upisan za " + komada(a.length) + ".");
 }
 

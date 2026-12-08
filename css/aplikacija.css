@@ -140,6 +140,10 @@ nav button .n{margin-left:6px;vertical-align:1px}
 .kpi .val{font:700 28px var(--f-display);line-height:1.15;margin-top:4px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .kpi .val small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
 .kpi .foot{font-size:11.5px;color:var(--muted);margin-top:2px}
+/* pločice na Pregledima su filtri */
+.kpi-filt{font:inherit;text-align:left;color:inherit;width:100%}
+th.sel, td.sel{width:44px;text-align:center}
+td.sel input{width:22px;height:22px}
 .kpi.r{background:var(--crit);border-color:var(--crit);color:var(--oncrit)}
 .kpi.r .lab,.kpi.r .foot,.kpi.r .val small{color:var(--oncrit);opacity:.78}
 .kpi.a .val{color:var(--warn-fg)}
@@ -804,6 +808,8 @@ td{border-bottom:1px solid var(--line2)}
 .kpi.r .val,.kpi.a .val{color:var(--gold-ink)}
 .kpi.g .val{color:var(--ink)}
 .kpi[onclick]:hover{transform:none;border-color:var(--accent-ink)}
+.kpi-filt.on{border-top-color:var(--accent-ink);box-shadow:inset 0 2px 0 var(--accent-ink)}
+.kpi-filt.on .lab{color:var(--ink);font-weight:600}
 
 .hero{background:transparent;color:var(--ink);border-radius:0;padding:6px 2px 20px;border-bottom:2px solid var(--line-strong);margin-bottom:18px}
 .hero > .topo{left:auto;right:0;width:55%}
@@ -967,6 +973,8 @@ svg.zig{display:block;width:100%;height:auto}
   #view td.c-id{grid-row:1;grid-column:1;color:var(--muted);align-self:center}
   #view td.c-stat,#view td.c-chk{grid-row:1;grid-column:2;justify-self:end;align-self:center}
   #view td.c-chk input{width:20px;height:20px}
+  #view tr.chk-l td.c-chk{grid-column:1;justify-self:start}
+  #view tr.chk-l td.c-id{margin-left:34px}
   #view td.c-main{grid-column:1/-1;font-size:15px}
   #view td.c-prazno{display:none}
   #view td.c-act{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;
