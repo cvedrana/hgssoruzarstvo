@@ -55,7 +55,7 @@ function tablicaPovijesti(stara, sClanom){
     ${stara.map(l => { const it = byId(l.opr), [k, t] = opis(l);
       return `<tr class="click" onclick="openItem(${js(l.opr)})"><td class="mono">${esc(l.opr)}</td><td class="tname">${esc(it ? it.naziv : "-")}</td>
       ${sClanom ? `<td>${esc(l.clan)}</td>` : ""}<td>${fmt(l.od)}</td><td>${fmt(l.vrat)}</td>
-      <td class="tsub">${esc(l.status === "ODBIJENO" ? (l.razlog || "-") : (l.stanje && l.stanje !== "ISPRAVNO" ? (NALAZ_NAZIV[l.stanje] || l.stanje) : (l.svrha || "-")))}</td>
+      <td class="tsub">${esc(l.status === "ODBIJENO" ? (l.razlog || "-") : (l.stanje && l.stanje !== "ISPRAVNO" ? (NALAZ_NAZIV[l.stanje] || l.stanje) + (l.opis ? ": " + l.opis : "") : (l.svrha || "-")))}</td>
       <td><span class="pill ${k}">${t}</span></td></tr>`;
     }).join("")}</tbody></table>`;
 }
@@ -102,7 +102,7 @@ function clanKarton(id){
       ${zah.length ? `<div class="pov"><h4>Čeka odobrenje</h4><div class="lista">${zah.map(zadKartica).join("")}</div></div>` : ""}
       ${stara.length ? `<div class="pov"><h4>Zadnje vraćeno</h4>${stara.map(l => { const it = byId(l.opr);
         return `<div class="pv"><span class="pd">${fmt(l.vrat)}</span><span>${esc(it ? it.naziv : l.opr)} <span class="mono tsub">${esc(l.opr)}</span></span>
-          ${l.stanje && l.stanje !== "ISPRAVNO" ? `<span class="ps">${esc(NALAZ_NAZIV[l.stanje] || l.stanje)}</span>` : ""}</div>`; }).join("")}</div>` : ""}
+          ${l.stanje && l.stanje !== "ISPRAVNO" ? `<span class="ps">${esc((NALAZ_NAZIV[l.stanje] || l.stanje) + (l.opis ? ": " + l.opis : ""))}</span>` : ""}</div>`; }).join("")}</div>` : ""}
       <div class="acts">
         ${akt.length ? `<button class="btn" onclick="povratZad(${js(k)})">Zaprimi povrat</button>` : ""}
         ${c && c.aktivan ? `<button class="btn ${akt.length ? "alt" : ""}" onclick="zaduziClana(${js(id)})">Nova zadužnica za člana</button>` : ""}
@@ -168,7 +168,8 @@ function otkaziZad(k){
     () => g.l.z ? radnja(() => rpc("otkazi_zaduznicu", {p_zaduznica: g.l.z}), "Zahtjev je otkazan.")
                 : radnja(() => rpc("otkazi_zahtjev", {p_id: g.l.id}), "Zahtjev je otkazan."));
 }
-/* Povrat: oružar označi što je član vratio. Trajno zadužena oprema nije unaprijed označena. */
+/* Povrat po komadu: oružar označi što je vraćeno i za svaki komad je li u redu, uz napomenu.
+   Što nije u redu traži opis i ide u karantenu, s tim opisom kao razlogom. Trajno zaduženo nije unaprijed označeno. */
 function povratZad(k){
   const g = ZADREG[k]; if(!g) return;
   const a = g.a.filter(x => x.status === "AKTIVNO").sort((x, y) => Number(x.trajno) - Number(y.trajno) || (x.rok || "").localeCompare(y.rok || ""));
@@ -176,22 +177,39 @@ function povratZad(k){
   const oznaci = x => a.length === 1 || !x.trajno;
   list(`${glava("", "Povrat: " + g.l.clan)}
     <div class="sheet-b">
-      <div class="note">Označi što je vraćeno. Neoznačeno ostaje zaduženo.${imaSig ? " Sigurnosnu opremu pregledaj prije nego što je vratiš na mjesto." : ""}</div>
-      <div class="lista" style="margin-bottom:14px">${a.map(x => { const it = byId(x.opr);
-        return `<label class="cb"><input type="checkbox" class="r_cb" value="${x.id}" ${oznaci(x) ? "checked" : ""}>
-          <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${x.trajno ? " · trajno zaduženo" : " · rok " + fmt(x.rok)}${it ? " · vraća se na: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>`; }).join("")}</div>
-      <div class="frm"><div class="f full"><label for="r_stanje">Stanje vraćene opreme</label><select id="r_stanje">
-        ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
-        <div class="hint">Vrijedi za sve označeno. Ako jedan komad nije ispravan, prvo zaprimi ispravne, a njega zasebno.
-          „Za servis“ šalje opremu na servis, „Za rashod“ u karantenu.</div></div></div>
+      <div class="note">Označi što je vraćeno; neoznačeno ostaje zaduženo. Za svaki komad odaberi je li u redu.
+        Komad koji nije u redu ide u karantenu, s tvojim opisom.${imaSig ? " Sigurnosnu opremu pregledaj prije nego što je vratiš na mjesto." : ""}</div>
+      ${g.a.map(x => x.pnap).filter(Boolean).length ? `<div class="note w">${esc(g.l.clan)} uz povrat: ${esc(g.a.map(x => x.pnap).filter(Boolean)[0])}</div>` : ""}
+      <div class="pov-lista">${a.map(x => { const it = byId(x.opr);
+        return `<div class="pov-st" data-id="${Number(x.id)}">
+          <label class="cb"><input type="checkbox" class="r_cb" value="${Number(x.id)}" ${oznaci(x) ? "checked" : ""}>
+            <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${x.trajno ? " · trajno zaduženo" : " · rok " + fmt(x.rok)}${it ? " · vraća se na: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>
+          <div class="pov-izbor">
+            <div class="seg" role="group" aria-label="Stanje ${esc(x.opr)}">
+              <button type="button" class="on" aria-pressed="true" onclick="povratStanje(this, true)">U redu</button>
+              <button type="button" aria-pressed="false" onclick="povratStanje(this, false)">Nije u redu</button></div>
+            <input type="text" class="r_opis" maxlength="500" placeholder="Napomena, nije obavezna" aria-label="Napomena za ${esc(x.opr)}"></div>
+        </div>`; }).join("")}</div>
       <div class="acts"><button class="btn" onclick="zaprimiZad()">Zaprimi označeno</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }
+function povratStanje(b, ok){
+  const st = b.closest(".pov-st"), inp = st.querySelector(".r_opis");
+  st.dataset.ispravno = ok ? "" : "ne"; st.classList.toggle("nije", !ok);
+  b.parentNode.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+  inp.placeholder = ok ? "Napomena, nije obavezna" : "Što nije u redu? Obavezno";
+  if(!ok){ st.querySelector(".r_cb").checked = true; inp.focus(); }
+}
 function zaprimiZad(){
-  const ids = [...document.querySelectorAll(".r_cb")].filter(c => c.checked).map(c => Number(c.value));
-  if(!ids.length){ toast("Označi barem jedan komad.", "warn"); return; }
-  return radnja(() => rpc("razduzi_vise", {p_ids: ids, p_stanje: val("r_stanje") || "ISPRAVNO"}), "Povrat je zaprimljen: " + komada(ids.length) + ".");
+  const st = [...document.querySelectorAll(".pov-st")].filter(s => s.querySelector(".r_cb").checked);
+  if(!st.length){ toast("Označi barem jedan komad.", "warn"); return; }
+  const bez = st.find(s => s.dataset.ispravno === "ne" && !s.querySelector(".r_opis").value.trim());
+  if(bez){ toast("Opiši što nije u redu.", "warn"); bez.querySelector(".r_opis").focus(); return; }
+  const stavke = st.map(s => ({id: Number(s.dataset.id), ispravno: s.dataset.ispravno !== "ne", opis: s.querySelector(".r_opis").value.trim()}));
+  const los = stavke.filter(x => !x.ispravno).length;
+  return radnja(() => rpc("zaprimi_povrat", {p_stavke: stavke}), "Povrat je zaprimljen: " + komada(stavke.length) + "."
+    + (los ? (los === 1 ? " Komad koji nije u redu je u karanteni." : " Komadi koji nisu u redu su u karanteni.") : ""));
 }
 function povratForm(lid){
   const l = S.loans.find(x => x.id === lid); if(!l) return;

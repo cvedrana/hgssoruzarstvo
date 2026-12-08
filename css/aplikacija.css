@@ -464,6 +464,15 @@ svg.zig{display:block;width:100%;height:auto}
 .prijava-alt a{color:var(--muted);text-decoration:underline}
 .prijava-alt a:hover{color:var(--accent-ink)}
 
+/* povrat po komadu */
+.pov-lista{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.pov-st{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface2)}
+.pov-st.nije{border-color:var(--znak);box-shadow:inset 3px 0 0 var(--znak)}
+.pov-st > .cb{border:0;background:none;padding:2px 0;margin:0}   /* jedan okvir po komadu, ne dva */
+.pov-izbor{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.pov-izbor .seg{flex:0 0 auto}
+.pov-izbor input{flex:1 1 180px;min-width:0}
+
 /* poruke */
 .toasti{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;
   display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;
