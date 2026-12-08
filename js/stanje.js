@@ -93,8 +93,8 @@ async function dohvatiPodatke(){
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
   const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
-  // oznaka početne lozinke uvijek iz baze, ne iz podataka spremljenih na uređaju
-  if(ja && "mora_promijeniti_lozinku" in ja) JA.mora_promijeniti_lozinku = !!ja.mora_promijeniti_lozinku;
+  // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
+  if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
   return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, vel: (ja && ja.velicine) || {}};
 }
 function primijeniPodatke(d){
