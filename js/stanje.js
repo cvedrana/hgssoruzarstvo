@@ -38,6 +38,7 @@ function mapirajOpremu(o){
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
+    dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
     pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
     rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
     sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
@@ -302,12 +303,22 @@ function spremnost(){
   return {ima: z0.length > 0 && it.length > 0, n: it.length, kompleti: kompleti.length, prob, upoz, zadnja};
 }
 
-/* Procjena sadašnje vrijednosti: ravnomjerni otpis kroz zadani broj godina od nabave. */
-function sadVrijednost(i){
-  const g = Number(POST.amortizacija_godina) || 5, od = i.nabava || i.datProiz || i.prvaUp;
+/* Procjena vrijednosti: ravnomjerni otpis od datuma nabave (ili proizvodnje) kroz broj godina zadan za komad,
+   inače za svu opremu (postavke). Prije nabave komad ne vrijedi ništa; bez datuma vodi se po nabavnoj cijeni. */
+const otpisGodina = i => i.otpisGod || Number(POST.amortizacija_godina) || 5;
+const datumNabave = i => i.nabava || i.datProiz || i.prvaUp || null;
+function vrijednostNaDan(i, dan){
   if(!i.vrijednost) return 0;
+  const od = datumNabave(i);
   if(!od) return i.vrijednost;
-  const god = days(TODAY, d(od)) / 365.25;
-  return Math.max(0, i.vrijednost * (1 - god / g));
+  if(d(od) > dan) return 0;
+  return Math.max(0, i.vrijednost * (1 - days(dan, d(od)) / 365.25 / otpisGodina(i)));
+}
+const sadVrijednost = i => vrijednostNaDan(i, TODAY);
+/* Otpis u razdoblju od-do (ISO datumi): vrijednost na početku, nabavljeno u razdoblju, otpis i vrijednost na kraju. */
+function otpisURazdoblju(i, od, doDana){
+  const nab = datumNabave(i), kupljeno = nab && nab >= od && nab <= doDana ? i.vrijednost : 0;
+  const pocetak = kupljeno ? 0 : vrijednostNaDan(i, d(od)), kraj = vrijednostNaDan(i, d(doDana));
+  return {pocetak, kupljeno, kraj, otpis: Math.max(0, pocetak + kupljeno - kraj)};
 }
 const eur = x => Math.round(x).toLocaleString("hr-HR") + " €";

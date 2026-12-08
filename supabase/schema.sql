@@ -156,6 +156,13 @@ alter table public.oprema add column if not exists nabava    date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
 -- Sljedeći servis prema uputama proizvođača (sprave, nosila, AED, kompresor). Kad prođe, oprema se ne izdaje.
 alter table public.oprema add column if not exists servis_do date;
+-- Nabava po komadu (za inventuru i izvještaj udruge) i otpis kroz koliko godina; prazno znači kao za svu opremu (postavke).
+alter table public.oprema add column if not exists dobavljac    text not null default '';
+alter table public.oprema add column if not exists racun        text not null default '';
+alter table public.oprema add column if not exists narudzba     text not null default '';
+alter table public.oprema add column if not exists otpis_godina int;
+alter table public.oprema drop constraint if exists oprema_otpis_godina_raspon;
+alter table public.oprema add constraint oprema_otpis_godina_raspon check (otpis_godina is null or otpis_godina between 1 and 50);
 -- Kada je komad ušao u sadašnji status. Postavlja ga samo baza (okidač oprema_prije).
 alter table public.oprema add column if not exists status_od timestamptz;
 
@@ -1250,14 +1257,17 @@ begin
   -- prvo kompleti i samostalni komadi, zatim sadržaj kompleta
   for n in 0..1 loop
     insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
-                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do)
+                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do,
+                               dobavljac, racun, narudzba, otpis_godina)
     select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
            r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
            coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
-           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do
+           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do,
+           coalesce(trim(r.dobavljac), ''), coalesce(trim(r.racun), ''), coalesce(trim(r.narudzba), ''), r.otpis_godina
       from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
            zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
-           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date)
+           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date,
+           dobavljac text, racun text, narudzba text, otpis_godina int)
      where (nullif(r.komplet, '') is not null) = (n = 1);
   end loop;
 
@@ -1828,7 +1838,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261217'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261218'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
