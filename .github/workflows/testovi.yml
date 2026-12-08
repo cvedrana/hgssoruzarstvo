@@ -1,0 +1,72 @@
+name: Testovi
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testovi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testovi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      POSTGREST_VERZIJA: v16.5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Klijent za PostgreSQL
+        run: sudo apt-get update -q && sudo apt-get install -yq postgresql-client
+
+      - name: PostgREST
+        run: |
+          curl -sSfL "https://github.com/PostgREST/postgrest/releases/download/${POSTGREST_VERZIJA}/postgrest-${POSTGREST_VERZIJA}-linux-static-x86-64.tar.xz" \
+            | tar -xJ -C /usr/local/bin postgrest
+          postgrest --version
+
+      - name: Testovi baze
+        run: testovi/baza.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Alati za testove u pregledniku
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Testovi u pregledniku
+        run: testovi/preglednik.sh
+        env:
+          CI: "1"
+
+      - name: Izvještaj ako test padne
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-izvjestaj
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
