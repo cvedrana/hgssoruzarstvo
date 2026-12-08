@@ -31,7 +31,7 @@ function zadKartica(g){
       : (moja(l) ? (g.a.some(x => !x.javljen) ? `<button class="btn sm" onclick="javiPovratForm(${js(g.k)})">Javi povrat</button>` : "")
         + (l.z ? `<button class="btn sm alt" onclick="dodajSlikuForm(${js(l.z)})">Dodaj fotografiju</button>` : "") : "");
   }
-  const napJ = g.a.map(x => x.pnap).filter(Boolean)[0];
+  const napJ = [...new Set(g.a.map(x => x.pnap).filter(Boolean))].join(" · ");
   return `<div class="zad ${kl}">
     <div class="zad-h"><div><b>${esc(or ? l.clan : (l.svrha || "Zadužnica"))}</b>
       <span class="zs">${esc(pod)}${or && l.svrha ? " · " + esc(l.svrha) : ""}</span></div>${pill}</div>
@@ -145,7 +145,7 @@ function posloviOruzara(){
   });
   poClanovima(javljeni()).forEach(c => {
     const k = "j" + c.id; ZADREG[k] = {k, a: c.a, l: c.a[0]};
-    const zadnje = c.a.map(l => l.javljen).sort().slice(-1)[0], nap = c.a.map(l => l.pnap).filter(Boolean)[0];
+    const zadnje = c.a.map(l => l.javljen).sort().slice(-1)[0], nap = [...new Set(c.a.map(l => l.pnap).filter(Boolean))].join(" · ");
     P.push({ik: "povrat", vrsta: "Povrat čeka potvrdu", naslov: c.ime + " javlja povrat",
       opis: komada(c.a.length) + " · javljeno " + danMj(zadnje) + (nap ? " · " + nap : ""), stavke: naziviZad(c.a),
       slike: slikeClana(c.a, c.id),

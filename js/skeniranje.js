@@ -64,7 +64,7 @@ function nizNacin(b, n){
 function otvoriKod(){
   const v = val("sk_kod"); if(!v) return;
   const c = procitajKod(v);
-  if(!postojiKod(c)){ toast("Oznaka " + c.slice(2) + " nije u inventaru.", "bad"); return; }
+  if(!postojiKod(c)){ greskaPolja("sk_kod", "Oznaka " + c.slice(2) + " nije u inventaru."); return; }
   if(NIZ.nacin === "otvori"){ otvoriOdrediste(c); return; }
   nizKod(c); el("sk_kod").value = ""; el("sk_kod").focus();
 }
@@ -121,6 +121,8 @@ async function pokreniKameru(){
       : "Kamera nije dostupna na ovom uređaju. Upiši oznaku ručno.", "warn");
     return;
   }
+  // list je zatvoren (Natrag, Esc) dok se kamera palila: ugasi je odmah, da ne snima i ne otvara komade
+  if(el("sk_v") !== v || !el("ov").classList.contains("on")){ SK.stream.getTracks().forEach(t => t.stop()); SK.stream = null; return; }
   v.srcObject = SK.stream;
   try{ await v.play(); }catch(e){}
   kam.style.display = "block"; if(g) g.style.display = "none";

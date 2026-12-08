@@ -144,3 +144,32 @@ test('poveznica unutar aplikacije otvara komad, a Natrag ga zatvara bez praznog 
   await pocetna(page);
   expect(greske).toEqual([]);
 });
+
+// Nalazi pregleda PR-a #39.
+test('poveznica s naljepnice dok je otvorena prijava: nakon prijave otvara komad, a Natrag radi korak po korak', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await page.goto('/');
+  await expect(page.locator('#p_email')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#o=ZB-UZE-001'; });
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('');   // korak poveznice se vrati
+  await page.locator('#p_email').fill('oruzar@test.hr');
+  await page.locator('#p_loz').fill(LOZINKA);
+  await page.locator('#p_gumb').click();
+  await expect(page.locator('#ov')).toHaveClass(/on/);                     // odredište se otvori nakon prijave
+  await expect(page.locator('#sheet')).toContainText('ZB-UZE-001');
+  await expect.poll(() => dubina(page)).toBe(1);
+  await natrag(page);
+  await expect(page.locator('#ov')).not.toHaveClass(/on/);
+  await expect(page.locator('#app')).toBeVisible();
+  expect(greske).toEqual([]);
+});
+
+test('kartica otvorena iz izbornika Više počinje na vrhu', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.locator('#tabbar').getByRole('button', { name: /^Više/ }).click();
+  await page.locator('#sheet').getByRole('button', { name: /^Pregledi/ }).click();
+  await expect.poll(() => dubina(page)).toBe(1);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

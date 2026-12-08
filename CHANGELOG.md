@@ -171,6 +171,16 @@
   - Zbroj u tablici na mobitelu ima ispravne naslove, a ispis kaže i odabrane filtre. Nakon odjave filtri se brišu.
   - Tekst: „Povrat predujma“, „Isplata članu“, „Zaključenje predujma“, „Povrat je upisan.“ i slično, bez „Upisao/la“.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Ispravci nakon neovisnih pregleda PR-ova #39 i #43:
+  - Poveznica s naljepnice otvorena dok je na zaslonu prijava: komad se otvori nakon prijave, a Natrag radi korak po korak.
+  - Kartica otvorena iz izbornika Više počinje na vrhu, a ne na mjestu prethodnog zaslona.
+  - Kamera se gasi i kad se skener zatvori dok se još palila.
+  - Izvještaj: odgovor koji kasni ne prepisuje noviji izvještaj.
+  - Izmjena komada dok je otvorena kartica Novo sprema upisano u listu, a ne obrazac s kartice iza njega.
+  - Greška stoji odmah ispod polja, a u retku povrata ispod cijelog retka. Nestaje i kad se promijeni drugo polje u obrascu. Oznaka koja nije u inventaru, upisana u skeneru, javlja se uz polje.
+  - Dok je list otvoren, poruke su na vrhu na svakoj širini, a dodir prolazi kroz njih do ×. Poruka je iznad trake zadužnice i kad je ona viša. Upozorenje se razlikuje od stranice i u tamnom izgledu. Gumb Poništi je velik kao ostali, ne nestaje dok druga radnja traje i ne zatvara otvoreni list.
+  - „Na servis“ poništava se samo ako komad nitko nije tražio i ako se u međuvremenu nije promijenio.
+  - Čitač zaslona čuje i prvu poruku, a greške odmah. Poruke se ne ispisuju. Na Početnoj se vide sve napomene člana uz javljeni povrat.
 - Hrvatski bez zapinjanja:
   - Nema više dvije točke iza datuma („rok 22. 12. 2026.“).
   - Imena se ne sklanjaju krivo: „Zaduženo: 3 komada · Ana Perić · rok …“ i „Izdano: … · Ana Perić“.

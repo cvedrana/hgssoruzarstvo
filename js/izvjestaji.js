@@ -39,20 +39,21 @@ function izvList(naslov, podnaslov, tijelo){
   </div>`;
 }
 
+let IZV_BROJ = 0;   // svaki pritisak na Prikaži ima svoj broj; prikazuje se samo zadnji
 async function napraviIzvjestaj(){
-  const vrsta = IZV.vrsta;
+  const vrsta = IZV.vrsta, broj = ++IZV_BROJ;
   try{
-    if(vrsta === "zaduzenja") await izvZaduzenja();
+    if(vrsta === "zaduzenja") await izvZaduzenja(broj);
     else{
       // inventar i vrijednost računaju se iz podataka u aplikaciji, pa se prvo osvježe; ako to ne uspije,
       // izvještaj piše od kada su podaci (istekla prijava vodi na prijavu)
       IZV.staro = 0;
       try{ await ucitaj(); }
       catch(e){ if(e && e.odjava) throw e; IZV.staro = ZADNJE_UCITANO; toast("Podaci se nisu osvježili. Izvještaj je od zadnjeg učitavanja.", "warn"); }
-      if(IZV.vrsta !== vrsta) return;   // u međuvremenu je odabran drugi izvještaj
+      if(IZV.vrsta !== vrsta || broj !== IZV_BROJ) return;   // u međuvremenu je odabran drugi izvještaj
       if(vrsta === "inventar") izvInventar(); else izvVrijednost();
     }
-    if(IZV.vrsta !== vrsta) return;
+    if(IZV.vrsta !== vrsta || broj !== IZV_BROJ) return;
     render();
     const e = el("izv"); if(e) e.scrollIntoView({behavior: "smooth", block: "start"});
   }catch(e){ greska(e); }
@@ -65,14 +66,14 @@ const izvStanje = () => BEZ_VEZE ? "izrađeno bez internetske veze, podaci od " 
 
 /* Tko je što imao u razdoblju: zaduženja koja su počela prije kraja razdoblja i nisu vraćena prije njegova početka.
    Skupine su po članu (ne po imenu upisanom na zaduženju), s njegovim sadašnjim imenom. */
-async function izvZaduzenja(){
+async function izvZaduzenja(broj){
   const od = val("iz_od"), doDana = val("iz_do"), clan = val("iz_clan");
   if(!od || !doDana || !datumOk(od) || !datumOk(doDana)) throw new Error("Upiši oba datuma.");
   if(od > doDana) throw new Error("Datum Od mora biti prije datuma Do.");
   Object.assign(IZV, {od, do: doDana, clan});
   const r = await sve("zaduzenja", "select=id,oprema_id,clan_id,clan_ime,status,od,rok,vrat,trajno,stanje_povrat&status=in.(AKTIVNO,VRACENO)"
     + "&od=lte." + doDana + "&or=(vrat.is.null,vrat.gte." + od + ")&order=od,oprema_id,id" + (clan ? "&clan_id=eq." + encodeURIComponent(clan) : ""));
-  if(IZV.vrsta !== "zaduzenja") return;   // u međuvremenu je odabran drugi izvještaj
+  if(IZV.vrsta !== "zaduzenja" || (broj && broj !== IZV_BROJ)) return;   // u međuvremenu je odabran drugi izvještaj ili novi zahtjev
   const poClanu = new Map();
   r.forEach(z => {
     if(!poClanu.has(z.clan_id)) poClanu.set(z.clan_id, {ime: (CL.find(c => c.id === z.clan_id) || {}).ime || z.clan_ime, a: []});

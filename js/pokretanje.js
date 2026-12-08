@@ -13,12 +13,15 @@ window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() 
 setInterval(() => { if(JA && BEZ_VEZE && navigator.onLine !== false && !document.hidden) osvjezi().catch(() => {}); }, 20000);
 window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
-  if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;
+  if(!(p.get("o") || p.get("m") || p.get("t"))) return;
   const c = p.get("t") ? "t:" + p.get("t") : p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
-  if(prvaLozinka()){ povNakon(() => { try{ localStorage.setItem(OTV_K, c); }catch(e){} }); return; }
+  // na prijavi ili dok se učitava: odredište se otvara nakon prijave
+  if(!JA || prvaLozinka()){ povNakon(() => { try{ localStorage.setItem(OTV_K, c); }catch(e){} }); return; }
   povNakon(() => otvoriOdrediste(c));
 });
 
+try{ history.scrollRestoration = "manual"; }catch(e){}
+toastHr();   // područje za poruke postoji od početka, pa čitač zaslona čuje i prvu poruku
 kosUcitaj();
 povSkladi();   // nakon ponovnog učitavanja: koraci iz prošlog učitavanja vraćaju se, aplikacija kreće s Početne
 ucitajSes();

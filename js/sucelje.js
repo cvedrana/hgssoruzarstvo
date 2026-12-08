@@ -5,18 +5,26 @@
 let TOAST_HR = null;
 /* Poruka na dnu; radnja = {t: "Poništi", f: funkcija} dodaje gumb. Čitač zaslona poruke čita sam (aria-live).
    Poruka s gumbom ne nestaje dok je na njoj pokazivač ili fokus. Vraća element poruke. */
-function toast(tekst, vrsta, trajanje, radnja){
+function toastHr(){
   if(!TOAST_HR){
     TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti";
     TOAST_HR.setAttribute("role", "status"); TOAST_HR.setAttribute("aria-live", "polite");
     document.body.appendChild(TOAST_HR);
   }
+  return TOAST_HR;
+}
+function toast(tekst, vrsta, trajanje, radnja){
+  toastHr();
   const e = document.createElement("div");
+  if(vrsta === "bad") e.setAttribute("role", "alert");   // greška se čita odmah
   e.className = "toast" + (vrsta ? " t-" + vrsta : "") + (radnja ? " s-radnjom" : "");
   const t = document.createElement("span"); t.textContent = tekst; e.appendChild(t);
   if(radnja){
     const b = document.createElement("button"); b.type = "button"; b.textContent = radnja.t;
-    b.onclick = () => { e.remove(); radnja.f(); };
+    b.onclick = () => {
+      if(RADNJA_TECE){ toast("Pričekaj, prethodna radnja još traje.", "warn", 1800); return; }   // gumb ostaje, pa se može ponoviti
+      e.remove(); radnja.f();
+    };
     e.appendChild(b);
   }
   TOAST_HR.appendChild(e);
@@ -99,22 +107,25 @@ let GRESKA_N = 0;
 function greskaPolja(polje, poruka){
   const p = typeof polje === "string" ? el(polje) : polje;
   if(!p){ toast(poruka, "warn"); return; }
-  const f = p.closest(".f") || p.parentNode;
+  const f = p.closest(".f, .pov-st") || p.parentNode;
   let g = f.querySelector(".polje-gr");
   if(!g){
     g = document.createElement("div"); g.className = "polje-gr"; g.setAttribute("role", "alert");
-    g.id = (p.id || "polje-" + (++GRESKA_N)) + "_gr"; f.appendChild(g);
+    g.id = (p.id || "polje-" + (++GRESKA_N)) + "_gr";
+    if(f.classList.contains("pov-st")) f.appendChild(g); else p.insertAdjacentElement("afterend", g);
   }
   g.textContent = poruka;
   const prije = (p.getAttribute("aria-describedby") || "").split(" ").filter(x => x && x !== g.id);
   p.setAttribute("aria-invalid", "true");
   p.setAttribute("aria-describedby", [...prije, g.id].join(" "));
+  const obrazac = p.closest(".frm, .pov-st, form") || f;
   const makni = () => {
     g.remove(); p.removeAttribute("aria-invalid");
     if(prije.length) p.setAttribute("aria-describedby", prije.join(" ")); else p.removeAttribute("aria-describedby");
-    p.removeEventListener("input", makni); p.removeEventListener("change", makni);
+    p.removeEventListener("input", makni); obrazac.removeEventListener("change", makni);
   };
-  p.addEventListener("input", makni); p.addEventListener("change", makni);
+  // poruka nestaje kad se polje ispravi, ali i kad se promijeni drugo polje u obrascu (npr. kvačica "servis više ne treba")
+  p.addEventListener("input", makni); obrazac.addEventListener("change", makni);
   p.focus();
 }
 function statusPill(i){ const [c, t] = statusPrikaz(i); return `<span class="pill ${c}">${esc(t)}</span>`; }
@@ -222,7 +233,7 @@ async function odjavaSad(){
   spremiSes(null);
   if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
-  TAB = "ploca"; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
+  TAB = "ploca"; TABS = []; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
   BL = {od: "", do: "", vrsta: "", clan: "", html: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
   zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
@@ -352,7 +363,7 @@ function render(){
   document.body.classList.toggle("prva-loz", prvaLozinka());
   if(prvaLozinka()){
     if(document.querySelector(`#view .prva-lozinka[data-za="${CSS.escape(String(JA.id))}"]`)) return;   // već prikazan istom članu: osvježavanje ne briše upisano
-    closeSheet();
+    TAB = "ploca"; closeSheet();
     el("nav").innerHTML = ""; el("tabbar").innerHTML = ""; el("probni").innerHTML = "";
     el("view").innerHTML = vPrvaLozinka();
     const p = el("n_loz1"); if(p) p.focus();
