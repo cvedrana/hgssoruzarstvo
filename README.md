@@ -23,7 +23,7 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 - **Karta stanice** u mjerilu, **naljepnice s QR kodom** za opremu i police, skeniranje.
 - **Obavijesti na mobitel**, rad bez signala i ikona na početnom zaslonu.
 - **Tamni izgled**, a za jako sunce svijetli, s jačim kontrastom. Bira se u izborniku.
-- **Vrijednost opreme i dnevnik** svih promjena, za oružara i pročelnika.
+- **Vrijednost opreme i dnevnik** svih promjena, za oružara i pročelnika. Uz svaki komad dobavljač, broj računa i narudžbe i otpis kroz zadani broj godina, a otpis se računa za bilo koje razdoblje.
 - **Izvještaji za ispis i PDF:** zaduženja u razdoblju, inventar i vrijednost opreme, na A4.
 
 ## Tko što smije
@@ -65,7 +65,7 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Jedan komad može biti izdan samo jednoj osobi. Kad se izda, ostali zahtjevi za njega sami se odbijaju.
 - Komad koji je dio kompleta ne zadužuje se zasebno. Kad se komplet preseli, sadržaj ide s njim.
 - Povrat zaprima oružar. Član ga ne može sam upisati.
-- Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje. Sigurnosna oprema iz karantene, s pregleda ili sa servisa vraća se u uporabu samo ispravnim pregledom koji nije stariji od prijave ili servisa. Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu.
+- Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje. Sigurnosna oprema iz karantene ili s pregleda vraća se u uporabu samo ispravnim pregledom koji nije stariji od izlaska iz uporabe, prijave ni servisa; sa servisa se vraća upisom servisa pa pregledom. Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu, a iz rashodovanog kompleta ona ide u karantenu. Rashod je konačan.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a ulogu, e-poštu i lozinku oružara samo pročelnik ili taj oružar.

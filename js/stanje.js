@@ -38,7 +38,8 @@ function mapirajOpremu(o){
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
-    pregledOd: o.pregled_od || null, prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
+    dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
+    pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
     rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
     sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
 }
@@ -165,8 +166,15 @@ async function radnja(posao, poruka, ostaviList){
    Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
 const rashod = it => it.rokRashoda || null;
 const sljPregled = it => it.sljPregl || null;
-/* Skupni pregled: sigurnosna oprema osim one u karanteni, koja se pregledava zasebno, na svojoj kartici. */
-const zaSkupniPregled = it => it.psa && it.status !== "KARANTENA";
+/* Skupni pregled: sigurnosna oprema osim rashodovane i one u karanteni, koja se pregledava zasebno, na svojoj kartici.
+   "Označi sve" i skupina jednakih komada uzimaju samo ono što je u oružarstvu; zadužen komad ili onaj u akciji
+   ili na servisu nije pred oružarom, pa se označava samo pojedinačno. */
+const zaSkupniPregled = it => it.psa && !["KARANTENA", "NA SERVISU", "RASHODOVANO"].includes(it.status);
+const uOruzarstvu = it => it.status === "NA STANJU" || it.status === "NA PREGLEDU";
+/* "a", "a i b", "a, b i c" */
+const nabroji = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " i " + a[a.length - 1];
+/* Zašto komad nije u oružarstvu: "zaduženo, Ana Članica", "u akciji", "na servisu". */
+const gdjeJe = i => i.status === "ZADUŽENO" && S.vani[i.id] ? "zaduženo, " + S.vani[i.id].clan : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
 function psaStanje(it){
   if(!it.psa) return null;
   const r = rashod(it);
@@ -210,10 +218,9 @@ const expAlerts = () => S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).filte
 const quarantine = () => S.items.filter(i => i.status === "KARANTENA");
 /* Zadnja prijava oštećenja, npr. "28. 11., Marko Horvat: udar kamena". */
 /* Zadnja prijava za komad u karanteni (iz pogleda oprema_stanje): "5. 12. 2026., Ana: Udar kamena". */
-const prijavaTekst = i => { const p = i && i.prijava; return p ? [fmt(p.datum), p.prijavio].filter(Boolean).join(", ") + ": " + p.opis : ""; };
-/* Sigurnosna oprema u kompletu iz karantene koja još nema ispravan pregled od karantene nadalje. */
-const nepregledaniSadrzaj = k => k.status !== "KARANTENA" ? [] : (DJECA[k.id] || []).filter(x => x.psa && x.status !== "RASHODOVANO"
-  && !(x.zadnjiPregled && (!k.pregledOd || x.zadnjiPregled >= k.pregledOd)));
+const prijavaTekst = i => { const p = i && i.prijava; return p ? [fmt(p.datum), p.prijavio].filter(Boolean).join(", ") + ": " + String(p.opis).replace(/\.+$/, "") : ""; };
+/* Sigurnosna oprema u kompletu izvan uporabe koja još nema ispravan pregled od prijave nadalje: popis iz baze (pogled oprema_stanje). */
+const nepregledaniSadrzaj = k => (k.nepregledano ? k.nepregledano.split(", ") : []).map(byId).filter(Boolean);
 const NEDOSTUPNO = ["KARANTENA", "NA PREGLEDU", "NA SERVISU"];
 const zonaOd = id => ZONE.find(z => z.id === id);
 const mjOd = id => id ? MJ.find(m => m.id === id) : null;
@@ -296,12 +303,22 @@ function spremnost(){
   return {ima: z0.length > 0 && it.length > 0, n: it.length, kompleti: kompleti.length, prob, upoz, zadnja};
 }
 
-/* Procjena sadašnje vrijednosti: ravnomjerni otpis kroz zadani broj godina od nabave. */
-function sadVrijednost(i){
-  const g = Number(POST.amortizacija_godina) || 5, od = i.nabava || i.datProiz || i.prvaUp;
+/* Procjena vrijednosti: ravnomjerni otpis od datuma nabave (ili proizvodnje) kroz broj godina zadan za komad,
+   inače za svu opremu (postavke). Prije nabave komad ne vrijedi ništa; bez datuma vodi se po nabavnoj cijeni. */
+const otpisGodina = i => i.otpisGod || Number(POST.amortizacija_godina) || 5;
+const datumNabave = i => i.nabava || i.datProiz || i.prvaUp || null;
+function vrijednostNaDan(i, dan){
   if(!i.vrijednost) return 0;
+  const od = datumNabave(i);
   if(!od) return i.vrijednost;
-  const god = days(TODAY, d(od)) / 365.25;
-  return Math.max(0, i.vrijednost * (1 - god / g));
+  if(d(od) > dan) return 0;
+  return Math.max(0, i.vrijednost * (1 - days(dan, d(od)) / 365.25 / otpisGodina(i)));
+}
+const sadVrijednost = i => vrijednostNaDan(i, TODAY);
+/* Otpis u razdoblju od-do (ISO datumi): vrijednost na početku, nabavljeno u razdoblju, otpis i vrijednost na kraju. */
+function otpisURazdoblju(i, od, doDana){
+  const nab = datumNabave(i), kupljeno = nab && nab >= od && nab <= doDana ? i.vrijednost : 0;
+  const pocetak = kupljeno ? 0 : vrijednostNaDan(i, d(od)), kraj = vrijednostNaDan(i, d(doDana));
+  return {pocetak, kupljeno, kraj, otpis: Math.max(0, pocetak + kupljeno - kraj)};
 }
 const eur = x => Math.round(x).toLocaleString("hr-HR") + " €";

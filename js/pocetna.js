@@ -162,19 +162,19 @@ function posloviOruzara(){
   const kar = quarantine();
   if(kar.length) P.push({hitno: 1, ik: "pregled", vrsta: "Karantena",
     naslov: kar.length === 1 ? kar[0].naziv : brojRijec(kar.length, "komad", "komada", "komada") + " u karanteni",
-    opis: kar.length === 1 ? (kar[0].prijava ? prijavaTekst(kar[0]) : "Ne izdaje se dok ga ne pregledaš ili rashoduješ.")
+    opis: kar.length === 1 ? (kar[0].prijava ? prijavaTekst(kar[0]) : "Ne izdaje se do pregleda ili rashoda.")
       : "Ne izdaju se dok ih ne pregledaš ili rashoduješ.",
     stavke: kar.length > 1 ? kar.map(i => ({t: i.naziv + (i.prijava ? ": " + i.prijava.opis : ""), klik: "openItem(" + js(i.id) + ")"})) : [],
-    gumbi: kar.length === 1 ? `<button class="btn sm" onclick="openItem(${js(kar[0].id)})">Pregledaj</button>` : `<button class="btn sm" onclick="go('pregledi')">Pregledi</button>`});
+    gumbi: kar.length === 1 ? `<button class="btn sm" onclick="openItem(${js(kar[0].id)})">Pregledaj</button>` : `<button class="btn sm" onclick="naPreglede()">Pregledi</button>`});
   const sig = psaAlerts().filter(x => x.s.k === "bad" && x.i.status !== "KARANTENA").map(x => x.i);
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
     opis: "Ne mogu na zadužnicu dok ih ne pregledaš ili rashoduješ.", stavke: sig.map(i => ({t: i.naziv, klik: "openItem(" + js(i.id) + ")"})),
-    gumbi: `<button class="btn sm" onclick="go('pregledi')">Upiši preglede</button>`});
+    gumbi: `<button class="btn sm" onclick="naPreglede('hitno')">Upiši preglede</button>`});
   const srv = servisAlerts(), srvIst = srv.filter(x => x.s.k === "bad").length;
   if(srv.length) P.push({hitno: srvIst ? 1 : 0, ik: "pregled", vrsta: "Servis",
     naslov: srvIst ? "Servis je istekao za " + brojRijec(srvIst, "komad", "komada", "komada") : brojRijec(srv.length, "komad", "komada", "komada") + " uskoro na servis",
     opis: "Kad rok servisa prođe, oprema se ne izdaje.", stavke: srv.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
-    gumbi: `<button class="btn sm${srvIst ? "" : " alt"}" onclick="go('pregledi')">Pregledi i servis</button>`});
+    gumbi: `<button class="btn sm${srvIst ? "" : " alt"}" onclick="naPreglede()">Pregledi i servis</button>`});
   const z0n = new Set(sp.prob.map(x => x.n)), rok = expAlerts().filter(x => !z0n.has(x.r.naziv) && x.n <= PRAG.rok_dana);
   if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
@@ -196,7 +196,7 @@ function posloviOruzara(){
   const usk = psaAlerts().filter(x => x.s.k === "warn");
   if(usk.length) P.push({ik: "pregled", vrsta: "Pregledi uskoro", naslov: brojRijec(usk.length, "komad", "komada", "komada") + " uskoro na pregled",
     stavke: usk.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
-    gumbi: `<button class="btn sm alt" onclick="go('pregledi')">Pregledi</button>`});
+    gumbi: `<button class="btn sm alt" onclick="naPreglede()">Pregledi</button>`});
   return P.sort((x, y) => (y.hitno || 0) - (x.hitno || 0));
 }
 function vPlocaOruzar(){

@@ -17,7 +17,7 @@ async function premale(page) {
   });
 }
 
-for (const [ime, kartica] of [['Početna', null], ['Oprema', 'Oprema']]) {
+for (const [ime, kartica] of [['Početna', null], ['Oprema', 'Oprema'], ['Pregledi', 'Pregledi']]) {
   test(`oružar na mobitelu: na kartici ${ime} sve se može dodirnuti rukavicom`, async ({ page }) => {
     await prijavi(page, 'oruzar@test.hr');
     if (kartica) await otvori(page, kartica);

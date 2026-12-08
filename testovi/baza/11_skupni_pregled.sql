@@ -59,3 +59,12 @@ select t.greska($$ select public.upisi_preglede(array['ZB-UZE-002', 'ZB-UZE-001'
 reset role;
 select set_config('request.jwt.claims', '{}', true);
 select t.ok((select status = 'KARANTENA' from public.oprema where id = 'ZB-UZE-001'), 'komad iz odbijenog skupnog upisa ostaje u karanteni');
+
+-- Rashodovan komad ne vraća se skupnim pregledom (npr. "za servis" dok je obrazac bio otvoren).
+select t.kao('oruzar@test.hr');
+select public.postavi_status('ZB-UZE-002', 'RASHODOVANO');
+select t.greska($$ select public.upisi_preglede(array['ZB-KAC-001', 'ZB-UZE-002'], public.danas(), '', 'ZA SERVIS') $$,
+  'rashodovan', 'rashodovan komad ruši skupni upis');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+select t.ok((select status = 'RASHODOVANO' from public.oprema where id = 'ZB-UZE-002'), 'rashodovan komad ostaje rashodovan');

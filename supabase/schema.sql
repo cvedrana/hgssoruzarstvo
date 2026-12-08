@@ -156,6 +156,13 @@ alter table public.oprema add column if not exists nabava    date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
 -- Sljedeći servis prema uputama proizvođača (sprave, nosila, AED, kompresor). Kad prođe, oprema se ne izdaje.
 alter table public.oprema add column if not exists servis_do date;
+-- Nabava po komadu (za inventuru i izvještaj udruge) i otpis kroz koliko godina; prazno znači kao za svu opremu (postavke).
+alter table public.oprema add column if not exists dobavljac    text not null default '';
+alter table public.oprema add column if not exists racun        text not null default '';
+alter table public.oprema add column if not exists narudzba     text not null default '';
+alter table public.oprema add column if not exists otpis_godina int;
+alter table public.oprema drop constraint if exists oprema_otpis_godina_raspon;
+alter table public.oprema add constraint oprema_otpis_godina_raspon check (otpis_godina is null or otpis_godina between 1 and 50);
 -- Kada je komad ušao u sadašnji status. Postavlja ga samo baza (okidač oprema_prije).
 alter table public.oprema add column if not exists status_od timestamptz;
 
@@ -350,20 +357,23 @@ begin
   return null;
 end $$;
 
--- Od kojeg datuma mora biti pregled koji komad iz karantene, s pregleda ili sa servisa vraća u uporabu:
--- najkasniji datum prijave ili servisa upisanih otkad je komad u sadašnjem statusu, inače dan kad je u njega ušao.
--- Stariji pregled (npr. upis s papira) ostaje u povijesti, ali komad ne vraća u uporabu.
+-- Od kojeg datuma mora biti pregled koji komad iz karantene ili s pregleda vraća u uporabu: ne prije dana kad je
+-- komad izašao iz uporabe (status_od; kretanje između karantene, servisa i pregleda ga ne pomiče) ni prije najkasnijeg
+-- datuma prijave ili servisa upisanih od tada. Stariji pregled (npr. upis s papira) ostaje u povijesti, ali ne vraća.
 create or replace function public.pregled_od(o public.oprema) returns date
 language sql stable set search_path = public as $$
-  select coalesce((select max(d.datum) from public.dogadaji d where d.oprema_id = o.id and d.upisano >= o.status_od),
-                  (o.status_od at time zone 'Europe/Zagreb')::date)
+  select greatest((o.status_od at time zone 'Europe/Zagreb')::date,
+                  (select max(d.datum) from public.dogadaji d where d.oprema_id = o.id and d.upisano >= o.status_od))
 $$;
 
--- Sigurnosna oprema u kompletu koja nema ispravan pregled upisan nakon što je komplet ušao u karantenu.
+-- Sigurnosna oprema u kompletu koja nema ispravan pregled upisan nakon što je komplet izašao iz uporabe zbog prijave
+-- (karantena, i ako je poslije otišao na servis ili pregled). Nakon običnog servisa torbe sadržaj se ne traži.
 create or replace function public.nepregledani_sadrzaj(o public.oprema) returns text
 language sql stable set search_path = public as $$
   select string_agg(d.id, ', ' order by d.id) from public.oprema d
    where d.komplet = o.id and d.psa and d.status <> 'RASHODOVANO'
+     and (o.status = 'KARANTENA' or exists (select 1 from public.dogadaji x where x.oprema_id = o.id and x.vrsta = 'DOGADAJ'
+                                             and x.upisano >= coalesce(o.status_od, '-infinity'::timestamptz)))
      and not exists (select 1 from public.pregledi p
                       where p.oprema_id = d.id and p.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
                         and p.datum >= coalesce(public.pregled_od(o), '-infinity'::date)
@@ -472,7 +482,8 @@ create trigger clanovi_poslije after update on public.clanovi
 create or replace function public.oprema_prije() returns trigger
 language plpgsql as $$
 declare kroz_funkciju boolean := coalesce(current_setting('oruzarna.rpc', true), '') = '1';
-        k public.oprema; v_zona text;
+        k public.oprema; v_zona text; v_ks text;
+        izvan text[] := array['KARANTENA', 'NA PREGLEDU', 'NA SERVISU'];   -- izvan uporabe dok se ne pregleda
 begin
   new.id := upper(trim(new.id));
   if tg_op = 'INSERT' then
@@ -482,9 +493,25 @@ begin
     if new.status is distinct from old.status and not kroz_funkciju then
       raise exception 'Status se mijenja kroz zaduženje, povrat, pregled ili karantenu.';
     end if;
+    if old.status = 'RASHODOVANO' and new.status is distinct from old.status then
+      raise exception '% je rashodovan i ne vraća se u uporabu.', old.id;
+    end if;
+    if old.psa and not new.psa and old.status = any(izvan) then
+      raise exception 'Komad u karanteni, na pregledu ili na servisu ostaje sigurnosna oprema dok se ne pregleda.';
+    end if;
+    -- iz kompleta koji je izvan uporabe sigurnosna oprema ne izlazi bez pregleda
+    if old.komplet is not null and new.komplet is distinct from old.komplet and old.psa then
+      select status into v_ks from public.oprema where id = old.komplet;
+      if v_ks = any(izvan) then
+        raise exception 'Komplet % nije u uporabi. Komad iz njega izdvoji kad se komplet pregleda.', old.komplet;
+      end if;
+    end if;
   end if;
+  -- vrijeme ulaska u status; kretanje između karantene, servisa i pregleda ga ne pomiče, da se rok za pregled ne olabavi
   if tg_op = 'INSERT' then new.status_od := now();
-  elsif new.status is distinct from old.status then new.status_od := now();
+  elsif new.status is distinct from old.status then
+    new.status_od := case when old.status = any(izvan) and new.status = any(izvan) and old.status_od is not null
+                          then old.status_od else now() end;
   elsif not kroz_funkciju then new.status_od := old.status_od;
   end if;
   if not new.psa then new.vijek := 0; end if;
@@ -517,6 +544,14 @@ language plpgsql as $$
 begin
   if new.zona is distinct from old.zona or new.mjesto_id is distinct from old.mjesto_id then
     update public.oprema set zona = new.zona, mjesto_id = new.mjesto_id where komplet = new.id;
+  end if;
+  -- Komplet rashodovan iz karantene: sigurnosna oprema iz njega prije ponovne uporabe ide na pregled (karantena).
+  if old.status = 'KARANTENA' and new.status = 'RASHODOVANO' then
+    perform set_config('oruzarna.rpc', '1', true);
+    insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
+    select d.id, public.danas(), 'Komplet ' || new.id || ' rashodovan je iz karantene.', 'Karantena do pregleda.', coalesce(public.moje_ime(), '')
+      from public.oprema d where d.komplet = new.id and d.psa and d.status not in ('RASHODOVANO', 'KARANTENA');
+    update public.oprema set status = 'KARANTENA' where komplet = new.id and psa and status not in ('RASHODOVANO', 'KARANTENA');
   end if;
   return null;
 end $$;
@@ -555,7 +590,8 @@ end $$;
 drop view if exists public.oprema_stanje;
 create view public.oprema_stanje with (security_invoker = true) as
 select o.*, p.datum as zadnji_pregled, p.pregledao,
-       case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.pregled_od(o) end as pregled_od,
+       case when o.status in ('KARANTENA', 'NA PREGLEDU') then public.pregled_od(o) end as pregled_od,
+       case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.nepregledani_sadrzaj(o) end as nepregledano,
        d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko
 from public.oprema o
 left join lateral (
@@ -697,6 +733,7 @@ begin
   select * into o from public.oprema where id = p_oprema for update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if not o.psa then raise exception 'Pregled se vodi samo za sigurnosnu opremu.'; end if;
+  if o.status = 'RASHODOVANO' then raise exception '% je rashodovan.', o.id; end if;
   if p_datum is null or p_datum > public.danas() then
     raise exception 'Datum pregleda ne može biti u budućnosti.';
   end if;
@@ -719,7 +756,7 @@ begin
     update public.zaduzenja set status = 'ODBIJENO', odlucio = public.moje_ime(),
            odluceno = now(), razlog = 'Oprema povučena nakon pregleda.'
      where oprema_id = o.id and status = 'ZAHTJEV';
-  elsif o.status in ('NA PREGLEDU', 'KARANTENA', 'NA SERVISU') and p_datum >= coalesce(public.pregled_od(o), '-infinity'::date) then
+  elsif o.status in ('NA PREGLEDU', 'KARANTENA') and p_datum >= coalesce(public.pregled_od(o), '-infinity'::date) then
     -- ispravan pregled vraća komad u uporabu; komplet tek kad je pregledana i sigurnosna oprema u njemu
     v_nep := public.nepregledani_sadrzaj(o);
     if v_nep is not null then
@@ -747,7 +784,11 @@ begin
   perform 1 from public.oprema where id = any(p_oprema) for update;
   select string_agg(id, ', ' order by id) into v_kar from public.oprema where id = any(p_oprema) and status = 'KARANTENA';
   if v_kar is not null then
-    raise exception 'U karanteni: %. Takav komad pregledaj zasebno, na njegovoj kartici.', v_kar;
+    raise exception 'U karanteni: %. Komad iz karantene pregledava se samo na svojoj kartici.', v_kar;
+  end if;
+  select string_agg(id, ', ' order by id) into v_kar from public.oprema where id = any(p_oprema) and status = 'NA SERVISU';
+  if v_kar is not null then
+    raise exception 'Na servisu: %. Kad se vrati, upiši servis, pa pregled.', v_kar;
   end if;
   foreach v in array p_oprema loop
     perform public.upisi_pregled(v, p_datum, p_pregledao, p_nalaz, p_napomena);
@@ -769,8 +810,7 @@ begin
   values (o.id, coalesce(p_datum, public.danas()), trim(p_opis), 'Karantena do pregleda.', public.moje_ime());
   if o.status <> 'RASHODOVANO' then
     perform set_config('oruzarna.rpc', '1', true);
-    update public.oprema set status = 'KARANTENA', status_od = case when o.status = 'KARANTENA' then o.status_od else now() end
-     where id = o.id;
+    update public.oprema set status = 'KARANTENA' where id = o.id;
     update public.zaduzenja set status = 'VRACENO', vrat = public.danas(),
            zaprimio = public.moje_ime(), stanje_povrat = 'PRIJAVLJEN DOGAĐAJ'
      where oprema_id = o.id and status = 'AKTIVNO';
@@ -794,8 +834,13 @@ begin
   if o.psa and o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') and p_status in ('NA STANJU', 'U AKCIJI') then
     raise exception 'Sigurnosna oprema vraća se u uporabu ispravnim pregledom. Upiši pregled.';
   end if;
+  -- Iz karantene sigurnosna oprema izlazi samo pregledom na svojoj kartici (nalaz šalje na servis ili vraća u uporabu)
+  -- ili rashodom, ne ručnom promjenom statusa (npr. na pregled, pa skupnim pregledom natrag).
+  if o.psa and o.status = 'KARANTENA' and p_status not in ('KARANTENA', 'RASHODOVANO') then
+    raise exception 'Sigurnosna oprema iz karantene izlazi pregledom na svojoj kartici ili rashodom.';
+  end if;
   -- Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu.
-  if o.status = 'KARANTENA' and p_status in ('NA STANJU', 'U AKCIJI') then
+  if o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') and p_status in ('NA STANJU', 'U AKCIJI') then
     v_nep := public.nepregledani_sadrzaj(o);
     if v_nep is not null then
       raise exception 'Komplet se vraća u uporabu tek kad pregledaš sigurnosnu opremu u njemu: %.', v_nep;
@@ -805,7 +850,7 @@ begin
   update public.oprema set status = p_status where id = o.id;
   if p_status = 'KARANTENA' and o.status <> 'KARANTENA' then
     insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
-    values (o.id, public.danas(), 'Oružar je komad izdvojio u karantenu.', 'Karantena do pregleda.', public.moje_ime());
+    values (o.id, public.danas(), 'Ručno izdvojeno u karantenu.', 'Karantena do pregleda.', public.moje_ime());
   end if;
   if p_status <> 'NA STANJU' then
     update public.zaduzenja set status = 'ODBIJENO', odlucio = public.moje_ime(),
@@ -1212,17 +1257,24 @@ begin
   -- prvo kompleti i samostalni komadi, zatim sadržaj kompleta
   for n in 0..1 loop
     insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
-                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do)
+                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do,
+                               dobavljac, racun, narudzba, otpis_godina)
     select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
            r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
            coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
-           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do
+           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do,
+           coalesce(trim(r.dobavljac), ''), coalesce(trim(r.racun), ''), coalesce(trim(r.narudzba), ''), r.otpis_godina
       from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
            zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
-           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date)
+           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date,
+           dobavljac text, racun text, narudzba text, otpis_godina int)
      where (nullif(r.komplet, '') is not null) = (n = 1);
   end loop;
 
+  if exists (select 1 from jsonb_to_recordset(coalesce(p_pregledi, '[]'::jsonb)) as r(oprema_id text)
+              where upper(trim(r.oprema_id)) not in (select upper(trim(x.id)) from jsonb_to_recordset(p_komadi) as x(id text))) then
+    raise exception 'Pri unosu se pregled upisuje samo za opremu iz tog unosa.';
+  end if;
   insert into public.pregledi (oprema_id, datum, pregledao, nalaz, napomena)
   select upper(trim(r.oprema_id)), r.datum, coalesce(nullif(trim(r.pregledao), ''), public.moje_ime()),
          coalesce(r.nalaz, 'ISPRAVNO'), coalesce(r.napomena, '')
@@ -1238,6 +1290,20 @@ begin
     if not found then raise exception 'Zahtjev za nabavu nije pronađen.'; end if;
   end if;
   return jsonb_array_length(p_komadi);
+end $$;
+
+-- Komadi koji su bili izvan uporabe prije stupca status_od dobivaju vrijeme ulaska iz zadnje prijave ili dnevnika,
+-- inače sada. Bez toga bi ih vraćao i stari pregled. Mijenja samo prazna polja, pa se smije pokretati ponovno.
+do $$
+begin
+  perform set_config('oruzarna.rpc', '1', true);
+  update public.oprema o set status_od = coalesce(
+      case when o.status = 'KARANTENA' then (select max(d.upisano) from public.dogadaji d where d.oprema_id = o.id and d.vrsta = 'DOGADAJ') end,
+      (select max(n.kad) from public.dnevnik n where n.tablica = 'oprema' and n.redak = o.id and n.novo->>'status' = o.status
+          and (n.staro is null or n.staro->>'status' is distinct from o.status)),
+      now())
+   where o.status_od is null and o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU');
+  perform set_config('oruzarna.rpc', '', true);
 end $$;
 
 -- ---------- prava pristupa (RLS) ----------
@@ -1270,9 +1336,12 @@ begin
     execute format('drop policy if exists citanje on public.%I', t);
     execute format('create policy citanje on public.%I for select to authenticated using (public.ja() is not null)', t);
     execute format('drop policy if exists unos on public.%I', t);
-    execute format('create policy unos on public.%I for insert to authenticated with check (public.je_oruzar())', t);
     execute format('drop policy if exists izmjena on public.%I', t);
-    execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
+    -- povijest pregleda i prijava piše samo baza, kroz funkcije; aplikacija je samo čita
+    if t not in ('pregledi', 'dogadaji') then
+      execute format('create policy unos on public.%I for insert to authenticated with check (public.je_oruzar())', t);
+      execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
+    end if;
   end loop;
   -- potrošno, rokovi, mjesta i fotografije smiju se i brisati; oprema se nikad ne briše, nego rashoduje
   foreach t in array array['potrosno','rokovi','mjesta','fotografije'] loop
@@ -1641,8 +1710,9 @@ end $$;
 -- ali ovdje se ta prava oduzimaju, pa vrijedi samo ono što je ispod izrijekom dodijeljeno.
 revoke all on all tables in schema public from anon, authenticated;
 grant usage on schema public to authenticated;
-grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema,
-      public.pregledi, public.dogadaji, public.postavke to authenticated;
+grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema, public.postavke to authenticated;
+revoke insert, update, delete on public.pregledi, public.dogadaji from authenticated;
+grant select on public.pregledi, public.dogadaji to authenticated;
 grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije to authenticated;
 grant select, insert, update on public.nabava_plan to authenticated;
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
@@ -1676,7 +1746,9 @@ begin
           coalesce(public.moje_ime(), ''));
   if o.status = 'NA SERVISU' then
     perform set_config('oruzarna.rpc', '1', true);
-    update public.oprema set status = case when o.psa then 'NA PREGLEDU' else 'NA STANJU' end where id = o.id;
+    -- sigurnosna oprema i komplet s nepregledanom sigurnosnom opremom nakon servisa čekaju pregled
+    update public.oprema set status = case when o.psa or public.nepregledani_sadrzaj(o) is not null then 'NA PREGLEDU' else 'NA STANJU' end
+     where id = o.id;
   end if;
 end $$;
 
@@ -1687,7 +1759,7 @@ grant execute on function
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
   public.upisi_pregled(text, date, text, text, text, date, int), public.upisi_preglede(text[], date, text, text, text),
-  public.pregled_od(public.oprema),
+  public.pregled_od(public.oprema), public.nepregledani_sadrzaj(public.oprema),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
@@ -1766,7 +1838,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261215'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261218'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

@@ -49,13 +49,30 @@
   - U svijetlom izgledu sitni tekst, oznake stanja (trokutići, točke na karti i u povijesti pregleda) i obrub fokusa tamniji su, da se vide na suncu.
   - Izbor izgleda stane i na uski mobitel, a izbornik pri izboru više ne skače na vrh.
   - Na iPhoneu s početnog zaslona sat i baterija vide se i u svijetlom izgledu.
-- Promjena lozinke, drugi krug ispravaka nakon neovisnog pregleda:
-  - Nakon odjave sljedeći član više ne vidi obrazac prethodnog, ni njegovu adresu ni upisanu lozinku.
-  - Promjena lozinke u izborniku ima svoja polja, pa ne smeta obrascu za prvu lozinku.
-  - Istekla prijava više ne daje englesku poruku, nego vodi na prijavu. Preslaba, procurjela ili prečesto mijenjana lozinka imaju jasnu poruku na hrvatskom.
-  - Dvostruki Enter ili dodir ne šalju lozinku dvaput. Traka zadužnice skrivena je dok je otvoren obrazac za prvu lozinku.
-  - Oznaka početne lozinke briše se samo kad je postavljena, a ako baza zakaže, pokušava se još jednom.
-  - Svoju lozinku oružar mijenja u izborniku, ne u obrascu člana. Tako ga promjena ne odjavljuje i ne prihvaća dosadašnju lozinku.
+- Skupni pregled, ispravci nakon neovisnog pregleda:
+  - Zadužen komad, kao i onaj u akciji ili na servisu, na Pregledima pokazuje gdje je (npr. „zaduženo, Ana“). „Označi sve u oružarstvu“ i skupina jednakih komada ga preskaču, a obrazac upozorava ako je označen pojedinačno.
+  - Rashodovan komad ne vraća se skupnim pregledom. Sigurnosna oprema iz karantene izlazi samo pregledom na svojoj kartici ili rashodom.
+  - Svaki filtar ima svoju poruku kad je prazan, a Početna vodi ravno na hitne preglede.
+  - Promjena filtra i odjava brišu označeno, a gumb za upis uvijek je na istom mjestu.
+  - Isti popis ne može se poslati dvaput dok se podaci osvježavaju. Ako se popis u međuvremenu promijenio, obrazac se osvježi i ništa se ne sprema.
+  - Za rashod svih označenih gumb je crven („Rashoduj 3 komada“), a upozorenje kaže što se događa sa zaduženim komadom.
+  - Kvačice su veće, za dodir rukavicom, a fokus tipkovnice ostaje na istom mjestu.
+- Karantena, drugi krug ispravaka nakon neovisnog pregleda:
+  - Sigurnosna oprema iz kompleta u karanteni ne može se izdvojiti iz njega bez pregleda. Ne može se ni prebaciti u „ostalu opremu“ dok je u karanteni, na pregledu ili na servisu.
+  - Rashod je konačan.
+  - Kad se komplet rashoduje iz karantene, sigurnosna oprema iz njega ide u karantenu.
+  - Pregled više ne vraća komad sa servisa. Sa servisa se vraća upisom servisa, a sigurnosna oprema zatim pregledom. Skupni pregled ne uzima komad na servisu.
+  - Komplet se ni preko servisa ni preko pregleda ne vraća dok mu sigurnosna oprema nije pregledana.
+  - Rok za pregled računa se od dana kad je komad izašao iz uporabe. Kasnija prijava starijeg pada ili stariji datum servisa ga ne pomiču unatrag.
+  - Komadi koji su već bili u karanteni, na pregledu ili na servisu dobili su vrijeme ulaska iz zadnje prijave ili dnevnika.
+  - Povijest pregleda i prijava piše samo baza. Aplikacija je samo čita, a unos opreme upisuje prvi pregled samo za novu opremu.
+  - Kartica kompleta pokazuje sadržaj koji baza još traži na pregled.
+  - Tekstovi: bez dvostrukih točaka, a „Ručno izdvojeno u karantenu“ umjesto „Oružar je komad izdvojio“.
+- Vrijednost i nabava po komadu:
+  - Uz komad se upisuju dobavljač (s prijedlozima već upisanih), broj računa i broj narudžbe. Upisuje se i otpis kroz koliko godina, ako je drukčiji nego za svu opremu, npr. za AED.
+  - Kartica komada pokazuje dobavljača, račun i narudžbu, a uz procjenu vrijednosti i rok otpisa.
+  - Na kartici Vrijednost dodano je „Otpis u razdoblju“ za bilo koje razdoblje: vrijednost na početku, nabavljeno, otpis i vrijednost na kraju, po kategorijama.
+  - Izvoz vrijednosti sadrži nova polja i odabrano razdoblje. Predložak, izvoz i uvoz iz tablice imaju nove stupce.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
