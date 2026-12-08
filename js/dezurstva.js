@@ -10,7 +10,7 @@ function dzPopis(){
   return BLAG.dez.filter(d => String(d.datum).startsWith(g) && (!DZ.status || (DZ.status === "placeno") === !!d.placeno));
 }
 function vDezurstva(){
-  if(BLAG.greska) return `<div class="card"><h2>Dežurstva</h2>
+  if(BLAG.greskaDz) return `<div class="card"><h2>Dežurstva</h2>
     <div class="note w">Dežurstva se nisu učitala. Provjeri vezu ili javi oružaru da baza možda treba ažuriranje.</div>
     <div class="acts"><button class="btn alt" onclick="rucnoOsvjezi()">Pokušaj ponovno</button></div></div>`;
   const red = dzPopis(), g = String(DZ.godina || TODAY.getFullYear());
@@ -69,7 +69,8 @@ function dzForm(id){
     </div>`);
 }
 function dzSpremi(id){
-  const tr = brojIzCsv(val("dz_tr")), pl = !!(el("dz_pl") && el("dz_pl").checked);
+  // isti upis iznosa kao u blagajni: "0.500" i "12,5,3" se odbijaju; prazno je 0 €
+  const c = val("dz_tr") ? iznosUCentima(val("dz_tr"), true) : 0, tr = isNaN(c) ? NaN : c / 100, pl = !!(el("dz_pl") && el("dz_pl").checked);
   const p = {datum: val("dz_dat"), naziv: val("dz_naz"), sudionici: val("dz_sud"), napomena: val("dz_nap"), placeno: pl,
     placeno_dana: pl ? (val("dz_pld") || null) : null, trosak: isFinite(tr) ? Math.round(tr * 100) / 100 : NaN};
   if(!p.datum){ greskaPolja("dz_dat", "Upiši datum dežurstva."); return; }

@@ -22,7 +22,7 @@ let ROBA = {art: [], zal: {}, izd: [], zah: []}, MOJE_VEL = {};
 /* Plan nabave: oprema koju treba kupiti. UNOS_PLAN je stavka plana koja se upravo upisuje u inventar. */
 let PLAN = [], UNOS_PLAN = null;
 /* Blagajna i dežurstva (samo uz pravo na blagajnu): upisi knjige, popisi gotovine, dežurstva i imena članova. */
-let BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greska: false};
+let BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};
 const smijeBlagajnu = () => !!JA && !KAO_CLAN && (JA.uloga === "procelnik" || !!JA.blagajna);
 let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
 let IDX = new Map(), DJECA = {};
@@ -112,8 +112,8 @@ async function dohvatiPodatke(){
 function primijeniPodatke(d){
   const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, bl} = d;
   // greska: knjiga se nije učitala (npr. starija baza), pa se ne nudi upis početnog stanja
-  BLAG = bl ? {stavke: bl[0] || [], popisi: bl[1] || [], dez: bl[2] || [], clanovi: bl[3] || null, greska: bl[0] === null || bl[2] === null}
-            : {stavke: [], popisi: [], dez: [], clanovi: null, greska: false};
+  BLAG = bl ? {stavke: bl[0] || [], popisi: bl[1] || [], dez: bl[2] || [], clanovi: bl[3] || null, greskaBl: bl[0] === null, greskaDz: bl[2] === null}
+            : {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};
   SLIKE_Z = {};
   (slz || []).forEach(x => { (SLIKE_Z[x.zaduznica] = SLIKE_Z[x.zaduznica] || []).push({id: x.id, put: x.put, vrsta: x.vrsta, dodano: x.dodano}); });
   PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",

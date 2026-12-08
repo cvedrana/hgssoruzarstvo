@@ -291,6 +291,8 @@ create table if not exists public.dnevnik (
 -- ---------- blagajna i dežurstva (tablice) ----------
 -- Blagajnu i dežurstva vodi pročelnik i član kojemu pročelnik da to pravo (npr. blagajnik).
 alter table public.clanovi add column if not exists blagajna boolean not null default false;
+-- smije_blagajnu() ispod čita i oznaku početne lozinke, pa stupac mora postojati prije nje (dodaje se i niže, uz funkcije lozinke)
+alter table public.clanovi add column if not exists mora_promijeniti_lozinku boolean not null default false;
 
 -- Knjiga blagajne. Iznosi su u centima. Ništa se ne briše ni ne mijenja: pogreška se ispravlja stornom.
 -- promjena je učinak na stanje gotovine (+ ulaz, − izlaz, 0 obračun i zaključenje predujma); stanje je zbroj promjena.
@@ -350,10 +352,16 @@ language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi
                   where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) $$;
 
--- Smije li prijavljeni voditi blagajnu i dežurstva (pročelnik ili član s pravom blagajne).
+-- Iznos u centima kao tekst na hrvatski način (1.234,56), neovisno o jezičnim postavkama poslužitelja.
+create or replace function public.eur_tekst(p_centi bigint) returns text language sql immutable as $$
+  select translate(to_char(p_centi / 100.0, 'FM999,999,990.00'), ',.', '.,')
+$$;
+
+-- Smije li prijavljeni voditi blagajnu i dežurstva (pročelnik ili član s pravom blagajne koji je postavio svoju lozinku).
 create or replace function public.smije_blagajnu() returns boolean
 language sql stable security definer set search_path = public as
-$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and (uloga = 'procelnik' or blagajna)) $$;
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan
+                  and (uloga = 'procelnik' or (blagajna and not mora_promijeniti_lozinku))) $$;
 
 -- Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu.
 create or replace function public.je_procelnik() returns boolean
@@ -472,12 +480,31 @@ begin
 end $$;
 
 -- ---------- okidači ----------
+-- Kad pročelnik da pravo na blagajnu, član se odjavljuje sa svih uređaja: prijava otvorena prije toga
+-- (npr. početnom lozinkom koju zna oružar) više ne vrijedi. Smije je pozvati samo pročelnik.
+create or replace function public.odjavi_racun_clana(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.je_procelnik() then raise exception 'Ovo smije samo pročelnik.'; end if;
+  if p_user is not null and to_regclass('auth.sessions') is not null then
+    execute 'delete from auth.sessions where user_id = $1' using p_user;
+  end if;
+end $$;
+
 create or replace function public.clanovi_prije() returns trigger
 language plpgsql as $$
 declare v_ja uuid;
 begin
   new.email := lower(trim(new.email));
   new.ime := trim(new.ime);
+  -- pravo na blagajnu daje se tek kad član postavi svoju lozinku (početnu zna oružar), i tada se stare prijave odjavljuju
+  if new.blagajna and (tg_op = 'INSERT' or not old.blagajna) then
+    if new.mora_promijeniti_lozinku then
+      raise exception 'Član još nije postavio svoju lozinku. Pravo na blagajnu daj nakon što je postavi.';
+    end if;
+    -- (pravo daje samo pročelnik; drugome to javlja pravilo niže)
+    if tg_op = 'UPDATE' and (auth.uid() is null or public.je_procelnik()) then perform public.odjavi_racun_clana(new.user_id); end if;
+  end if;
   -- Oznaku početne lozinke briše samo lozinka_promijenjena (servisna uloga, nakon stvarne promjene lozinke),
   -- ni oružar ni pročelnik izravno.
   if tg_op = 'UPDATE' and old.mora_promijeniti_lozinku and not new.mora_promijeniti_lozinku and auth.uid() is not null then
@@ -516,8 +543,8 @@ begin
   end if;
   -- član s pravom na blagajnu: tuđi oružar ne smije preuzeti njegov račun i raditi u njegovo ime
   if old.blagajna and old.id is distinct from v_ja
-     and (new.email is distinct from old.email or new.user_id is distinct from old.user_id) then
-    raise exception 'E-poštu i prijavu člana koji vodi blagajnu mijenja samo pročelnik ili taj član.';
+     and (new.email is distinct from old.email or new.user_id is distinct from old.user_id or new.aktivan is distinct from old.aktivan) then
+    raise exception 'E-poštu, prijavu i pristup člana koji vodi blagajnu mijenja samo pročelnik.';
   end if;
   return new;
 end $$;
@@ -1220,7 +1247,7 @@ begin
   delete from auth.users where email like '%@primjer.test';
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
   delete from public.dnevnik
-   where tablica not in ('zone', 'kategorije', 'mjesta', 'vrste', 'roba_artikli', 'postavke', 'clanovi')
+   where tablica not in ('zone', 'kategorije', 'mjesta', 'vrste', 'roba_artikli', 'postavke', 'clanovi', 'blagajna', 'blagajna_popisi', 'dezurstva')
       or (tablica = 'postavke' and redak = 'probni_podaci')
       or (tablica = 'clanovi' and coalesce(novo, staro)->>'email' like '%@primjer.test');
   insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
@@ -1514,7 +1541,7 @@ begin
   -- knjiga ide redom: stanje po datumu jednako je stanju po upisu, a izvještaj za razdoblje se zbraja
   if v_datum < (select max(datum) from public.blagajna) then
     raise exception 'Datum ne može biti prije zadnjeg upisa u blagajnu (%). Zaboravljeni upis unesi s današnjim datumom i napiši na što se odnosi.',
-      to_char((select max(datum) from public.blagajna), 'FMDD. FMMM. YYYY.');
+      to_char((select max(datum) from public.blagajna), 'DD. MM. YYYY.');
   end if;
   p_iznos := coalesce(p_iznos, 0);
   if p_iznos < 0 or p_iznos > 100000000 then raise exception 'Iznos nije ispravan.'; end if;
@@ -1533,12 +1560,12 @@ begin
     if st.zakljucen then raise exception 'Predujam je već zaključen.'; end if;
     v_clan := p.clan_id;
     -- član ne može vratiti više gotovine nego što je kod njega, a isplata je samo ono što mu se duguje po obračunu
-    if p_vrsta = 'POVRAT' and p_iznos > p.iznos + st.nadoknadjeno - st.vraceno then
-      raise exception 'Kod člana je najviše % € gotovine iz ovog predujma.', to_char((p.iznos + st.nadoknadjeno - st.vraceno) / 100.0, 'FM999G999G990D00');
+    if p_vrsta = 'POVRAT' and p_iznos > greatest(st.razlika, 0) then
+      raise exception 'Član treba vratiti najviše % €.', public.eur_tekst(greatest(st.razlika, 0));
     end if;
     if p_vrsta = 'NADOKNADA' and st.potroseno is null then raise exception 'Prvo upiši obračun predujma.'; end if;
     if p_vrsta = 'NADOKNADA' and p_iznos > -st.razlika then
-      raise exception 'Članu se duguje najviše % €.', to_char(greatest(-st.razlika, 0) / 100.0, 'FM999G999G990D00');
+      raise exception 'Članu se duguje najviše % €.', public.eur_tekst(greatest(-st.razlika, 0));
     end if;
     if p_vrsta in ('OBRACUN','ZAKLJUCENJE') then
       v_potr := coalesce(p_potroseno, st.potroseno);
@@ -1674,17 +1701,17 @@ alter table public.blagajna   enable row level security;
 alter table public.blagajna_popisi enable row level security;
 alter table public.dezurstva  enable row level security;
 drop policy if exists citanje on public.blagajna;
-create policy citanje on public.blagajna for select to authenticated using (public.smije_blagajnu());
+create policy citanje on public.blagajna for select to authenticated using ((select public.smije_blagajnu()));
 drop policy if exists citanje on public.blagajna_popisi;
-create policy citanje on public.blagajna_popisi for select to authenticated using (public.smije_blagajnu());
+create policy citanje on public.blagajna_popisi for select to authenticated using ((select public.smije_blagajnu()));
 drop policy if exists citanje on public.dezurstva;
-create policy citanje on public.dezurstva for select to authenticated using (public.smije_blagajnu());
+create policy citanje on public.dezurstva for select to authenticated using ((select public.smije_blagajnu()));
 drop policy if exists unos on public.dezurstva;
-create policy unos on public.dezurstva for insert to authenticated with check (public.smije_blagajnu());
+create policy unos on public.dezurstva for insert to authenticated with check ((select public.smije_blagajnu()));
 drop policy if exists izmjena on public.dezurstva;
-create policy izmjena on public.dezurstva for update to authenticated using (public.smije_blagajnu()) with check (public.smije_blagajnu());
+create policy izmjena on public.dezurstva for update to authenticated using ((select public.smije_blagajnu())) with check ((select public.smije_blagajnu()));
 drop policy if exists brisanje on public.dezurstva;
-create policy brisanje on public.dezurstva for delete to authenticated using (public.smije_blagajnu());
+create policy brisanje on public.dezurstva for delete to authenticated using ((select public.smije_blagajnu()));
 alter table public.zone       enable row level security;
 alter table public.kategorije enable row level security;
 alter table public.oprema     enable row level security;
@@ -2135,6 +2162,7 @@ end $$;
 revoke execute on all functions in schema public from public, anon, authenticated;
 
 grant execute on function
+  public.odjavi_racun_clana(uuid),
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
@@ -2221,7 +2249,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261224'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261225'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
