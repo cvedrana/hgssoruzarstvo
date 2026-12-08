@@ -45,6 +45,9 @@ function izOdgovora(t){
   return {access_token: t.access_token, refresh_token: t.refresh_token,
           expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (Number(t.expires_in) || 3600)};
 }
+/* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
+const SHEMA_TREBA = 20261208;
+
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIzSesije(){
   try{ return JSON.parse(atob(SES.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; }catch(e){ return null; }

@@ -14,10 +14,6 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 shema() {
   # pg_net i pg_cron postoje samo na Supabaseu; ovdje ih glumi testovi/baza/supabase_sloj.sql
   sed -E '/^create extension if not exists (pg_net|pg_cron)/d' supabase/schema.sql
-  # migracije koje još nisu u schema.sql (vidi supabase/migrations/README.md)
-  for m in supabase/migrations/[0-9]*.sql; do
-    if [ -e "$m" ]; then cat "$m"; fi
-  done
 }
 
 "${PSQL[@]}" -d postgres -c "drop database if exists $BAZA" -c "create database $BAZA" >/dev/null 2>&1

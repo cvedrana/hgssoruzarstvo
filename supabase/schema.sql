@@ -1533,6 +1533,12 @@ insert into public.postavke(kljuc, vrijednost) values
   ('probni_podaci', 'false'::jsonb), ('amortizacija_godina', '5'::jsonb)
 on conflict (kljuc) do nothing;
 
+-- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
+-- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
+-- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261208'::jsonb)
+on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
+
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
 select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');

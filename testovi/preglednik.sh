@@ -3,6 +3,7 @@
 #
 #   testovi/preglednik.sh                  # svi testovi
 #   testovi/preglednik.sh -g "zadužnica"   # samo oni s tim u nazivu (argumenti idu Playwrightu)
+#   testovi/preglednik.sh --lokalno        # samo pokreni aplikaciju s probnim podacima, za ručno isprobavanje
 #
 # Treba: PostgreSQL (PGHOST, PGPORT, PGUSER, PGPASSWORD), postgrest u PATH-u, Node 20+ i npm ci.
 set -euo pipefail
@@ -37,5 +38,12 @@ for _ in $(seq 1 50); do
   sleep 0.2
 done
 curl -sf "$TEST_POSTGREST/" >/dev/null || { echo "PostgREST se nije pokrenuo:"; cat "$RADNA/postgrest.log"; exit 1; }
+
+if [ "${1:-}" = "--lokalno" ]; then
+  echo "Aplikacija: http://127.0.0.1:$TEST_PORT  (oruzar@test.hr, procelnik@test.hr, clan@test.hr; lozinka: lozinka-za-testove)"
+  echo "Ctrl+C za kraj."
+  wait "$PID_POSL"
+  exit 0
+fi
 
 npx playwright test --config testovi/preglednik/playwright.config.mjs "$@" || { echo "--- poslužitelj:"; tail -20 "$RADNA/posluzitelj.log"; exit 1; }

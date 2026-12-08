@@ -270,7 +270,10 @@ function render(){
     + `<button class="${glavne.includes(TAB) ? "" : "on"}" onclick="otvoriVise()">${IKONE.vise}Više${viseN > 0 ? `<span class="n">${viseN}</span>` : ""}</button>`;
   el("hja").textContent = JA ? (JA.ime + " · " + (KAO_CLAN ? "pogled člana" : (ULOGE[JA.uloga] || "član"))) : "";
   el("hmeni").textContent = JA ? JA.ime.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase() : "";
-  el("probni").innerHTML = (BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Nema veze</b>
+  const staraBaza = pravaOruzara() && Number(POST.verzija_sheme || 0) < SHEMA_TREBA;
+  el("probni").innerHTML = (staraBaza ? `<div class="probni" role="alert"><b>Baza je starija od aplikacije</b>
+    <span>Neke radnje neće raditi dok se u Supabaseu ponovno ne pokrene supabase/schema.sql (POSTAVLJANJE.md, korak 2).</span></div>` : "")
+    + (BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Nema veze</b>
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
     Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "") + (POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
     <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "");

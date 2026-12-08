@@ -18,6 +18,7 @@ for (const u of ULOGE) {
       await expect(nav.getByRole('button', { name: new RegExp(`^${k}`) })).toHaveClass(/on/);
       await expect(page.locator('#view')).not.toBeEmpty();
     }
+    await expect(page.locator('#probni')).not.toContainText('Baza je starija');
     for (const k of u.nema || []) {
       await expect(nav.getByRole('button', { name: new RegExp(`^${k}`) })).toHaveCount(0);
     }
@@ -52,4 +53,10 @@ test('osoba izvan popisa članova ne ulazi', async ({ page }) => {
   await page.locator('#p_gumb').click();
   await expect(page.locator('#prijava')).toContainText(/nije na popisu/i);
   await expect(page.locator('#app')).toBeHidden();
+});
+
+test('oružar vidi upozorenje kad je baza starija od aplikacije', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => { POST.verzija_sheme = 20200101; render(); });
+  await expect(page.locator('#probni')).toContainText('Baza je starija od aplikacije');
 });

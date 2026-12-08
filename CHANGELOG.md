@@ -1,5 +1,20 @@
 # Promjene
 
+## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
+
+- Testovi: 115 provjera pravila i prava u bazi i 20 testova u pregledniku (sve kartice za svaku ulogu, cijeli put zadužnice, unos i uvoz, članovi, rad bez signala). GitHub Actions ih pokreće na svakom pull requestu, a stranica se objavljuje tek kad prođu.
+- Nalaz pregleda "za servis" ili "za rashod" više ne vrijedi kao valjan pregled.
+- Datum se osvježava i kad je aplikacija otvorena preko ponoći.
+- Dodir na obavijest otvara pravu karticu i kad aplikacija nije bila otvorena.
+- Unos i uvoz opreme jednom radnjom u bazi: oprema, pregledi i zatvaranje nabave upišu se zajedno ili nikako.
+- Stroža prava: član više ne vidi nabavu ni fotografije za preslagivanje; vrijede samo izrijekom dodijeljena prava.
+- Članovi i lozinke preko Edge Functiona `clanovi` i Supabaseovog Admin API-ja. Nepoznata adresa više ne može otvoriti račun. Lozinka najmanje 10 znakova.
+- Rad bez signala: aplikacija se otvara sa zadnjim podacima s uređaja i jasno kaže od kada su.
+- Obavijesti koje privremeno ne prođu šalju se ponovno (najviše 5 puta).
+- Upozorenje oružaru kad je baza starija od aplikacije.
+- `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
+- Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
+
 ## 2026-12-07: karta po izmjerenoj skici, Početna, jednostavniji pogled člana
 
 - Karta je nacrtana prema izmjerenoj skici prizemlja (garaža 10,6 × 7 m, glavna prostorija 6,4 × 3,9 m) i videu stanice, s mjerilom u metrima. Ucrtani su i hodnik s ulazom, stubište i skladište robe kao zasebna prostorija.
