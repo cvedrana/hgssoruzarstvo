@@ -160,6 +160,17 @@
   - Uspjeh ima kvačicu i svijetlu podlogu u tamnom izgledu, odnosno tamnu u svijetlom, pa se uvijek vidi. Na mobitelu stoji odmah iznad donje trake.
   - Dok je list otvoren, poruka je na vrhu, da ne prekrije gumbe na dnu lista.
   - „Na servis“ greškom poništava se gumbom „Poništi“, osim za sigurnosnu opremu, koja sa servisa izlazi pregledom.
+- Blagajna, ispravci nakon neovisnog pregleda:
+  - Oružar bez prava na blagajnu više ne vidi upise blagajne, popise gotovine ni dežurstva u dnevniku promjena.
+  - Račun člana koji vodi blagajnu zaštićen je kao račun oružara: lozinku, e-poštu i prijavu mijenja samo pročelnik ili taj član.
+  - Knjiga ide redom po datumu: upis ne može biti prije zadnjeg upisa, pa se stanje i izvještaj za razdoblje uvijek zbrajaju.
+  - Član ne može vratiti više nego što ima iz predujma, a isplata članu dolazi nakon obračuna, najviše koliko mu se duguje.
+  - Korekcija i popis gotovine traže prvo početno stanje. Dežurstvo upisano greškom može se obrisati.
+  - Iznos se više ne pogađa: „0.500“ ili „12,5,3“ se odbijaju, a prazno polje nije 0 €. Gumb za početno stanje ponavlja iznos.
+  - Ako se blagajna ne učita, piše to umjesto praznog obrasca za početno stanje. Pravo na blagajnu osvježava se pri učitavanju.
+  - Zbroj u tablici na mobitelu ima ispravne naslove, a ispis kaže i odabrane filtre. Nakon odjave filtri se brišu.
+  - Tekst: „Povrat predujma“, „Isplata članu“, „Zaključenje predujma“, „Povrat je upisan.“ i slično, bez „Upisao/la“.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Hrvatski bez zapinjanja:
   - Nema više dvije točke iza datuma („rok 22. 12. 2026.“).
   - Imena se ne sklanjaju krivo: „Zaduženo: 3 komada · Ana Perić · rok …“ i „Izdano: … · Ana Perić“.

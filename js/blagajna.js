@@ -4,14 +4,30 @@
    Iznosi su u centima, a sva pravila provjerava baza. Ništa se ne briše: pogrešan upis poništava se stornom, s razlogom. */
 
 const BL_VRSTA = {POCETNO: "Početno stanje", UPLATA: "Uplata", TROSAK: "Trošak", PREDUJAM: "Predujam",
-  POVRAT: "Vraćeno od predujma", NADOKNADA: "Isplaćeno članu", OBRACUN: "Obračun predujma", ZAKLJUCENJE: "Zaključen predujam",
+  POVRAT: "Povrat predujma", NADOKNADA: "Isplata članu", OBRACUN: "Obračun predujma", ZAKLJUCENJE: "Zaključenje predujma",
   KOREKCIJA: "Korekcija", STORNO: "Storno"};
 const eurC = c => (Number(c || 0) / 100).toLocaleString("hr-HR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
-/* Iznos iz polja ("50", "50,5", "1.234,56") u centima; NaN ako nije ispravan. Nula samo gdje je dopuštena. */
-function blIznos(id, nula){
-  const x = brojIzCsv(val(id));
+/* Iznos u eurima, kako ga ljudi upisuju: "50", "50,5", "12.50", "1.234,56" ili "1 234,56 €". Najviše dvije decimale;
+   točka je tisućica samo u skupinama po tri ("1.234"), pa se "0.500" i "12,5,3" odbijaju, a ne pretvaraju u krivi iznos.
+   Vraća cente ili NaN (i za prazno polje). Nula samo gdje je dopuštena. */
+function iznosUCentima(s, nula){
+  s = String(s == null ? "" : s).replace(/[\s\u00a0\u202f]|€|eur/gi, "");
+  let x = NaN;
+  if(/^\d+([.,]\d{1,2})?$/.test(s)) x = Number(s.replace(",", "."));
+  else if(/^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(s)) x = Number(s.replace(/\./g, "").replace(",", "."));
   return isFinite(x) && (x > 0 || (nula && x === 0)) && x <= 1000000 ? Math.round(x * 100) : NaN;
 }
+const blIznos = (id, nula) => iznosUCentima(val(id), nula);
+/* Knjiga ide redom po datumu: novi upis ne može biti prije zadnjeg (isto provjerava baza). */
+const blZadnjiDatum = () => BLAG.stavke.reduce((a, b) => b.datum > a ? b.datum : a, "");
+const blDatumPolje = () => `<div class="f"><label for="bl_dat">Datum</label><input type="date" id="bl_dat" value="${iso(0)}" max="${iso(0)}"${blZadnjiDatum() ? ` min="${blZadnjiDatum()}"` : ""}></div>`;
+function blDatumOk(dat){
+  if(dat && dat > iso(0)){ greskaPolja("bl_dat", "Datum ne može biti u budućnosti."); return false; }
+  if(dat && blZadnjiDatum() && dat < blZadnjiDatum()){
+    greskaPolja("bl_dat", "Datum ne može biti prije zadnjeg upisa (" + fmt(blZadnjiDatum()) + "). Zaboravljeni upis unesi s današnjim datumom."); return false; }
+  return true;
+}
+const fmtTrenutak = t => t ? fmt(isoLok(new Date(t))) : "";   // vrijeme upisa u lokalnom danu (baza ga vraća u UTC)
 let BL = {od: "", do: "", vrsta: "", clan: "", html: ""};   // filtri prometa i zadnji ispis
 const blStornirani = () => new Set(BLAG.stavke.filter(b => b.storno_od).map(b => b.storno_od));
 const blStanje = () => BLAG.stavke.reduce((a, b) => a + Number(b.promjena || 0), 0);
@@ -62,10 +78,11 @@ function vBlagajna(){
     <p class="sub">Gotovina stanice: uplate, troškovi i predujmovi članovima. Ništa se ne briše. Pogrešan upis poništava se stornom.</p>
     <div class="note">Za početak upiši koliko je gotovine sada u blagajni. Ako je prazna, upiši 0.</div>
     <div class="frm">
-      <div class="f"><label for="bl_iznos">Početno stanje (€)</label><input type="text" inputmode="decimal" id="bl_iznos" placeholder="npr. 250,00"></div>
+      <div class="f"><label for="bl_iznos">Početno stanje (€)</label><input type="text" inputmode="decimal" id="bl_iznos" placeholder="npr. 250,00"
+        oninput="const c = blIznos('bl_iznos', true); el('bl_spremi').textContent = 'Upiši početno stanje' + (isNaN(c) ? '' : ' · ' + eurC(c))"></div>
       <div class="f"><label for="bl_dat">Datum</label><input type="date" id="bl_dat" value="${iso(0)}" max="${iso(0)}"></div>
     </div>
-    <div class="acts"><button class="btn" onclick="blPocetno()">Upiši početno stanje</button></div>
+    <div class="acts"><button class="btn" id="bl_spremi" onclick="blPocetno()">Upiši početno stanje</button></div>
   </div>`;
   const stanje = blStanje(), pred = blPredujmovi(), otvoreni = pred.filter(x => !x.s.zakljucen);
   const kodClanova = otvoreni.reduce((a, x) => a + Math.max(x.s.razlika, 0), 0), pop = BLAG.popisi[0];
@@ -76,7 +93,7 @@ function vBlagajna(){
     <div class="kpi"><div class="lab">Stanje gotovine</div><div class="val">${eurC(stanje)}</div><div class="foot">prema knjizi blagajne</div></div>
     <div class="kpi ${otvoreni.length ? "a" : ""}"><div class="lab">Otvoreni predujmovi</div><div class="val">${otvoreni.length}</div>
       <div class="foot">${otvoreni.length ? "kod članova " + eurC(kodClanova) : "nema otvorenih"}</div></div>
-    <div class="kpi ${pop && pop.razlika ? "a" : ""}"><div class="lab">Zadnji popis gotovine</div><div class="val">${pop ? fmt(pop.upisano) : "nije rađen"}</div>
+    <div class="kpi ${pop && pop.razlika ? "a" : ""}"><div class="lab">Zadnji popis gotovine</div><div class="val">${pop ? fmtTrenutak(pop.upisano) : "nije rađen"}</div>
       <div class="foot">${pop ? (pop.razlika ? "razlika " + (pop.razlika > 0 ? "+" : "−") + eurC(Math.abs(pop.razlika)) : "bez razlike") : "izbroji gotovinu i usporedi s knjigom"}</div></div>
   </div>
   <div class="card noprint">
@@ -104,7 +121,7 @@ function vBlagajna(){
   </div>` : ""}
   <div class="card tbl noprint">
     <div class="ch"><div><h2>Promet</h2>
-      <p class="sub">Stanje u zadnjem stupcu je stanje blagajne nakon tog upisa.</p></div>
+      <p class="sub">Stupac Stanje pokazuje stanje blagajne nakon tog upisa.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn alt sm" onclick="blIzvoz()">Izvoz u tablicu</button>
         <button class="btn alt sm" onclick="blIspis()">Ispiši razdoblje</button></div></div>
@@ -116,8 +133,8 @@ function vBlagajna(){
       <div class="f"><label for="bl_clan">Član</label><select id="bl_clan" onchange="blFiltar()"><option value="">Svi</option>
         ${blClanovi().map(c => `<option value="${esc(c.id)}" ${BL.clan === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
     </div>
-    <div class="acts" style="margin-top:8px"><button class="btn alt sm" onclick="BL.od=${js(godina + "-01-01")};BL.do='';render()">Ova godina</button>
-      ${BL.od || BL.do || BL.vrsta || BL.clan ? `<button class="btn alt sm" onclick="BL.od='';BL.do='';BL.vrsta='';BL.clan='';render()">Sve</button>` : ""}</div>
+    <div class="acts" style="margin-top:8px"><button class="btn alt sm" onclick="BL.od=${js(godina + "-01-01")};BL.do='';BL.html='';render()">Ova godina</button>
+      ${BL.od || BL.do || BL.vrsta || BL.clan ? `<button class="btn alt sm" onclick="BL.od='';BL.do='';BL.vrsta='';BL.clan='';BL.html='';render()">Sve</button>` : ""}</div>
     ${redovi.length ? `<div class="izv-sirina"><table><thead><tr><th>Datum</th><th>Vrsta</th><th>Član</th><th>Opis</th>
       <th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Stanje</th><th></th></tr></thead><tbody>
       ${redovi.slice().reverse().map(({b, stanje: s, storniran}) => `<tr class="${storniran ? "bl-stornirano" : ""}">
@@ -126,14 +143,14 @@ function vBlagajna(){
         <td class="num">${b.promjena > 0 ? eurC(b.promjena) : ""}</td><td class="num">${b.promjena < 0 ? eurC(-b.promjena) : ""}</td>
         <td class="num">${eurC(s)}</td>
         <td style="text-align:right">${b.vrsta !== "STORNO" && !storniran && !st.has(b.id) ? `<button class="btn sm alt" onclick="blStornoForm(${Number(b.id)})">Storno</button>` : ""}</td></tr>`).join("")}
-      </tbody><tfoot><tr><td colspan="4">${BL.od ? "Stanje prije " + fmt(BL.od) + ": " + eurC(pocetak) : "Ukupno"}</td>
+      </tbody><tfoot><tr><td>${BL.od ? "Prije " + fmt(BL.od) + ": " + eurC(pocetak) : "Ukupno"}</td><td></td><td></td><td></td>
         <td class="num">${eurC(ulaz)}</td><td class="num">${eurC(izlaz)}</td><td></td><td></td></tr></tfoot></table></div>`
       : `<p class="hint">U odabranom razdoblju nema upisa.</p>`}
   </div>
   ${BLAG.popisi.length ? `<div class="card tbl noprint">
     <h2>Popisi gotovine</h2>
     <table><thead><tr><th>Kada</th><th class="num">U knjizi</th><th class="num">Izbrojeno</th><th class="num">Razlika</th><th>Napomena</th><th>Tko</th></tr></thead><tbody>
-      ${BLAG.popisi.map(p => `<tr><td>${fmt(p.upisano)}</td><td class="num">${eurC(p.ocekivano)}</td><td class="num">${eurC(p.stvarno)}</td>
+      ${BLAG.popisi.map(p => `<tr><td>${fmtTrenutak(p.upisano)}</td><td class="num">${eurC(p.ocekivano)}</td><td class="num">${eurC(p.stvarno)}</td>
         <td class="num">${p.razlika ? (p.razlika > 0 ? "+" : "−") + eurC(Math.abs(p.razlika)) : "0,00 €"}</td>
         <td class="tsub">${esc(p.opis || "")}${p.korekcija_id ? (p.opis ? " · " : "") + "upisana korekcija" : ""}</td><td>${esc(p.upisao || "")}</td></tr>`).join("")}
     </tbody></table></div>` : ""}
@@ -146,7 +163,8 @@ function blFiltar(){
 
 function blPocetno(){
   const c = blIznos("bl_iznos", true), dat = val("bl_dat");
-  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos u eurima, npr. 250,00."); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos u eurima, npr. 250,00. Ako je blagajna prazna, upiši 0."); return; }
+  if(dat && dat > iso(0)){ greskaPolja("bl_dat", "Datum ne može biti u budućnosti."); return; }
   return radnja(() => rpc("blagajna_upis", {p_vrsta: "POCETNO", p_iznos: c, p_datum: dat || null, p_opis: "Početno stanje"}),
     "Početno stanje je upisano: " + eurC(c) + ".");
 }
@@ -160,7 +178,7 @@ function blForm(vrsta){
       ${vrsta === "PREDUJAM" ? `<div class="note">Predujam je gotovina koju član nosi za troškove akcije ili tečaja. Poslije se obračuna s računima.</div>` : ""}
       <div class="frm">
         <div class="f"><label for="bl_iznos">Iznos (€)</label><input type="text" inputmode="decimal" id="bl_iznos" placeholder="npr. 50,00" oninput="blGumb(${js(vrsta)})"></div>
-        <div class="f"><label for="bl_dat">Datum</label><input type="date" id="bl_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        ${blDatumPolje()}
         ${vrsta === "PREDUJAM" ? `<div class="f full"><label for="bl_clan_f">Član</label><select id="bl_clan_f" onchange="blGumb(${js(vrsta)})"><option value="">Odaberi člana…</option>
           ${clanovi.map(c => `<option value="${esc(c.id)}">${esc(c.ime)}</option>`).join("")}</select></div>` : ""}
         <div class="f full"><label for="bl_opis">${vrsta === "TROSAK" ? "Za što" : vrsta === "PREDUJAM" ? "Za što" : "Od koga ili za što"}${vrsta === "TROSAK" ? "" : ` <span class="opc">(nije obavezno)</span>`}</label>
@@ -179,7 +197,7 @@ function blGumb(vrsta){
 function blSpremi(vrsta){
   const c = blIznos("bl_iznos"), dat = val("bl_dat"), opis = val("bl_opis"), clan = vrsta === "PREDUJAM" ? val("bl_clan_f") : "";
   if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos veći od nule, npr. 50,00."); return; }
-  if(dat && dat > iso(0)){ greskaPolja("bl_dat", "Datum ne može biti u budućnosti."); return; }
+  if(!blDatumOk(dat)) return;
   if(vrsta === "TROSAK" && !opis){ greskaPolja("bl_opis", "Upiši za što je trošak."); return; }
   if(vrsta === "PREDUJAM" && !clan){ greskaPolja("bl_clan_f", "Odaberi člana kojemu daješ predujam."); return; }
   if(vrsta !== "UPLATA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
@@ -197,7 +215,7 @@ function blPredForm(id, vrsta){
   const predlog = vrsta === "POVRAT" ? Math.max(s.razlika, 0) : vrsta === "NADOKNADA" ? Math.max(-s.razlika, 0)
     : s.potroseno != null ? s.potroseno : s.izdano + s.isplaceno - s.vraceno;
   const potrosnja = vrsta === "OBRACUN" || vrsta === "ZAKLJUCENJE";
-  list(`${glava("Predujam · " + ime, BL_PRED[vrsta])}
+  list(`${glava("", BL_PRED[vrsta] + " · " + ime)}
     <div class="sheet-b">
       <dl class="kv"><dt>Izdano</dt><dd>${eurC(s.izdano)}, ${fmt(p.datum)}${p.opis ? " · " + esc(p.opis) : ""}</dd>
         ${s.vraceno ? `<dt>Vraćeno</dt><dd>${eurC(s.vraceno)}</dd>` : ""}${s.isplaceno ? `<dt>Isplaćeno članu</dt><dd>${eurC(s.isplaceno)}</dd>` : ""}
@@ -205,7 +223,7 @@ function blPredForm(id, vrsta){
       <div class="frm">
         <div class="f"><label for="bl_iznos">${potrosnja ? "Potrošeno prema računima (€)" : vrsta === "POVRAT" ? "Vraćeno u blagajnu (€)" : "Isplaćeno članu (€)"}</label>
           <input type="text" inputmode="decimal" id="bl_iznos" value="${predlog ? esc((predlog / 100).toLocaleString("hr-HR", {minimumFractionDigits: 2})) : ""}" oninput="blPredRazlika(${Number(p.id)}, ${js(vrsta)})"></div>
-        <div class="f"><label for="bl_dat">Datum</label><input type="date" id="bl_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        ${blDatumPolje()}
         <div class="f full"><label for="bl_opis">Napomena${vrsta === "ZAKLJUCENJE" ? "" : ` <span class="opc">(nije obavezna)</span>`}</label>
           <input type="text" id="bl_opis" maxlength="300" placeholder="${vrsta === "ZAKLJUCENJE" ? "obavezno ako se ne poklapa, npr. izgubljen račun" : "npr. računi u fascikli 2026"}"></div>
         <div class="f full" id="bl_razlika"></div>
@@ -228,12 +246,22 @@ function blPredRazlika(id, vrsta){
 function blPredSpremi(id, vrsta){
   const potrosnja = vrsta === "OBRACUN" || vrsta === "ZAKLJUCENJE", c = blIznos("bl_iznos", potrosnja), dat = val("bl_dat"), opis = val("bl_opis");
   if(isNaN(c)){ greskaPolja("bl_iznos", potrosnja ? "Upiši koliko je potrošeno prema računima." : "Upiši iznos veći od nule."); return; }
-  if(vrsta === "NADOKNADA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
+  if(!blDatumOk(dat)) return;
   const p = BLAG.stavke.find(b => b.id === Number(id)), s = blPredujam(p, blStornirani());
+  const kodClana = s.izdano + s.isplaceno - s.vraceno;
+  if(vrsta === "POVRAT" && c > kodClana){ greskaPolja("bl_iznos", "Kod člana je najviše " + eurC(kodClana) + " iz ovog predujma."); return; }
+  if(vrsta === "NADOKNADA" && s.potroseno == null){ greskaPolja("bl_iznos", "Prvo upiši obračun predujma: koliko je potrošeno prema računima."); return; }
+  if(vrsta === "NADOKNADA" && c > -s.razlika){ greskaPolja("bl_iznos", "Članu se duguje najviše " + eurC(Math.max(-s.razlika, 0)) + "."); return; }
+  if(vrsta === "NADOKNADA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
   if(vrsta === "ZAKLJUCENJE" && !opis && s.izdano + s.isplaceno - s.vraceno - c !== 0){
     greskaPolja("bl_opis", "Predujam se zaključuje s razlikom. Upiši zašto."); return; }
+  // poruka kaže i kad se predujam time zaključi
+  const n = {izdano: s.izdano, vraceno: s.vraceno + (vrsta === "POVRAT" ? c : 0), isplaceno: s.isplaceno + (vrsta === "NADOKNADA" ? c : 0),
+    potroseno: potrosnja ? c : s.potroseno};
+  const zatvara = vrsta === "ZAKLJUCENJE" || (n.potroseno != null && n.izdano + n.isplaceno - n.vraceno - n.potroseno === 0);
+  const poruka = {OBRACUN: "Obračun je upisan.", POVRAT: "Povrat je upisan.", NADOKNADA: "Isplata je upisana.", ZAKLJUCENJE: ""}[vrsta];
   return radnja(() => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: potrosnja ? 0 : c, p_datum: dat || null, p_opis: opis,
-    p_predujam: Number(id), p_potroseno: potrosnja ? c : null}), BL_PRED[vrsta] + ": upisano.");
+    p_predujam: Number(id), p_potroseno: potrosnja ? c : null}), (poruka + (zatvara ? " Predujam je zaključen." : "")).trim());
 }
 
 /* Storno: suprotan upis s razlogom; izvorni upis ostaje u knjizi, označen kao storniran. */
@@ -244,7 +272,7 @@ function blStornoForm(id){
       <div class="note">Storno upisuje suprotan iznos i razlog. Izvorni upis ostaje u knjizi, označen kao storniran.</div>
       <dl class="kv"><dt>Iznos</dt><dd>${b.promjena ? (b.promjena > 0 ? "ulaz " : "izlaz ") + eurC(Math.abs(b.promjena)) : "bez promjene gotovine"}</dd>
         ${b.clan_id ? `<dt>Član</dt><dd>${esc(blIme(b.clan_id))}</dd>` : ""}${blOpis(b) ? `<dt>Opis</dt><dd>${esc(blOpis(b))}</dd>` : ""}
-        <dt>Upisao/la</dt><dd>${esc(b.upisao || "")}</dd></dl>
+        <dt>Tko</dt><dd>${esc(b.upisao || "")}</dd></dl>
       <div class="frm"><div class="f full"><label for="bl_opis">Zašto se stornira</label>
         <input type="text" id="bl_opis" maxlength="300" placeholder="npr. krivi iznos, upisano dvaput"></div></div>
       <div class="acts"><button class="btn dgr" onclick="blStorno(${Number(b.id)})">Storniraj${b.promjena ? " · " + eurC(Math.abs(b.promjena)) : ""}</button>
@@ -323,14 +351,15 @@ function blIzvoz(){
   const {redovi} = blPromet();
   preuzmiTablicu("blagajna-" + iso(0), "Blagajna", [
     {n: "Datum", t: "d"}, {n: "Vrsta", w: 22}, {n: "Član", w: 22}, {n: "Opis", w: 40}, {n: "Ulaz", t: "e"}, {n: "Izlaz", t: "e"},
-    {n: "Stanje", t: "e"}, {n: "Stornirano", w: 12}, {n: "Upisao/la", w: 20}, {n: "Upisano", t: "dt"}],
+    {n: "Stanje", t: "e"}, {n: "Stornirano", w: 12}, {n: "Tko", w: 20}, {n: "Upisano", t: "dt"}],
     redovi.map(({b, stanje: s, storniran}) => [b.datum, BL_VRSTA[b.vrsta] || b.vrsta, blIme(b.clan_id), blOpis(b),
       b.promjena > 0 ? b.promjena / 100 : null, b.promjena < 0 ? -b.promjena / 100 : null, s / 100, storniran ? "da" : "", b.upisao || "", b.upisano]));
 }
 function blIspis(){
   const {pocetak, redovi} = blPromet();
   const ulaz = redovi.reduce((a, r) => a + Math.max(Number(r.b.promjena), 0), 0), izlaz = redovi.reduce((a, r) => a + Math.max(-Number(r.b.promjena), 0), 0);
-  const razdoblje = BL.od || BL.do ? (BL.od ? fmt(BL.od) : "početka") + " do " + (BL.do ? fmt(BL.do) : fmt(iso(0))) : "cijela knjiga";
+  const razdoblje = [BL.od || BL.do ? (BL.od ? "od " + fmt(BL.od) : "od početka") + " do " + (BL.do ? fmt(BL.do) : fmt(iso(0))) : "cijela knjiga",
+    BL.vrsta ? BL_VRSTA[BL.vrsta] : "", BL.clan ? blIme(BL.clan) : ""].filter(Boolean).join(" · ");
   const tijelo = `<table class="izv-t"><thead><tr><th>Datum</th><th>Vrsta</th><th>Član</th><th>Opis</th><th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Stanje</th></tr></thead><tbody>
     ${redovi.map(({b, stanje: s, storniran}) => `<tr><td>${fmt(b.datum)}</td><td>${esc(BL_VRSTA[b.vrsta] || b.vrsta)}${storniran ? " (stornirano)" : ""}</td>
       <td>${esc(blIme(b.clan_id))}</td><td>${esc(blOpis(b))}</td><td class="num">${b.promjena > 0 ? eurC(b.promjena) : ""}</td>

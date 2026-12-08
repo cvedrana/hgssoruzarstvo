@@ -223,6 +223,7 @@ async function odjavaSad(){
   if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   TAB = "ploca"; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
+  BL = {od: "", do: "", vrsta: "", clan: "", html: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
   zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
   ocistiOdabir();
