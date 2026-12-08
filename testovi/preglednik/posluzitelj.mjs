@@ -39,11 +39,19 @@ async function servisRpc(ime, arg) {
   return t ? JSON.parse(t) : null;
 }
 
-function sesija(korisnik) {
+// Sesije kao u Supabaseu (GoTrue): svako osvježavanje daje novi žeton za osvježavanje. Ponovno se smije poslati samo
+// prethodni žeton (odgovor se izgubio) i tada vrijedi aktivni; stariji zatvara cijelu sesiju ("Already Used").
+// Odjava bez scope=local zatvara sve sesije člana, na svim uređajima.
+const SESIJE = new Map();   // id sesije -> { korisnik, aktivni, prethodni, zatvorena }
+const ZETONI = new Map();   // žeton za osvježavanje -> id sesije
+function sesija(korisnik, sid, bezZamjene) {
+  if (!sid) { sid = crypto.randomUUID(); SESIJE.set(sid, { korisnik: korisnik.id, aktivni: null, prethodni: null, zatvorena: false }); }
+  const s = SESIJE.get(sid);
+  if (!bezZamjene) { s.prethodni = s.aktivni; s.aktivni = `osvjezi.${crypto.randomUUID()}`; ZETONI.set(s.aktivni, sid); }
   const exp = Math.floor(Date.now() / 1000) + 3600;
   return {
-    access_token: jwt({ sub: korisnik.id, email: korisnik.email, role: 'authenticated', aud: 'authenticated', exp }),
-    refresh_token: `osvjezi.${korisnik.id}`, token_type: 'bearer', expires_in: 3600, expires_at: exp,
+    access_token: jwt({ sub: korisnik.id, email: korisnik.email, role: 'authenticated', aud: 'authenticated', exp, session_id: sid }),
+    refresh_token: s.aktivni, token_type: 'bearer', expires_in: 3600, expires_at: exp,
     user: { id: korisnik.id, email: korisnik.email },
   };
 }
@@ -66,9 +74,13 @@ async function auth(req, res, put, url) {
     return json(res, 200, sesija(k));
   }
   if (put === 'token' && url.searchParams.get('grant_type') === 'refresh_token') {
-    const id = String(ulaz.refresh_token || '').replace(/^osvjezi\./, '');
-    const [k] = await servisRpc('korisnik', { p_id: id });
-    return k ? json(res, 200, sesija(k)) : json(res, 400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
+    const zet = String(ulaz.refresh_token || ''), sid = ZETONI.get(zet), s = sid && SESIJE.get(sid);
+    const [k] = s && !s.zatvorena ? await servisRpc('korisnik', { p_id: s.korisnik }) : [];
+    if (!k) return json(res, 400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' });
+    if (zet === s.aktivni) return json(res, 200, sesija(k, sid));
+    if (zet === s.prethodni) return json(res, 200, sesija(k, sid, true));
+    s.zatvorena = true;
+    return json(res, 400, { error_code: 'refresh_token_already_used', msg: 'Invalid Refresh Token: Already Used' });
   }
   const tvrdnje = procitaj((req.headers.authorization || '').replace(/^Bearer /, ''));
   if (put.startsWith('admin/users')) {
@@ -87,7 +99,11 @@ async function auth(req, res, put, url) {
     }
     return json(res, 200, { id: tvrdnje.sub, email: tvrdnje.email });
   }
-  if (put === 'logout') return json(res, 204);
+  if (put === 'logout') {
+    const scope = url.searchParams.get('scope') || 'global';
+    if (tvrdnje) for (const [sid, s] of SESIJE) if (scope === 'local' ? sid === tvrdnje.session_id : s.korisnik === tvrdnje.sub) s.zatvorena = true;
+    return json(res, 204);
+  }
   if (put === 'otp') return json(res, 200, {});
   return json(res, 404, { msg: `Testni poslužitelj ne zna /auth/v1/${put}` });
 }
