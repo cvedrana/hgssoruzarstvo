@@ -37,7 +37,7 @@ function clanForm(id){
   list(`${glava("", c ? "Uredi člana" : "Novi član")}
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="c_ime">Ime i prezime</label><input type="text" id="c_ime" value="${esc(c ? c.ime : "")}"></div>
-      <div class="f full"><label for="c_email">E-pošta</label><input type="email" id="c_email" value="${esc(c ? c.email : "")}" autocapitalize="off" spellcheck="false">
+      <div class="f full"><label for="c_email">E-pošta</label><input type="email" id="c_email" value="${esc(c ? c.email : "")}" autocapitalize="off" spellcheck="false" ${c && JA && c.id === JA.id ? `oninput="const n = this.value.trim().toLowerCase() !== ${js(c.email)}; el('c_loz_f').style.display = n ? '' : 'none'; el('c_loz_uputa').style.display = n ? 'none' : ''; if(!n) el('c_loz').value = ''"` : ""}>
         <div class="hint">${c && c.user_id ? "Član se već prijavljivao. Ako promijeniš adresu, mora se prijaviti novom." : "S ovom adresom se član prijavljuje."}</div></div>
       <div class="f full"><label for="c_uloga">Uloga</label><select id="c_uloga">
         <option value="clan" ${c && c.uloga !== "clan" ? "" : "selected"}>Član</option>
@@ -51,7 +51,10 @@ function clanForm(id){
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt">
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
-      ${c && JA && c.id === JA.id ? `<div class="f full"><div class="hint">Svoju lozinku mijenjaš u izborniku: Promijeni lozinku.</div></div>`
+      ${c && JA && c.id === JA.id ? `<div class="f full" id="c_loz_uputa"><div class="hint">Svoju lozinku mijenjaš u izborniku: Promijeni lozinku.
+          Ako mijenjaš adresu, ovdje joj možeš postaviti lozinku.</div></div>
+        <div class="f full" id="c_loz_f" style="display:none"><label for="c_loz">Lozinka za novu adresu</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="hint">Najmanje 10 znakova. Bez nje se novom adresom prijavljuješ poveznicom iz e-pošte.</div></div>`
         : `<div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Pri sljedećoj prijavi postavit će svoju.
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>`}

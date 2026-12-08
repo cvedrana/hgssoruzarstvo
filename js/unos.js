@@ -228,6 +228,16 @@ function parsirajCsv(t){
   return redovi;
 }
 /* Prima 2021-01-15 i 15.1.2021. Vraća ISO datum, null za prazno ili undefined za neispravno. */
+/* Broj iz tablice kako ga Excel spremi: "180,5", "180,50 €", "1.234,56 €", "1 234,56". Zadnji separator je decimalni,
+   osim kad su same točke u skupinama po tri (1.234 = tisuću dvjesto…). Prazno je 0, a što nije broj je NaN. */
+function brojIzCsv(x){
+  let s = String(x == null ? "" : x).replace(/[\s\u00A0\u202F€]|EUR|kn/gi, "");
+  if(!s) return 0;
+  if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const z = Math.max(s.lastIndexOf(","), s.lastIndexOf("."));
+  if(z >= 0) s = s.slice(0, z).replace(/[.,]/g, "") + "." + s.slice(z + 1);
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
 function datumIzCsv(x){
   x = String(x || "").trim(); if(!x) return null;
   let m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), g, mj, dan;
@@ -242,9 +252,12 @@ let UVOZ = null;
 function ucitajCsv(ulaz){
   const f = ulaz.files && ulaz.files[0]; if(!f) return;
   const citac = new FileReader();
-  citac.onload = () => pripremiUvoz(String(citac.result || ""));
+  // Excel na Windowsima CSV često sprema u windows-1250: ako UTF-8 ne prolazi čisto, čita se tako
+  citac.onload = () => { const b = citac.result; let t = new TextDecoder("utf-8").decode(b);
+    if(t.includes("\uFFFD")){ try{ t = new TextDecoder("windows-1250").decode(b); }catch(e){} }
+    pripremiUvoz(t); };
   citac.onerror = () => toast("Datoteku nije moguće pročitati.", "bad");
-  citac.readAsText(f, "utf-8");
+  citac.readAsArrayBuffer(f);
 }
 function pripremiUvoz(tekst){
   const redovi = parsirajCsv(tekst), ishod = el("u_ishod");
@@ -278,7 +291,9 @@ function pripremiUvoz(tekst){
     const sd = datumIzCsv(g(r, "sljedeci servis", "sljedeci servis do", "servis do"));
     if(dp === undefined || pu === undefined || zp === undefined || nb === undefined || sd === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
     if(zp && d(zp) > TODAY) g2.push("zadnji pregled je u budućnosti");
-    const broj = x => Number(String(x).replace(/\s/g, "").replace(",", ".")) || 0;
+    const broj = x => { const n = brojIzCsv(x); return isNaN(n) ? 0 : n; };
+    for(const [stupac, ime] of [["nabavna cijena", "cijena"], ["vijek", "vijek"], ["otpis godina", "otpis"]])
+      if(isNaN(brojIzCsv(g(r, stupac)))) g2.push(ime + " nije broj: " + g(r, stupac));
     const vijekTxt = g(r, "vijek");
     if(g2.length){ greske.push("Red " + br + ": " + g2.join(", ")); return; }
     videno.add(id);

@@ -77,7 +77,7 @@
   - Inventar (Oprema), vrijednost i dnevnik preuzimaju se kao .xlsx, a ne kao CSV.
   - Datumi i iznosi su pravi datumi i brojevi, s hrvatskim oblikom (8.12.2026., 180,50 €), pa se odmah mogu zbrajati i slagati.
   - Naslovi su podebljani i ostaju na vrhu, a filtar je uključen.
-  - Nema pitanja o kodnoj stranici ni stupaca u jednom retku.
+  - Excel ne pita za kodnu stranicu i ne stavlja sve u jedan stupac.
   - Predložak za uvoz ostaje CSV. Izvoz inventara ima iste naslove stupaca, pa se spremljen kao CSV može opet uvesti.
 - Pročelnik odobrava nabavu s cijenom pred sobom:
   - „Odluči“ otvara cijeli zahtjev: količinu, cijenu po komadu i ukupno, zašto se traži, poveznicu na proizvod i tko ga je poslao.
@@ -99,6 +99,19 @@
   - Za komad koji nije u redu opis je obavezan. Takav komad ide u karantenu, a opis postaje razlog karantene i ostaje u povijesti zadužnice.
   - Članova napomena uz javljeni povrat vidi se u obrascu.
   - Sve se zaprima zajedno ili ništa.
+- Promjena lozinke, drugi krug ispravaka nakon neovisnog pregleda:
+  - Nakon odjave sljedeći član više ne vidi obrazac prethodnog, ni njegovu adresu ni upisanu lozinku.
+  - Promjena lozinke u izborniku ima svoja polja, pa ne smeta obrascu za prvu lozinku.
+  - Istekla prijava više ne daje englesku poruku, nego vodi na prijavu. Preslaba, procurjela ili prečesto mijenjana lozinka imaju jasnu poruku na hrvatskom.
+  - Dvostruki Enter ili dodir ne šalju lozinku dvaput. Traka zadužnice skrivena je dok je otvoren obrazac za prvu lozinku.
+  - Oznaka početne lozinke briše se samo kad je postavljena, a ako baza zakaže, pokušava se još jednom.
+  - Svoju lozinku oružar mijenja u izborniku, ne u obrascu člana. Tako ga promjena ne odjavljuje i ne prihvaća dosadašnju lozinku.
+- Lozinka i izvoz, ispravci nakon trećeg neovisnog pregleda:
+  - Tko promijeni svoju adresu e-pošte, novoj adresi opet može postaviti lozinku.
+  - Poruke o lozinci su točnije: samo stvarno istekla prijava vodi na prijavu, a kad Supabase privremeno ne radi, to i piše. Ako se oznaka ne zapiše, poruka kaže što napraviti.
+  - Zadužnica u pripremi i odabir na Pregledima ne prelaze na drugog korisnika ni nakon isteka prijave.
+  - Uvoz iz tablice čita i cijene kakve Excel sprema („1.234,56 €“) te CSV u kodnoj stranici windows-1250. Cijena koja nije broj više ne postaje tiho 0: red se preskače s porukom.
+  - Izvoz: datum „8.12.2026.“, a vrlo dug tekst skraćuje se na Excelovu granicu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

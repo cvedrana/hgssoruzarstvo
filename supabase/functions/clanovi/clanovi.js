@@ -19,14 +19,16 @@ export function porukaLozinke(e) {
   const k = e.kod || '', razlozi = (e.podaci && e.podaci.weak_password && e.podaci.weak_password.reasons) || [];
   if (k === 'same_password') return new Greska('Nova lozinka mora biti drukčija od dosadašnje.');
   if (k === 'weak_password' && razlozi.includes('pwned')) return new Greska('Ta se lozinka pojavila među procurjelim lozinkama. Odaberi drugu.');
-  if (k === 'weak_password' && razlozi.includes('characters')) return new Greska('Lozinka treba imati više vrsta znakova: mala i velika slova, brojke i znakove.');
+  if (k === 'weak_password' && razlozi.includes('characters')) return new Greska('Lozinka treba imati više vrsta znakova: mala i velika slova, brojke i posebne znakove.');
   if (k === 'weak_password') return new Greska('Lozinka je preslaba. Odaberi dulju ili manje uobičajenu.');
   if (k === 'reauthentication_needed') return new Greska('Za promjenu lozinke odjavi se i ponovno prijavi.');
-  if (k === 'current_password_required') return new Greska('Supabase traži i dosadašnju lozinku. Javi oružaru da to isključi u postavkama prijave.');
+  if (k === 'current_password_required') return new Greska('Promjena lozinke trenutno ne radi zbog postavki prijave. Javi oružaru.');
   if (e.izvorni === 429 || k === 'over_request_rate_limit') return new Greska('Previše pokušaja. Pokušaj ponovno za minutu.', 429);
-  if (e.izvorni === 401 || e.izvorni === 403 || ['session_not_found', 'bad_jwt', 'user_not_found', 'no_authorization'].includes(k)) {
+  // samo greške koje znače da prijava više ne vrijedi; ostale 401/403 (npr. dvostruka provjera) nisu istek prijave
+  if (['session_not_found', 'bad_jwt', 'user_not_found', 'no_authorization'].includes(k) || (e.izvorni === 401 && !k)) {
     return new Greska('Prijava je istekla. Prijavi se ponovno.', 401);   // aplikacija tada osvježi prijavu ili otvori zaslon za prijavu
   }
+  if (e.izvorni >= 500) return new Greska('Promjena lozinke trenutno ne radi. Pokušaj ponovno za nekoliko minuta.', 502);
   return e;
 }
 
@@ -81,8 +83,9 @@ export async function obradi(zahtjev, okolina) {
     if (ja.mora_promijeniti_lozinku) {
       const obrisi = () => poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
       try { await obrisi(); } catch {
+        await new Promise((r) => setTimeout(r, okolina.pauza ?? 500));   // kratka pauza pa još jedan pokušaj
         try { await obrisi(); } catch {
-          throw new Greska('Lozinka je promijenjena. Ako aplikacija opet traži novu lozinku, odjavi se i prijavi novom.', 502);
+          throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Za minutu postavi još jednu, drukčiju.', 502);
         }
       }
     }
@@ -108,8 +111,6 @@ export async function obradi(zahtjev, okolina) {
   if (lozinka && cilj && cilj.uloga !== 'clan' && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
     throw new Greska('Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.', 403);
   }
-  // Svoju lozinku svatko mijenja u izborniku (korak 0, svojom prijavom), ne kroz obrazac člana i Admin API.
-  if (lozinka && ja && cilj && ja.id === cilj.id) throw new Greska('Svoju lozinku promijeni u izborniku: Promijeni lozinku.');
 
   // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),
   //    a i postojeći kad mu se mijenja adresa, da se novom može prijaviti.
@@ -124,6 +125,13 @@ export async function obradi(zahtjev, okolina) {
       if (!korisnik) throw new Greska('Račun za prijavu nije otvoren.', 502);
       novi = true;
     }
+  }
+
+  // Lozinku računa s kojim je pozivatelj sad prijavljen mijenja samo on, u izborniku (korak 0, svojom prijavom):
+  // Admin API bi ga odjavio i prihvatio dosadašnju lozinku. Za novu adresu (novi račun) lozinka se smije postaviti.
+  if (lozinka && ja && korisnik && korisnik === ja.user_id) {
+    if (novi) await poziv('/auth/v1/admin/users/' + korisnik, { method: 'DELETE' }, kaoServis).catch(() => {});
+    throw new Greska('Svoju lozinku promijeni u izborniku: Promijeni lozinku.');
   }
 
   // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.

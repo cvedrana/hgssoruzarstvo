@@ -273,6 +273,7 @@ async function start(){
     const profil = await rpc("moj_profil");
     JA = profil && profil[0] ? profil[0] : null;
     if(!JA){ prikaziBezPristupa(); return; }
+    kosZaKorisnika();
     await ucitaj();
   }catch(e){
     if(e.odjava){ ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
