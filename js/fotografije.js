@@ -4,7 +4,7 @@
 /* ---------- fotografije uz zadužnicu ---------- */
 // Kad oružar nije na stanici, član slika što uzima ili vraća. Slika se smanji na mobitelu
 // (najviše 1280 px) i ide u privatnu mapu člana u Storageu; vide je on i oružari.
-let SLIKE_Z = {}, KOS_SL = [], POV_SL = [], POV_F = {}, POV_K = "", DOD_SL = [], DOD_Z = "";
+let SLIKE_Z = {}, PRIJAVE = {}, KOS_SL = [], POV_SL = [], POV_F = {}, POV_K = "", DOD_SL = [], DOD_Z = "";
 const SLIKE_URL = {};
 async function smanjiSliku(f, max, q){
   max = max || 1280; q = q || 0.72;

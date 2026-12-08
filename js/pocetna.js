@@ -159,7 +159,13 @@ function posloviOruzara(){
     P.push({ik: "zad", vrsta: "Zadužnica", naslov: l.clan + " traži " + komada(g.a.length),
       opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a), slike: slikeZad(l.z, l.clanId),
       gumbi: `<button class="btn sm" onclick="odobriZad(${js(g.k)})">Odobri</button><button class="btn sm alt" onclick="odbijZad(${js(g.k)})">Odbij</button>`}); });
-  const sig = [...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i), ...quarantine()].filter((i, ix, a) => a.findIndex(y => y.id === i.id) === ix);
+  const kar = quarantine();
+  if(kar.length) P.push({hitno: 1, ik: "pregled", vrsta: "Karantena",
+    naslov: kar.length === 1 ? kar[0].naziv : brojRijec(kar.length, "komad", "komada", "komada") + " u karanteni",
+    opis: kar.length === 1 && PRIJAVE[kar[0].id] ? prijavaTekst(kar[0]) : "Prijavljeno je oštećenje. Ne izdaje se dok ga ne pregledaš ili rashoduješ.",
+    stavke: kar.length > 1 ? kar.map(i => ({t: i.naziv + (PRIJAVE[i.id] ? ": " + PRIJAVE[i.id].opis : ""), klik: "openItem(" + js(i.id) + ")"})) : [],
+    gumbi: kar.length === 1 ? `<button class="btn sm" onclick="openItem(${js(kar[0].id)})">Pregledaj</button>` : `<button class="btn sm" onclick="go('pregledi')">Pregledi</button>`});
+  const sig = psaAlerts().filter(x => x.s.k === "bad" && x.i.status !== "KARANTENA").map(x => x.i);
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
     opis: "Ne mogu na zadužnicu dok ih ne pregledaš ili rashoduješ.", stavke: sig.map(i => ({t: i.naziv, klik: "openItem(" + js(i.id) + ")"})),
     gumbi: `<button class="btn sm" onclick="go('pregledi')">Upiši preglede</button>`});
@@ -199,11 +205,12 @@ function vPlocaOruzar(){
     <div class="ha"><button class="btn" onclick="go('novo')">Unesi opremu</button><button class="btn alt" onclick="go('clanovi')">Dodaj članove</button></div></div>
     ${karticaKarte()}`;
   const P = posloviOruzara(), sp = spremnost(), kas = poClanovima(kasne()).length, zah = poZaduznici(zahtjevi()).length;
-  const sig = psaAlerts().filter(x => x.s.k === "bad").length + quarantine().length;
+  const sig = psaAlerts().filter(x => x.s.k === "bad" && x.i.status !== "KARANTENA").length, karN = quarantine().length;
   const chip = (t, hit) => `<span class="hchip${hit ? " hit" : ""}">${esc(t)}</span>`;
   const chips = [kas ? chip(brojRijec(kas, "povrat kasni", "povrata kasne", "povrata kasni"), 1) : "",
     zah ? chip(brojRijec(zah, "zadužnica", "zadužnice", "zadužnica")) : "",
     sig ? chip(brojRijec(sig, "pregled", "pregleda", "pregleda"), 1) : "",
+    karN ? chip(brojRijec(karN, "komad", "komada", "komada") + " u karanteni", 1) : "",
     jeProcelnik() && PLAN.some(p => p.status === "CEKA") ? chip(brojRijec(PLAN.filter(p => p.status === "CEKA").length, "zahtjev za nabavu", "zahtjeva za nabavu", "zahtjeva za nabavu"), 1) : "",
     sp.ima ? (sp.prob.length ? chip("Zona 0 nije spremna", 1) : `<span class="hchip ok">Zona 0 je spremna</span>`) : ""].join("");
   return `<div class="hero ${P.some(p => p.hitno) ? "upoz" : ""}">${izohipse(11, [[500, 50, 11, 12, 17], [60, 210, 7, 16, 18]])}

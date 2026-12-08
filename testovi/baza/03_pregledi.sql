@@ -40,9 +40,10 @@ select t.greska($$ update public.oprema set status = 'NA STANJU' where id = 'ZB-
   'status se mijenja kroz', 'status se ne mijenja izravnim upisom');
 select t.greska($$ update public.oprema set id = 'ZB-UZE-099' where id = 'ZB-UZE-001' $$,
   'oznaka opreme se ne mijenja', 'oznaka se ne mijenja');
-select public.postavi_status('ZB-UZE-001', 'NA STANJU');
+-- sigurnosna oprema iz karantene vraća se u uporabu ispravnim pregledom (vidi 10_karantena.sql)
+select public.upisi_pregled('ZB-UZE-001', public.danas(), 'Ivo Oružar', 'ISPRAVNO', 'Pregledano nakon pada');
 reset role;
-select t.ok((select status from public.oprema where id = 'ZB-UZE-001') = 'NA STANJU', 'oružar vraća komad u uporabu');
+select t.ok((select status from public.oprema where id = 'ZB-UZE-001') = 'NA STANJU', 'oružar vraća komad u uporabu ispravnim pregledom');
 
 -- komplet: sadržaj ide s kompletom
 select t.kao('oruzar@test.hr');

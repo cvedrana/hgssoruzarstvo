@@ -7,7 +7,13 @@ function vPregledi(){
   const sve = S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)})).sort((a, b) => a.s.n - b.s.n);
   const bad = sve.filter(x => x.s.k === "bad").length, warn = sve.filter(x => x.s.k === "warn").length;
   const list = PREG_SVE ? sve : sve.filter(x => x.s.k !== "ok");
+  const kar = quarantine();
   return `
+  ${kar.length ? `<div class="card tbl"><h2>Karantena</h2>
+    <p class="sub">Prijavljeno je oštećenje. Komad se ne izdaje dok ga ne pregledaš ili rashoduješ.${kar.some(i => i.psa) ? " Sigurnosna oprema vraća se u uporabu tek nakon ispravnog pregleda." : ""}</p>
+    <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Prijava</th></tr></thead><tbody>
+    ${kar.map(i => `<tr class="click" onclick="openItem(${js(i.id)})"><td class="mono">${esc(i.id)}</td><td><div class="tname">${esc(i.naziv)}</div></td>
+      <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table></div>` : ""}
   <div class="note"><b>Sigurnosna oprema</b> je sve o čemu ovisi život: užad, pojasevi, karabineri, sprave, trake i kacige.
     Svaki komad pregledava se barem jednom godišnje. Tekstil i plastika rashoduju se najkasnije deset godina od datuma proizvodnje,
     bez obzira na to koliko su korišteni. Metal nema rok, ali ima godišnji pregled.</div>
