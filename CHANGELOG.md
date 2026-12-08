@@ -49,6 +49,14 @@
   - U svijetlom izgledu sitni tekst, oznake stanja (trokutići, točke na karti i u povijesti pregleda) i obrub fokusa tamniji su, da se vide na suncu.
   - Izbor izgleda stane i na uski mobitel, a izbornik pri izboru više ne skače na vrh.
   - Na iPhoneu s početnog zaslona sat i baterija vide se i u svijetlom izgledu.
+- Skupni pregled, ispravci nakon neovisnog pregleda:
+  - Zadužen komad, kao i onaj u akciji ili na servisu, na Pregledima pokazuje gdje je (npr. „zaduženo, Ana“). „Označi sve u oružarstvu“ i skupina jednakih komada ga preskaču, a obrazac upozorava ako je označen pojedinačno.
+  - Rashodovan komad ne vraća se skupnim pregledom. Sigurnosna oprema iz karantene izlazi samo pregledom na svojoj kartici ili rashodom.
+  - Svaki filtar ima svoju poruku kad je prazan, a Početna vodi ravno na hitne preglede.
+  - Promjena filtra i odjava brišu označeno, a gumb za upis uvijek je na istom mjestu.
+  - Isti popis ne može se poslati dvaput dok se podaci osvježavaju. Ako se popis u međuvremenu promijenio, obrazac se osvježi i ništa se ne sprema.
+  - Za rashod svih označenih gumb je crven („Rashoduj 3 komada“), a upozorenje kaže što se događa sa zaduženim komadom.
+  - Kvačice su veće, za dodir rukavicom, a fokus tipkovnice ostaje na istom mjestu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

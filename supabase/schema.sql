@@ -697,6 +697,7 @@ begin
   select * into o from public.oprema where id = p_oprema for update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if not o.psa then raise exception 'Pregled se vodi samo za sigurnosnu opremu.'; end if;
+  if o.status = 'RASHODOVANO' then raise exception '% je rashodovan.', o.id; end if;
   if p_datum is null or p_datum > public.danas() then
     raise exception 'Datum pregleda ne može biti u budućnosti.';
   end if;
@@ -747,7 +748,7 @@ begin
   perform 1 from public.oprema where id = any(p_oprema) for update;
   select string_agg(id, ', ' order by id) into v_kar from public.oprema where id = any(p_oprema) and status = 'KARANTENA';
   if v_kar is not null then
-    raise exception 'U karanteni: %. Takav komad pregledaj zasebno, na njegovoj kartici.', v_kar;
+    raise exception 'U karanteni: %. Komad iz karantene pregledava se samo na svojoj kartici.', v_kar;
   end if;
   foreach v in array p_oprema loop
     perform public.upisi_pregled(v, p_datum, p_pregledao, p_nalaz, p_napomena);
@@ -793,6 +794,11 @@ begin
   -- Sigurnosna oprema iz karantene, s pregleda ili sa servisa vraća se u uporabu samo ispravnim pregledom (upisi_pregled).
   if o.psa and o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') and p_status in ('NA STANJU', 'U AKCIJI') then
     raise exception 'Sigurnosna oprema vraća se u uporabu ispravnim pregledom. Upiši pregled.';
+  end if;
+  -- Iz karantene sigurnosna oprema izlazi samo pregledom na svojoj kartici (nalaz šalje na servis ili vraća u uporabu)
+  -- ili rashodom, ne ručnom promjenom statusa (npr. na pregled, pa skupnim pregledom natrag).
+  if o.psa and o.status = 'KARANTENA' and p_status not in ('KARANTENA', 'RASHODOVANO') then
+    raise exception 'Sigurnosna oprema iz karantene izlazi pregledom na svojoj kartici ili rashodom.';
   end if;
   -- Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu.
   if o.status = 'KARANTENA' and p_status in ('NA STANJU', 'U AKCIJI') then
@@ -1766,7 +1772,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261215'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261216'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

@@ -165,8 +165,15 @@ async function radnja(posao, poruka, ostaviList){
    Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
 const rashod = it => it.rokRashoda || null;
 const sljPregled = it => it.sljPregl || null;
-/* Skupni pregled: sigurnosna oprema osim one u karanteni, koja se pregledava zasebno, na svojoj kartici. */
-const zaSkupniPregled = it => it.psa && it.status !== "KARANTENA";
+/* Skupni pregled: sigurnosna oprema osim rashodovane i one u karanteni, koja se pregledava zasebno, na svojoj kartici.
+   "Označi sve" i skupina jednakih komada uzimaju samo ono što je u oružarstvu; zadužen komad ili onaj u akciji
+   ili na servisu nije pred oružarom, pa se označava samo pojedinačno. */
+const zaSkupniPregled = it => it.psa && it.status !== "KARANTENA" && it.status !== "RASHODOVANO";
+const uOruzarstvu = it => it.status === "NA STANJU" || it.status === "NA PREGLEDU";
+/* "a", "a i b", "a, b i c" */
+const nabroji = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " i " + a[a.length - 1];
+/* Zašto komad nije u oružarstvu: "zaduženo, Ana Članica", "u akciji", "na servisu". */
+const gdjeJe = i => i.status === "ZADUŽENO" && S.vani[i.id] ? "zaduženo, " + S.vani[i.id].clan : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
 function psaStanje(it){
   if(!it.psa) return null;
   const r = rashod(it);

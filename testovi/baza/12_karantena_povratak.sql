@@ -10,7 +10,11 @@ select set_config('request.jwt.claims', '{}', true);
 select t.kao('oruzar@test.hr');
 select t.greska($$ select public.postavi_status('ZB-UZE-001', 'U AKCIJI') $$, 'ispravnim pregledom',
   'sigurnosna oprema iz karantene ne ide ravno u akciju');
-select public.postavi_status('ZB-UZE-001', 'NA SERVISU');
+select t.greska($$ select public.postavi_status('ZB-UZE-001', 'NA PREGLEDU') $$, 'pregledom na svojoj kartici ili rashodom',
+  'iz karantene ni ručno na pregled (pa skupnim pregledom natrag)');
+select t.greska($$ select public.postavi_status('ZB-UZE-001', 'NA SERVISU') $$, 'pregledom na svojoj kartici ili rashodom',
+  'iz karantene ni ručno na servis');
+select public.upisi_pregled('ZB-UZE-001', public.danas(), 'Ivo Oružar', 'ZA SERVIS', 'Plašt oštećen');
 select t.greska($$ select public.postavi_status('ZB-UZE-001', 'NA STANJU') $$, 'ispravnim pregledom',
   'ni preko servisa natrag u uporabu bez pregleda');
 select public.upisi_servis('ZB-UZE-001', public.danas(), null, 'Zamijenjen plašt');
