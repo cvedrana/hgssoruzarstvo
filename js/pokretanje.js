@@ -20,7 +20,8 @@ window.addEventListener("hashchange", () => {
   otvoriOdrediste(c);
 });
 
-document.querySelector("header").insertAdjacentHTML("afterbegin", izohipse(7, [[470, 70, 12, 10, 16], [80, 200, 8, 14, 18]]));
+// izohipse jednom, oko kote Ivanščice u zaglavlju: vrh je oznaka ▲, a crtež se ne reže
+{ const k = document.querySelector("header .kota"); if(k) k.insertAdjacentHTML("afterbegin", izohipse(7, [[0, 0, 7, 7, 10]], "xMidYMid meet")); }
 kosUcitaj();
 ucitajSes();
 const PORUKA_ADRESE = procitajAdresu();
