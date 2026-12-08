@@ -135,6 +135,10 @@
   - Izvještaj Zaduženja više ne prepisuje drugi izvještaj odabran dok se čekalo.
   - Poruka „Zadužnica je ispražnjena“ ima gumb „Poništi“ i fokus je na njemu. Čitač zaslona čuje poruku, a ona ne nestaje dok je na njoj pokazivač ili fokus. Poništi zadržava i ono što je u međuvremenu dodano.
   - Kod povrata se vide sve napomene člana, a polje za opis kaže da je obavezno.
+- Povrat u bazi, ispravci nakon pregleda PR-a #34:
+  - Povrat jednog komada je funkcija `razduzi_komad`, a `razduzi(bigint, text)` ostaje kao omotač. Pokretanje starije sheme (npr. pri vraćanju na raniju verziju) više ne kvari povrat.
+  - `zaprimi_povrat` za svaki komad traži je li u redu. Ne prima opis od samih razmaka i novih redova, isti komad dvaput ni više od 500 komada.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

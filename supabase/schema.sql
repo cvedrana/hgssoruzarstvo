@@ -695,12 +695,15 @@ begin
 end $$;
 
 -- Oružar zaprima povrat.
--- Povrat jednog komada. "OŠTEĆENO" (nije u redu) traži opis i stavlja komad u karantenu, s tim opisom kao razlogom.
+-- Povrat jednog komada (unutarnja funkcija; aplikacija zove zaprimi_povrat ili razduzi_vise). "OŠTEĆENO" (nije u redu)
+-- traži opis i stavlja komad u karantenu, s tim opisom kao razlogom. Zove se razduzi_komad, a ne razduzi s trećim
+-- argumentom: starija shema (npr. pri vraćanju na raniju verziju) ponovno stvara razduzi(bigint, text), a dvije
+-- funkcije istog imena učinile bi poziv razduzi(id, stanje) dvosmislenim i povrat bi prestao raditi.
 alter table public.zaduzenja add column if not exists povrat_opis text not null default '';
-drop function if exists public.razduzi(bigint, text);
-create or replace function public.razduzi(p_id bigint, p_stanje text default 'ISPRAVNO', p_opis text default '')
+drop function if exists public.razduzi(bigint, text, text);
+create or replace function public.razduzi_komad(p_id bigint, p_stanje text, p_opis text)
 returns text language plpgsql security definer set search_path = public as $$
-declare z public.zaduzenja; o public.oprema; v_novi text; v_opis text := left(coalesce(trim(p_opis), ''), 500);
+declare z public.zaduzenja; o public.oprema; v_novi text; v_opis text := left(btrim(coalesce(p_opis, ''), E' \t\r\n'), 500);
 begin
   if not public.je_oruzar() then raise exception 'Povrat zaprima oružar.'; end if;
   if p_stanje not in ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD','OŠTEĆENO') then
@@ -708,7 +711,7 @@ begin
   end if;
   select * into z from public.zaduzenja where id = p_id and status = 'AKTIVNO' for update;
   if not found then raise exception 'Otvoreno zaduženje nije pronađeno.'; end if;
-  if p_stanje = 'OŠTEĆENO' and v_opis = '' then raise exception 'Opiši što nije u redu s %.', z.oprema_id; end if;
+  if p_stanje = 'OŠTEĆENO' and v_opis = '' then raise exception 'Opiši što nije u redu sa %.', z.oprema_id; end if;
   select * into o from public.oprema where id = z.oprema_id;
   v_novi := case
     when o.status in ('RASHODOVANO','KARANTENA') then o.status
@@ -729,6 +732,12 @@ begin
   end if;
   return v_novi;
 end $$;
+-- Stari naziv s dva argumenta ostaje, za stariju shemu i stariju aplikaciju.
+drop function if exists public.razduzi(bigint, text);
+create function public.razduzi(p_id bigint, p_stanje text default 'ISPRAVNO')
+returns text language sql security definer set search_path = public as $$
+  select public.razduzi_komad(p_id, p_stanje, '')
+$$;
 
 -- Oružar upisuje pregled sigurnosne opreme.
 create or replace function public.upisi_pregled(p_oprema text, p_datum date, p_pregledao text,
@@ -980,17 +989,27 @@ end $$;
 -- nije u redu obavezan opis (komad ide u karantenu). Sve se zaprima zajedno ili ništa.
 create or replace function public.zaprimi_povrat(p_stavke jsonb)
 returns int language plpgsql security definer set search_path = public as $$
-declare r record; n int := 0;
+declare r record; n int := 0; v_opis text;
 begin
   if not public.je_oruzar() then raise exception 'Povrat zaprima oružar.'; end if;
   if jsonb_typeof(p_stavke) is distinct from 'array' or jsonb_array_length(p_stavke) = 0 then
     raise exception 'Nije odabran nijedan komad.';
   end if;
+  if jsonb_array_length(p_stavke) > 500 then raise exception 'U jednom povratu može biti najviše 500 komada.'; end if;
+  -- svaka stavka mora reći je li komad u redu: bez toga se ne pretpostavlja da jest
+  if exists (select 1 from jsonb_array_elements(p_stavke) e
+              where jsonb_typeof(e) is distinct from 'object' or jsonb_typeof(e->'id') is distinct from 'number'
+                 or jsonb_typeof(e->'ispravno') is distinct from 'boolean') then
+    raise exception 'Za svaki komad treba reći je li u redu.';
+  end if;
+  if (select count(*) <> count(distinct e->>'id') from jsonb_array_elements(p_stavke) e) then
+    raise exception 'Isti komad je u povratu dvaput.';
+  end if;
   for r in select * from jsonb_to_recordset(p_stavke) as x(id bigint, ispravno boolean, opis text) loop
-    perform public.razduzi(r.id,
-      case when coalesce(r.ispravno, true) then (case when coalesce(trim(r.opis), '') = '' then 'ISPRAVNO' else 'ISPRAVNO S NAPOMENOM' end)
-           else 'OŠTEĆENO' end,
-      coalesce(r.opis, ''));
+    v_opis := btrim(coalesce(r.opis, ''), E' \t\r\n');
+    perform public.razduzi_komad(r.id,
+      case when r.ispravno then (case when v_opis = '' then 'ISPRAVNO' else 'ISPRAVNO S NAPOMENOM' end) else 'OŠTEĆENO' end,
+      v_opis);
     n := n + 1;
   end loop;
   return n;
@@ -1005,7 +1024,7 @@ begin
     raise exception 'Nije odabran nijedan komad.';
   end if;
   foreach v_id in array p_ids loop
-    perform public.razduzi(v_id, p_stanje);
+    perform public.razduzi_komad(v_id, p_stanje, '');
     n := n + 1;
   end loop;
   return n;
@@ -1865,7 +1884,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261219'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261220'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
