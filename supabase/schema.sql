@@ -1218,6 +1218,9 @@ create table if not exists public.obavijesti_red (
 );
 -- Ista oznaka za istog člana dok nije poslana: više komada iste zadužnice daje jednu obavijest.
 create unique index if not exists obavijesti_red_ceka on public.obavijesti_red(clan_id, oznaka) where poslano is null and oznaka <> '';
+-- Ponovno slanje kad push servis privremeno ne odgovori: najviše 5 pokušaja, sve rjeđe.
+alter table public.obavijesti_red add column if not exists pokusaja int not null default 0;
+alter table public.obavijesti_red add column if not exists ponovi_nakon timestamptz;
 alter table public.obavijesti_red enable row level security;
 
 create or replace function public.komada(n int) returns text language sql immutable as
@@ -1250,7 +1253,7 @@ begin
 end $$;
 
 -- Red -> Edge Function. pg_net šalje zahtjev tek kad se transakcija potvrdi.
-create or replace function public.obavijesti_posalji() returns trigger
+create or replace function public.pozovi_slanje() returns void
 language plpgsql security definer set search_path = public as $$
 declare v_url text; v_tajna text;
 begin
@@ -1260,7 +1263,20 @@ begin
     perform net.http_post(url := v_url, body := '{}'::jsonb,
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-tajna', v_tajna), timeout_milliseconds := 8000);
   end if;
+end $$;
+create or replace function public.obavijesti_posalji() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.pozovi_slanje();
   return null;
+end $$;
+-- Svakih nekoliko minuta (pg_cron): ako neka obavijest čeka ponovni pokušaj, pozovi slanje.
+create or replace function public.obavijesti_ponovi() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.obavijesti_red where poslano is null and ponovi_nakon <= now()) then
+    perform public.pozovi_slanje();
+  end if;
 end $$;
 drop trigger if exists obavijesti_red_posalji on public.obavijesti_red;
 create trigger obavijesti_red_posalji after insert or update of tekst on public.obavijesti_red
@@ -1269,9 +1285,30 @@ create trigger obavijesti_red_posalji after insert or update of tekst on public.
 -- Funkcija za slanje preuzima neposlane obavijesti; dvije istodobne ne uzmu istu.
 create or replace function public.uzmi_obavijesti() returns setof public.obavijesti_red
 language sql security definer set search_path = public as $$
-  update public.obavijesti_red set poslano = now()
-   where id in (select id from public.obavijesti_red where poslano is null order by id limit 200 for update skip locked)
+  update public.obavijesti_red set poslano = now(), pokusaja = pokusaja + 1
+   where id in (select id from public.obavijesti_red
+                 where poslano is null and (ponovi_nakon is null or ponovi_nakon <= now())
+                 order by id limit 200 for update skip locked)
   returning * $$;
+
+-- Slanje nije uspjelo zbog privremene greške (nema veze, servis preopterećen): vrati u red za kasnije.
+-- Čeka se 2, 4, 8, 16 minuta; nakon petog pokušaja obavijest ostaje neposlana, s upisanom greškom.
+-- Ako za istog člana već čeka novija obavijest iste vrste, ova se ne vraća (novija je zamjenjuje).
+create or replace function public.vrati_u_red(p_id bigint, p_greska text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare o public.obavijesti_red;
+begin
+  select * into o from public.obavijesti_red where id = p_id for update;
+  if not found then return false; end if;
+  update public.obavijesti_red set greska = left(coalesce(p_greska, ''), 500) where id = p_id;
+  if o.pokusaja >= 5 or (o.oznaka <> '' and exists (select 1 from public.obavijesti_red
+      where clan_id = o.clan_id and oznaka = o.oznaka and poslano is null and id <> o.id)) then
+    return false;
+  end if;
+  update public.obavijesti_red set poslano = null, ponovi_nakon = now() + make_interval(mins => power(2, o.pokusaja)::int)
+   where id = p_id;
+  return true;
+end $$;
 
 -- Pretplata uređaja. Prima se samo adresa poznatog push servisa.
 create or replace function public.spremi_pretplatu(p_endpoint text, p_p256dh text, p_auth text, p_uredaj text default '')
@@ -1436,9 +1473,10 @@ grant execute on function
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
-  public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti()
+  public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti(),
+  public.pozovi_slanje(), public.obavijesti_ponovi(), public.vrati_u_red(bigint, text)
 from authenticated, anon, public;
-grant execute on function public.uzmi_obavijesti(), public.korisnik_po_emailu(text) to service_role;
+grant execute on function public.uzmi_obavijesti(), public.vrati_u_red(bigint, text), public.korisnik_po_emailu(text) to service_role;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
 -- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.
@@ -1498,3 +1536,4 @@ on conflict (kljuc) do nothing;
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
 select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');
+select cron.schedule('obavijesti-ponovi', '*/5 * * * *', 'select public.obavijesti_ponovi()');

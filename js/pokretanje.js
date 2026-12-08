@@ -7,6 +7,8 @@ document.addEventListener("visibilitychange", () => {
   if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
     osvjezi().catch(() => {});
 });
+// veza se vratila: svježi podaci umjesto spremljenih
+window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() => {}); });
 window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;

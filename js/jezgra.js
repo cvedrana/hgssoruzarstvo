@@ -45,6 +45,10 @@ function izOdgovora(t){
   return {access_token: t.access_token, refresh_token: t.refresh_token,
           expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (Number(t.expires_in) || 3600)};
 }
+/* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
+function korisnikIzSesije(){
+  try{ return JSON.parse(atob(SES.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null; }catch(e){ return null; }
+}
 function mreznaGreska(){ const e = new Error("Nema veze s poslužiteljem. Provjeri mrežu i pokušaj ponovno."); e.mreza = true; return e; }
 function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e; }
 

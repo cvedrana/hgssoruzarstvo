@@ -1,6 +1,40 @@
-// Service worker Oružarstva: samo obavijesti na mobitel. Ništa ne sprema za rad bez mreže.
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+// Service worker Oružarstva: obavijesti na mobitel i sama aplikacija za rad bez signala.
+// Podatke ne sprema: to radi aplikacija (zadnje učitano stanje, vidi js/stanje.js).
+// VERZIJU pri objavi upisuje .github/workflows/objava.yml. Dok piše "dev", ništa se ne sprema,
+// da lokalni razvoj uvijek dobiva svježe datoteke.
+const VERZIJA = "dev";
+const SPREMNIK = "oruzarstvo-" + VERZIJA;
+
+// Popis datoteka čita se iz index.html i fonts.css, pa ga ne treba ručno održavati.
+async function datotekeAplikacije(){
+  const popis = new Set(["./", "config.js", "manifest.webmanifest", "fonts/fonts.css"]);
+  const html = await (await fetch("./", {cache: "no-store"})).text();
+  for(const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) popis.add(m[1]);
+  const css = await (await fetch("fonts/fonts.css", {cache: "no-store"})).text();
+  for(const m of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) popis.add("fonts/" + m[1]);
+  return [...popis];
+}
+self.addEventListener("install", e => {
+  if(VERZIJA === "dev"){ self.skipWaiting(); return; }
+  e.waitUntil(caches.open(SPREMNIK).then(async c => c.addAll(await datotekeAplikacije())).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  for(const k of await caches.keys()) if(k.startsWith("oruzarstvo-") && k !== SPREMNIK) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+// Samo GET na vlastitu adresu; Supabase (podaci, prijava, fotografije) uvijek ide izravno na mrežu.
+self.addEventListener("fetch", e => {
+  const r = e.request, u = new URL(r.url);
+  if(VERZIJA === "dev" || r.method !== "GET" || u.origin !== self.location.origin) return;
+  if(r.mode === "navigate"){
+    e.respondWith(fetch(r).catch(() => caches.match("./")));
+    return;
+  }
+  // datoteke s oznakom verzije (?v=) se ne mijenjaju: iz spremnika. Ostalo: prvo mreža, spremnik kad nje nema.
+  if(u.searchParams.has("v")) e.respondWith(caches.match(r).then(x => x || fetch(r)));
+  else e.respondWith(fetch(r).catch(() => caches.match(r, {ignoreSearch: true})));
+});
 
 self.addEventListener("push", e => {
   let d = {};

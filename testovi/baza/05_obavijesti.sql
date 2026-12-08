@@ -33,3 +33,26 @@ select public.dnevne_obavijesti();
 select t.ok(exists (select 1 from public.obavijesti_red where clan_id = t.id('clan@test.hr') and naslov = 'Oprema kasni'),
   'jutarnja obavijest za opremu koja kasni');
 select t.ok((select count(*) from cron.job where jobname = 'obavijesti-dnevno') = 1, 'jutarnje obavijesti su u rasporedu');
+
+-- Ponovno slanje: privremena greška vraća obavijest u red, sve rjeđe, najviše 5 puta.
+delete from public.obavijesti_red;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Ponovno slanje', '', 'proba-ponovno');
+select t.servis();
+select t.ok((select count(*) from public.uzmi_obavijesti()) = 1, 'funkcija za slanje preuzima obavijest');
+select t.ok(public.vrati_u_red((select id from public.obavijesti_red where oznaka = 'proba-ponovno'), 'fcm 503'), 'privremena greška vraća obavijest u red');
+select t.ok((select count(*) from public.uzmi_obavijesti()) = 0, 'vraćena obavijest čeka prije novog pokušaja');
+reset role;
+select t.ok((select ponovi_nakon > now() + interval '1 minute' and pokusaja = 1 and greska = 'fcm 503'
+             from public.obavijesti_red where oznaka = 'proba-ponovno'), 'prvi novi pokušaj za 2 minute, greška zapisana');
+update public.obavijesti_red set ponovi_nakon = now() - interval '1 second' where oznaka = 'proba-ponovno';
+delete from net.pozivi;
+select public.obavijesti_ponovi();
+select t.ok((select count(*) from net.pozivi) = 1, 'raspored poziva slanje kad je vrijeme za novi pokušaj');
+update public.obavijesti_red set pokusaja = 5, poslano = now() where oznaka = 'proba-ponovno';
+select t.servis();
+select t.ok(not public.vrati_u_red((select id from public.obavijesti_red where oznaka = 'proba-ponovno'), 'opet 503'), 'nakon petog pokušaja nema novog');
+reset role;
+select t.ok((select count(*) from cron.job where jobname = 'obavijesti-ponovi') = 1, 'ponovno slanje je u rasporedu');
+select t.kao('oruzar@test.hr');
+select t.greska($$ select public.vrati_u_red(1, 'x') $$, 'permission denied', 'član ne dira red obavijesti');
+reset role;

@@ -150,6 +150,7 @@ async function odjavaSad(){
   spremiSes(null);
   if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
+  zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
   prikaziPrijavu();
 }
@@ -217,10 +218,16 @@ async function start(){
     await ucitaj();
   }catch(e){
     if(e.odjava){ prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+    // bez signala: zadnji podaci s ovog uređaja, ako pripadaju istom računu
+    const s = e.mreza ? procitajPodatke(korisnikIzSesije()) : null;
+    if(s){ JA = s.ja; BEZ_VEZE = s.kad; primijeniPodatke(s.d); pokaziAplikaciju(); return; }
     zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
   }
+  pokaziAplikaciju();
+}
+function pokaziAplikaciju(){
   el("prijava").style.display = "none";
   el("app").style.display = "block";
   render();
@@ -263,8 +270,10 @@ function render(){
     + `<button class="${glavne.includes(TAB) ? "" : "on"}" onclick="otvoriVise()">${IKONE.vise}Više${viseN > 0 ? `<span class="n">${viseN}</span>` : ""}</button>`;
   el("hja").textContent = JA ? (JA.ime + " · " + (KAO_CLAN ? "pogled člana" : (ULOGE[JA.uloga] || "član"))) : "";
   el("hmeni").textContent = JA ? JA.ime.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase() : "";
-  el("probni").innerHTML = POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
-    <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "";
+  el("probni").innerHTML = (BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Nema veze</b>
+    <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
+    Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "") + (POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
+    <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "");
   el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, karta: vKarta, zaduznice: vZad, pregledi: vPregledi, nabava: vNabava,
     naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje, roba: vRoba})[TAB]();
   ukrasi();

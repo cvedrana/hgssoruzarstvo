@@ -84,3 +84,10 @@ create or replace function t.admin_brisi(p_id uuid) returns void
 language sql security definer as $$ delete from auth.users where id = p_id $$;
 revoke execute on function t.admin_novi(text, text), t.admin_brisi(uuid) from public, anon, authenticated;
 grant execute on function t.admin_novi(text, text), t.admin_brisi(uuid) to service_role;
+
+create or replace function t.servis() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  set local role service_role;
+end $$;
+grant execute on function t.servis() to service_role;

@@ -126,7 +126,10 @@ async function datoteka(res, put) {
   const p = normalize(join(KORIJEN, put === '/' ? 'index.html' : decodeURIComponent(put)));
   if (!p.startsWith(KORIJEN) || p.includes(`${KORIJEN}/supabase/`) || p.includes('/.git')) return json(res, 404, {});
   try {
-    const s = await readFile(p);
+    let s = await readFile(p);
+    // kao pri objavi (.github/workflows/objava.yml): oznaka verzije umjesto "dev"
+    if (p.endsWith('index.html')) s = Buffer.from(s.toString().replaceAll('?v=dev', '?v=test'));
+    if (p.endsWith('sw.js')) s = Buffer.from(s.toString().replace('const VERZIJA = "dev"', 'const VERZIJA = "test"'));
     res.writeHead(200, { 'Content-Type': VRSTE[extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(s);
   } catch { json(res, 404, {}); }

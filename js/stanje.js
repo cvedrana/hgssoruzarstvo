@@ -46,7 +46,30 @@ const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z
   razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, z: z.zaduznica || "", trajno: !!z.trajno,
   javljen: z.javljen_povrat || null, pnap: z.povrat_napomena || ""});
 
+/* Rad bez signala: zadnje učitani podaci čuvaju se na uređaju (samo za prijavljenog člana, brišu se pri odjavi).
+   Kad nema veze, aplikacija prikazuje njih, uz traku s vremenom, a izmjene se ne mogu spremiti. */
+const PODACI_K = "oruzarna_podaci_v1";
+let BEZ_VEZE = 0;   // vrijeme prikazanih podataka kad nema veze; 0 kad su podaci svježi
+function spremiPodatke(d){
+  try{ localStorage.setItem(PODACI_K, JSON.stringify({ja: JA, kad: Date.now(), d})); }catch(e){}
+}
+function procitajPodatke(korisnik){
+  let s = null; try{ s = JSON.parse(localStorage.getItem(PODACI_K) || "null"); }catch(e){}
+  return s && s.ja && s.d && s.ja.user_id === korisnik ? s : null;
+}
+function zaboraviPodatke(){ try{ localStorage.removeItem(PODACI_K); }catch(e){} }
+
 async function ucitaj(){
+  let d;
+  try{ d = await dohvatiPodatke(); BEZ_VEZE = 0; spremiPodatke(d); }
+  catch(e){
+    const s = e.mreza ? procitajPodatke(JA && JA.user_id) : null;
+    if(!s) throw e;
+    d = s.d; BEZ_VEZE = s.kad;
+  }
+  primijeniPodatke(d);
+}
+async function dohvatiPodatke(){
   const neobavezno = p => p.catch(() => []);   // tablice koje starija baza možda još nema
   const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
@@ -66,6 +89,12 @@ async function ucitaj(){
     neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
+  const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
+  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, vel: (ja && ja.velicine) || {}};
+}
+function primijeniPodatke(d){
+  const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz} = d;
   SLIKE_Z = {};
   (slz || []).forEach(x => { (SLIKE_Z[x.zaduznica] = SLIKE_Z[x.zaduznica] || []).push({id: x.id, put: x.put, vrsta: x.vrsta, dodano: x.dodano}); });
   PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
@@ -94,9 +123,8 @@ async function ucitaj(){
   (vani || []).forEach(v => { S.vani[v.oprema_id] = {clan: v.clan_ime, rok: v.rok, trajno: !!v.trajno}; });
   S.cons = pot.map(c => ({id: c.id, naziv: c.naziv, jed: c.jed, kol: c.kol, min: c.min_kol, zona: c.zona || "", mjesto: c.mjesto || ""}));
   S.rokovi = rok.map(r => ({id: r.id, naziv: r.naziv, vrsta: r.vrsta, kol: r.kol, rok: r.rok, zona: r.zona || "", opr: r.oprema_id || ""}));
-  CL = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  const ja = pravaOruzara() ? CL.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
-  MOJE_VEL = (ja && ja.velicine) || {};
+  CL = d.cl || [];
+  MOJE_VEL = d.vel || {};
   KOS = KOS.filter(id => IDX.has(id));
   ZADNJE_UCITANO = Date.now();
 }

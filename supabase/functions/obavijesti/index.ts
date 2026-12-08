@@ -32,7 +32,7 @@ async function rest(put: string, opc: RequestInit = {}) {
   return t ? JSON.parse(t) : null;
 }
 
-type Obavijest = { id: number; clan_id: string; naslov: string; tekst: string; url: string; oznaka: string; hitno: boolean };
+type Obavijest = { id: number; clan_id: string; naslov: string; tekst: string; url: string; oznaka: string; hitno: boolean; pokusaja: number };
 type Pretplata = { id: number; clan_id: string; endpoint: string; p256dh: string; auth: string };
 const enc = new TextEncoder();
 
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   const pretplate: Pretplata[] = await rest("obavijesti_pretplate?select=id,clan_id,endpoint,p256dh,auth&clan_id=in.(" + clanovi.join(",") + ")") ?? [];
   let poslano = 0;
   for (const o of red) {
-    let ok = 0;
+    let ok = 0, prolazna = false;
     const greske: string[] = [];
     const poruka = enc.encode(JSON.stringify({ naslov: o.naslov, tekst: o.tekst, url: o.url, oznaka: o.oznaka }));
     for (const p of pretplate.filter((x) => x.clan_id === o.clan_id)) {
@@ -60,11 +60,17 @@ Deno.serve(async (req) => {
         });
         if (r.status === 404 || r.status === 410) await rest("obavijesti_pretplate?id=eq." + p.id, { method: "DELETE" });
         else if (r.ok) ok++;
-        else greske.push(r.status + " " + (await r.text()).slice(0, 120));
-      } catch (e) { greske.push(String(e).slice(0, 120)); }
+        else {
+          if (r.status === 429 || r.status >= 500) prolazna = true;
+          greske.push(r.status + " " + (await r.text()).slice(0, 120));
+        }
+      } catch (e) { prolazna = true; greske.push(String(e).slice(0, 120)); }
     }
     poslano += ok;
-    await rest("obavijesti_red?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ uredaja: ok, greska: greske.join(" | ").slice(0, 500) }) });
+    const greska = greske.join(" | ").slice(0, 500);
+    // Nijedan uređaj nije primio, a greška je privremena: baza je vraća u red za kasnije (najviše 5 pokušaja).
+    if (ok === 0 && prolazna) await rest("rpc/vrati_u_red", { method: "POST", body: JSON.stringify({ p_id: o.id, p_greska: greska }) });
+    else await rest("obavijesti_red?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ uredaja: ok, greska }) });
   }
   return Response.json({ redova: red.length, poslano });
 });
