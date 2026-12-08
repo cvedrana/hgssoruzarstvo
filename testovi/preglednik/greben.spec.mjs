@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { prijavi, pratiGreske } from './pomoc.mjs';
+import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
 // Izgled "Greben" (odabran 8. 12. 2026.): zaglavlje je na tamnijem nebu, a na njegovu dnu je jedan obris planine,
 // od ruba do ruba zaslona. Nema izohipsi ni kote "▲ Ivanščica 1060". Obris je boje stranice, pa planina prelazi u stranicu.
@@ -46,13 +46,18 @@ test('obris planine je jednom, od ruba do ruba, bez izohipsi i kote', async ({ p
 });
 
 // Nalazi pregleda PR-a #38.
-test('ispis: sadržaj počinje na rubu papira, kao prije neba (naljepnice Avery L7160 imaju 0,1 mm zazora)', async ({ page }) => {
+test('ispis: naljepnice počinju na rubu papira, i kad je prikazano upozorenje (Avery L7160 ima 0,1 mm zazora)', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Naljepnice');
+  // upozorenje "Nema veze" iznad sadržaja; na papiru se ne vidi i ne smije ništa pomaknuti
+  await page.evaluate(() => { BEZ_VEZE = Date.now(); render(); });
+  await expect(page.locator('#probni .probni')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
-  const p = await page.locator('#view').evaluate((v) => { const w = v.closest('.wrap'); const s = getComputedStyle(w); return [s.paddingTop, s.marginTop]; });
-  expect(p).toEqual(['0px', '0px']);
+  const vrh = await page.locator('#view').evaluate((v) => v.getBoundingClientRect().top + window.scrollY);
+  expect(vrh).toBe(0);
   await expect(page.locator('.nebo')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => { BEZ_VEZE = 0; render(); });
 });
 
 test('svijetli izgled ima svoje nebo, a obris je boje stranice', async ({ page }) => {
@@ -72,8 +77,11 @@ test('prijava na niskom zaslonu: obris ne prekriva polja, a vrh okvira se vidi',
   await page.setViewportSize({ width: 360, height: 300 });
   await page.goto('/');
   await expect(page.locator('#p_email')).toBeAttached();
-  const vrh = await page.locator('.prijava-box').evaluate((e) => e.getBoundingClientRect().top);
-  expect(vrh).toBeGreaterThanOrEqual(0);   // prije je okvir bio odrezan na vrhu i nije se mogao pomaknuti
+  // od vrha zaslona za prijavu: okvir počinje unutar zaslona, a ostatak se može pomaknuti (prije je vrh bio odrezan)
+  const r = await page.locator('#prijava').evaluate((p) => { p.scrollTop = 0; const b = p.querySelector('.prijava-box').getBoundingClientRect();
+    return { vrh: b.top, pomice: p.scrollHeight > p.clientHeight }; });
+  expect(r.vrh).toBeGreaterThanOrEqual(0);
+  expect(r.pomice).toBe(true);
   for (const id of ['#p_email', '#p_loz', '#p_gumb']) {
     await page.locator(id).scrollIntoViewIfNeeded();
     const pogodak = await page.locator(id).evaluate((e) => { const r = e.getBoundingClientRect();
