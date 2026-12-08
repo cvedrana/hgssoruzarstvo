@@ -205,7 +205,10 @@ function spremiPregledGrupe(gid){
   // dok je obrazac bio otvoren, skupina se možda promijenila: tada se obrazac osvježi i ništa ne sprema
   if(a.map(x => x.id).join() !== PG.ids.join()){
     toast("Skupina se u međuvremenu promijenila. Provjeri popis pa spremi.", "warn");
-    return g && a.length ? pregledGrupe(gid) : closeSheet();
+    if(!(g && a.length)) return closeSheet();
+    pregledGrupe(gid);
+    for(const [k, v] of Object.entries({c_dat: dat, c_tko: tko, c_nap: nap})) if(el(k)) el(k).value = v;   // upisano ostaje
+    return;
   }
   return radnja(() => rpc("upisi_preglede", {p_oprema: PG.ids, p_datum: dat, p_pregledao: tko, p_nalaz: "ISPRAVNO", p_napomena: nap}),
     "Pregled je upisan za " + komada(a.length) + ".");

@@ -137,7 +137,7 @@ async function rucnoOsvjezi(){
   try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
 }
 function greska(e){
-  if(e && e.odjava){ JA = null; closeSheet(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+  if(e && e.odjava){ JA = null; closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
 /* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka.
@@ -170,11 +170,20 @@ const sljPregled = it => it.sljPregl || null;
    "Označi sve" i skupina jednakih komada uzimaju samo ono što je u oružarstvu; zadužen komad ili onaj u akciji
    ili na servisu nije pred oružarom, pa se označava samo pojedinačno. */
 const zaSkupniPregled = it => it.psa && !["KARANTENA", "NA SERVISU", "RASHODOVANO"].includes(it.status);
-const uOruzarstvu = it => it.status === "NA STANJU" || it.status === "NA PREGLEDU";
+/* U oružarstvu: na mjestu ili čeka pregled, i nije u kompletu koji je zadužen, u akciji ili na servisu
+   (izdavanjem kompleta mijenja se samo status kompleta, sadržaj ostaje "na stanju"). */
+const KOMPLET_VANI = ["ZADUŽENO", "U AKCIJI", "NA SERVISU"];
+const kompletVani = it => { const k = it.komplet ? byId(it.komplet) : null; return k && KOMPLET_VANI.includes(k.status) ? k : null; };
+const uOruzarstvu = it => (it.status === "NA STANJU" || it.status === "NA PREGLEDU") && !kompletVani(it);
 /* "a", "a i b", "a, b i c" */
 const nabroji = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " i " + a[a.length - 1];
 /* Zašto komad nije u oružarstvu: "zaduženo, Ana Članica", "u akciji", "na servisu". */
-const gdjeJe = i => i.status === "ZADUŽENO" && S.vani[i.id] ? "zaduženo, " + S.vani[i.id].clan : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
+function gdjeJe(i){
+  const k = (i.status === "NA STANJU" || i.status === "NA PREGLEDU") && kompletVani(i);
+  if(k) return "u kompletu " + k.id + ", " + gdjeJe(k);
+  if(i.status === "ZADUŽENO" && S.vani[i.id]) return "zaduženo, " + S.vani[i.id].clan;
+  return i.status === "KARANTENA" ? "u karanteni" : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
+}
 function psaStanje(it){
   if(!it.psa) return null;
   const r = rashod(it);

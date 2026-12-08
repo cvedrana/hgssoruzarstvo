@@ -40,12 +40,17 @@ function izvList(naslov, podnaslov, tijelo){
 }
 
 async function napraviIzvjestaj(){
+  const vrsta = IZV.vrsta;
   try{
-    if(IZV.vrsta === "zaduzenja") await izvZaduzenja();
+    if(vrsta === "zaduzenja") await izvZaduzenja();
     else{
-      // inventar i vrijednost računaju se iz podataka u aplikaciji, pa se prvo osvježe (bez veze ostaju spremljeni)
-      await ucitaj().catch(() => {});
-      if(IZV.vrsta === "inventar") izvInventar(); else izvVrijednost();
+      // inventar i vrijednost računaju se iz podataka u aplikaciji, pa se prvo osvježe; ako to ne uspije,
+      // izvještaj piše od kada su podaci (istekla prijava vodi na prijavu)
+      IZV.staro = 0;
+      try{ await ucitaj(); }
+      catch(e){ if(e && e.odjava) throw e; IZV.staro = ZADNJE_UCITANO; toast("Podaci se nisu osvježili. Izvještaj je od zadnjeg učitavanja.", "warn"); }
+      if(IZV.vrsta !== vrsta) return;   // u međuvremenu je odabran drugi izvještaj
+      if(vrsta === "inventar") izvInventar(); else izvVrijednost();
     }
     render();
     const e = el("izv"); if(e) e.scrollIntoView({behavior: "smooth", block: "start"});
@@ -53,9 +58,9 @@ async function napraviIzvjestaj(){
 }
 
 /* Na izvještaju piše od kada su podaci: danas, ili bez veze zadnji spremljeni na uređaju. */
-const izvStanje = () => BEZ_VEZE
-  ? "bez veze, podaci od " + new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit"})
-  : "stanje na dan " + fmt(iso(0));
+const izvVrijeme = t => new Date(t).toLocaleString("hr-HR", {day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit"});
+const izvStanje = () => BEZ_VEZE ? "izrađeno bez internetske veze, podaci od " + izvVrijeme(BEZ_VEZE)
+  : IZV.staro ? "podaci od " + izvVrijeme(IZV.staro) : "stanje na dan " + fmt(iso(0));
 
 /* Tko je što imao u razdoblju: zaduženja koja su počela prije kraja razdoblja i nisu vraćena prije njegova početka.
    Skupine su po članu (ne po imenu upisanom na zaduženju), s njegovim sadašnjim imenom. */

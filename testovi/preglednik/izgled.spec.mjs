@@ -32,7 +32,7 @@ test('tamni izgled je osnovni, svijetli se bira u izborniku i pamti', async ({ p
 
 test('izbor izgleda stane i na uski mobitel, a izbornik ne skače na vrh', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await prijavi(page, 'clan@test.hr');
+  await prijavi(page, 'oruzar@test.hr');   // oružar ima dulji izbornik, pa se stvarno pomiče
   await page.locator('#tabbar').getByRole('button', { name: /^Više/ }).click();
   const gumbi = page.locator('#sheet .izgled .seg button');
   await expect(gumbi).toHaveCount(3);
@@ -41,8 +41,12 @@ test('izbor izgleda stane i na uski mobitel, a izbornik ne skače na vrh', async
   const tijelo = page.locator('#sheet .sheet-b');
   await tijelo.evaluate((e) => { e.scrollTop = e.scrollHeight; });
   const prije = await tijelo.evaluate((e) => e.scrollTop);
+  expect(prije).toBeGreaterThan(0);
+  await page.locator('#sheet').getByRole('button', { name: 'Kao mobitel' }).scrollIntoViewIfNeeded();
+  await tijelo.evaluate((e) => { e.scrollTop = e.scrollHeight; });
+  const vrh = await tijelo.evaluate((e) => e.scrollTop);
   await page.locator('#sheet').getByRole('button', { name: 'Kao mobitel' }).click();
   await expect(page.locator('#sheet').getByRole('button', { name: 'Kao mobitel' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#sheet').getByRole('button', { name: 'Tamni' })).toHaveAttribute('aria-pressed', 'false');
-  expect(await tijelo.evaluate((e) => e.scrollTop)).toBe(prije);
+  expect(await tijelo.evaluate((e) => e.scrollTop)).toBe(vrh);
 });
