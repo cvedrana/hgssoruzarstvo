@@ -1,0 +1,170 @@
+// Testni poslužitelj: aplikacija iz repozitorija + zamjena za Supabase.
+//   /rest/v1/*     -> pravi PostgREST nad testnom bazom (prava i pravila su prava)
+//   /auth/v1/*     -> prijava lozinkom iz auth.users, potpisani JWT
+//   /storage/v1/*  -> fotografije u memoriji
+//   /config.js     -> pokazuje na ovaj poslužitelj
+// Bez vanjskih paketa. Pokreće ga testovi/preglednik.sh.
+import http from 'node:http';
+import { createHmac } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { obradi as clanovi, Greska } from '../../supabase/functions/clanovi/clanovi.js';
+
+const KORIJEN = normalize(join(import.meta.dirname, '..', '..'));
+const PORT = Number(process.env.TEST_PORT || 4173);
+const POSTGREST = process.env.TEST_POSTGREST || 'http://127.0.0.1:3011';
+const TAJNA = process.env.TEST_JWT_TAJNA || 'testna-tajna-za-jwt-najmanje-32-znaka';
+
+const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+function jwt(claims) {
+  const zag = b64({ alg: 'HS256', typ: 'JWT' }), tij = b64(claims);
+  return `${zag}.${tij}.${createHmac('sha256', TAJNA).update(`${zag}.${tij}`).digest('base64url')}`;
+}
+function procitaj(tok) {
+  try {
+    const [z, t, p] = String(tok || '').split('.');
+    if (createHmac('sha256', TAJNA).update(`${z}.${t}`).digest('base64url') !== p) return null;
+    return JSON.parse(Buffer.from(t, 'base64url').toString());
+  } catch { return null; }
+}
+const SERVIS = () => jwt({ role: 'service_role', exp: Math.floor(Date.now() / 1000) + 600 });
+
+async function servisRpc(ime, arg) {
+  const r = await fetch(`${POSTGREST}/rpc/${ime}`, {
+    method: 'POST', body: JSON.stringify(arg),
+    headers: { 'Content-Type': 'application/json', 'Content-Profile': 't', 'Accept-Profile': 't', Authorization: `Bearer ${SERVIS()}` },
+  });
+  if (!r.ok) throw new Error(`${ime}: ${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+function sesija(korisnik) {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    access_token: jwt({ sub: korisnik.id, email: korisnik.email, role: 'authenticated', aud: 'authenticated', exp }),
+    refresh_token: `osvjezi.${korisnik.id}`, token_type: 'bearer', expires_in: 3600, expires_at: exp,
+    user: { id: korisnik.id, email: korisnik.email },
+  };
+}
+
+const json = (res, status, tijelo) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(tijelo === undefined ? '' : JSON.stringify(tijelo)); };
+const tijelo = (req) => new Promise((ok) => { const d = []; req.on('data', (c) => d.push(c)); req.on('end', () => ok(Buffer.concat(d))); });
+
+const SLIKE = new Map();
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAFfgJ/y8SZ2gAAAABJRU5ErkJggg==', 'base64');
+const VRSTE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+
+async function auth(req, res, put, url) {
+  const b = await tijelo(req);
+  const ulaz = b.length ? JSON.parse(b.toString()) : {};
+  if (put === 'token' && url.searchParams.get('grant_type') === 'password') {
+    const [k] = await servisRpc('prijava', { p_email: ulaz.email || '', p_lozinka: ulaz.password || '' });
+    if (!k) return json(res, 400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+    return json(res, 200, sesija(k));
+  }
+  if (put === 'token' && url.searchParams.get('grant_type') === 'refresh_token') {
+    const id = String(ulaz.refresh_token || '').replace(/^osvjezi\./, '');
+    const [k] = await servisRpc('korisnik', { p_id: id });
+    return k ? json(res, 200, sesija(k)) : json(res, 400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
+  }
+  const tvrdnje = procitaj((req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (put.startsWith('admin/users')) {
+    if (!tvrdnje || tvrdnje.role !== 'service_role') return json(res, 403, { msg: 'Admin API traži servisni ključ.' });
+    const id = put.split('/')[2];
+    if (req.method === 'POST') return json(res, 200, { id: await servisRpc('admin_novi', { p_email: ulaz.email, p_lozinka: ulaz.password || crypto.randomUUID() }) });
+    if (req.method === 'PUT') { if (ulaz.password) await servisRpc('nova_lozinka', { p_id: id, p_lozinka: ulaz.password }); return json(res, 200, { id }); }
+    if (req.method === 'DELETE') { await servisRpc('admin_brisi', { p_id: id }); return json(res, 200, {}); }
+  }
+  if (put === 'user') {
+    if (!tvrdnje) return json(res, 401, { msg: 'Unauthorized' });
+    if (req.method === 'PUT' && ulaz.password) await servisRpc('nova_lozinka', { p_id: tvrdnje.sub, p_lozinka: ulaz.password });
+    return json(res, 200, { id: tvrdnje.sub, email: tvrdnje.email });
+  }
+  if (put === 'logout') return json(res, 204);
+  if (put === 'otp') return json(res, 200, {});
+  return json(res, 404, { msg: `Testni poslužitelj ne zna /auth/v1/${put}` });
+}
+
+async function storage(req, res, put) {
+  if (req.method === 'POST' && put.startsWith('object/sign/')) {
+    const kanta = put.slice('object/sign/'.length);
+    const { paths = [] } = JSON.parse((await tijelo(req)).toString() || '{}');
+    return json(res, 200, paths.map((p) => ({ path: p, signedURL: `/object/public/${kanta}/${p}?token=test` })));
+  }
+  if (req.method === 'POST' && put.startsWith('object/')) {
+    SLIKE.set(put.slice('object/'.length), await tijelo(req));
+    return json(res, 200, { Key: put.slice('object/'.length) });
+  }
+  if (req.method === 'GET' && put.startsWith('object/public/')) {
+    const s = SLIKE.get(put.slice('object/public/'.length)) || PNG;
+    res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(s);
+  }
+  if (req.method === 'DELETE') return json(res, 200, []);
+  return json(res, 404, {});
+}
+
+async function rest(req, res, put, url) {
+  const zag = {};
+  for (const k of ['authorization', 'content-type', 'prefer', 'range', 'range-unit', 'accept', 'content-profile', 'accept-profile']) {
+    if (req.headers[k]) zag[k] = req.headers[k];
+  }
+  let siguranPut;
+  try {
+    siguranPut = decodeURIComponent(put);
+  } catch {
+    return json(res, 400, { message: 'Neispravna REST putanja.' });
+  }
+  if (
+    siguranPut.startsWith('/') ||
+    siguranPut.includes('\\') ||
+    siguranPut.includes('//') ||
+    /(^|\/)\.\.(\/|$)/.test(siguranPut) ||
+    !/^[A-Za-z0-9._~!$&'()*+,;=:@/-]*$/.test(siguranPut)
+  ) return json(res, 400, { message: 'Neispravna REST putanja.' });
+  const tij = ['GET', 'HEAD'].includes(req.method) ? undefined : await tijelo(req);
+  const r = await fetch(`${POSTGREST}/${siguranPut}${url.search}`, { method: req.method, headers: zag, body: tij });
+  const van = {};
+  for (const k of ['content-type', 'content-range', 'location']) if (r.headers.get(k)) van[k] = r.headers.get(k);
+  res.writeHead(r.status, van);
+  res.end(Buffer.from(await r.arrayBuffer()));
+}
+
+async function datoteka(res, put) {
+  if (put === '/config.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript' });
+    return res.end(`window.ORUZARNA = { SUPABASE_URL: location.origin, SUPABASE_KEY: "testni-javni-kljuc-za-lokalne-testove", VAPID_JAVNI: "" };`);
+  }
+  const p = normalize(join(KORIJEN, put === '/' ? 'index.html' : decodeURIComponent(put)));
+  if (!p.startsWith(KORIJEN) || p.includes(`${KORIJEN}/supabase/`) || p.includes('/.git')) return json(res, 404, {});
+  try {
+    let s = await readFile(p);
+    // kao pri objavi (.github/workflows/objava.yml): oznaka verzije umjesto "dev"
+    if (p.endsWith('index.html')) s = Buffer.from(s.toString().replaceAll('?v=dev', '?v=test'));
+    if (p.endsWith('sw.js')) s = Buffer.from(s.toString().replace('const VERZIJA = "dev"', 'const VERZIJA = "test"'));
+    res.writeHead(200, { 'Content-Type': VRSTE[extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(s);
+  } catch { json(res, 404, {}); }
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  try {
+    if (url.pathname.startsWith('/auth/v1/')) return await auth(req, res, url.pathname.slice(9), url);
+    if (url.pathname.startsWith('/rest/v1/')) return await rest(req, res, url.pathname.slice(9), url);
+    if (url.pathname.startsWith('/storage/v1/')) return await storage(req, res, url.pathname.slice(12));
+    if (url.pathname === '/functions/v1/clanovi') {
+      try {
+        const b = await tijelo(req);
+        return json(res, 200, await clanovi({ metoda: req.method, zaglavlja: new Headers(req.headers), tijelo: b.length ? JSON.parse(b) : {} },
+          { BAZA: `http://127.0.0.1:${PORT}`, KLJUC: SERVIS() }));
+      } catch (e) { return json(res, e instanceof Greska ? e.status : 500, { message: e.message }); }
+    }
+    if (url.pathname.startsWith('/functions/v1/')) return json(res, 200, {});
+    return await datoteka(res, url.pathname);
+  } catch (e) {
+    console.error(e);
+    json(res, 500, { msg: 'Interna greška poslužitelja.' });
+  }
+}).listen(PORT, '127.0.0.1', () => console.log(`testni poslužitelj: http://127.0.0.1:${PORT}`));

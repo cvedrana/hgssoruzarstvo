@@ -329,7 +329,9 @@ begin
   if o.vijek > 0 and (o.dat_proiz + make_interval(years => o.vijek))::date <= public.danas() then
     return 'Istekao rok uporabe';
   end if;
-  select max(datum) into zp from public.pregledi where oprema_id = o.id;
+  -- vrijedi samo pregled s ispravnim nalazom; "za servis" i "za rashod" nisu potvrda ispravnosti
+  select max(datum) into zp from public.pregledi
+   where oprema_id = o.id and nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM');
   if zp is null then return 'Nema pregleda'; end if;
   if (zp + interval '12 months')::date < public.danas() then return 'Pregled istekao'; end if;
   return null;
@@ -460,14 +462,15 @@ begin
   end loop;
 end $$;
 
--- ---------- pogled: oprema sa zadnjim pregledom ----------
+-- ---------- pogled: oprema sa zadnjim valjanim pregledom ----------
 drop view if exists public.oprema_stanje;
 create view public.oprema_stanje with (security_invoker = true) as
 select o.*, p.datum as zadnji_pregled, p.pregledao
 from public.oprema o
 left join lateral (
   select datum, pregledao from public.pregledi
-  where oprema_id = o.id order by datum desc, id desc limit 1
+  where oprema_id = o.id and nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
+  order by datum desc, id desc limit 1
 ) p on true;
 
 -- ---------- radnje (pozivaju se iz aplikacije) ----------
@@ -835,39 +838,14 @@ begin
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
 end $$;
 
--- Oružar postavlja članu lozinku, a ako član još nema račun za prijavu, i račun.
--- Služi dok slanje e-pošte nije postavljeno ili kad član ne može do svoje pošte.
--- Član lozinku poslije mijenja sam. Funkcija piše u Supabase tablice auth.users i auth.identities.
-create or replace function public.postavi_lozinku(p_clan uuid, p_lozinka text)
-returns void language plpgsql security definer set search_path = public, extensions as $$
-declare c public.clanovi; v_id uuid; v_hash text; v_inst uuid;
-begin
-  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
-  if p_lozinka is null or length(p_lozinka) < 8 then
-    raise exception 'Lozinka mora imati najmanje 8 znakova.';
-  end if;
-  select * into c from public.clanovi where id = p_clan;
-  if not found then raise exception 'Član nije pronađen.'; end if;
-  v_hash := extensions.crypt(p_lozinka, extensions.gen_salt('bf', 10));
-  select id into v_id from auth.users where lower(email) = c.email limit 1;
-  if v_id is null then
-    v_id := gen_random_uuid();
-    select coalesce((select instance_id from auth.users limit 1), '00000000-0000-0000-0000-000000000000'::uuid) into v_inst;
-    insert into auth.users(instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-                           confirmation_token, recovery_token, email_change_token_new, email_change,
-                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-    values (v_inst, v_id, 'authenticated', 'authenticated', c.email, v_hash, now(), '', '', '', '',
-            '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
-    insert into auth.identities(provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-    values (v_id::text, v_id,
-            jsonb_build_object('sub', v_id::text, 'email', c.email, 'email_verified', true, 'phone_verified', false),
-            'email', now(), now(), now());
-  else
-    update auth.users
-       set encrypted_password = v_hash, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
-     where id = v_id;
-  end if;
-end $$;
+-- Lozinku članu postavlja Edge Function "clanovi" preko Supabaseovog Admin API-ja (supabase/functions/clanovi).
+-- Stara funkcija postavi_lozinku pisala je izravno u auth.users i auth.identities, što se kvari kad Supabase promijeni te tablice.
+drop function if exists public.postavi_lozinku(uuid, text);
+
+-- Edge Function traži račun za prijavu po adresi e-pošte. Smije je zvati samo servisna uloga.
+create or replace function public.korisnik_po_emailu(p_email text) returns uuid
+language sql stable security definer set search_path = public as
+$$ select id from auth.users where lower(email) = lower(trim(p_email)) order by created_at limit 1 $$;
 
 -- ---------- zahtjevi za nabavu ----------
 -- Tijek: CEKA (poslao oružar) -> ODOBRENO ili ODBIJENO (pročelnik) -> NARUCENO -> STIGLO; ODUSTALO u bilo kojem trenutku prije STIGLO.
@@ -1021,6 +999,55 @@ begin
   end if;
 end $$;
 
+-- ---------- unos i uvoz opreme ----------
+-- Jedna radnja za ručni unos i uvoz iz tablice: oprema, prvi pregledi i (ako je oprema stigla iz nabave)
+-- zatvaranje zahtjeva za nabavu. Sve se upiše ili ništa, pa prekid usred uvoza ne ostavlja pola inventara.
+create or replace function public.unesi_opremu(p_komadi jsonb, p_pregledi jsonb default '[]'::jsonb,
+    p_nabava bigint default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int; v_dupl text;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if jsonb_typeof(p_komadi) is distinct from 'array' or jsonb_array_length(p_komadi) = 0 then
+    raise exception 'Nema opreme za unos.';
+  end if;
+  if jsonb_array_length(p_komadi) > 2000 then raise exception 'Najviše 2000 komada odjednom.'; end if;
+  select string_agg(distinct upper(trim(r.id)), ', ') into v_dupl
+    from jsonb_to_recordset(p_komadi) as r(id text)
+   where exists (select 1 from public.oprema o where o.id = upper(trim(r.id)));
+  if v_dupl is not null then raise exception 'Oznaka % već postoji.', v_dupl; end if;
+
+  -- prvo kompleti i samostalni komadi, zatim sadržaj kompleta
+  for n in 0..1 loop
+    insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
+                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta)
+    select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
+           r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
+           coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
+           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, '')
+      from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
+           zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
+           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text)
+     where (nullif(r.komplet, '') is not null) = (n = 1);
+  end loop;
+
+  insert into public.pregledi (oprema_id, datum, pregledao, nalaz, napomena)
+  select upper(trim(r.oprema_id)), r.datum, coalesce(nullif(trim(r.pregledao), ''), public.moje_ime()),
+         coalesce(r.nalaz, 'ISPRAVNO'), coalesce(r.napomena, '')
+    from jsonb_to_recordset(coalesce(p_pregledi, '[]'::jsonb))
+         as r(oprema_id text, datum date, pregledao text, nalaz text, napomena text);
+  if exists (select 1 from jsonb_to_recordset(coalesce(p_pregledi, '[]'::jsonb)) as r(datum date)
+              where r.datum is null or r.datum > public.danas()) then
+    raise exception 'Datum pregleda ne može biti prazan ni u budućnosti.';
+  end if;
+
+  if p_nabava is not null then
+    update public.nabava_plan set status = 'STIGLO' where id = p_nabava;
+    if not found then raise exception 'Zahtjev za nabavu nije pronađen.'; end if;
+  end if;
+  return jsonb_array_length(p_komadi);
+end $$;
+
 -- ---------- prava pristupa (RLS) ----------
 alter table public.clanovi    enable row level security;
 alter table public.zone       enable row level security;
@@ -1064,6 +1091,16 @@ end $$;
 
 -- zahtjev za nabavu se ne briše, nego povlači (status ODUSTALO)
 drop policy if exists brisanje on public.nabava_plan;
+
+-- Nabava (cijene, poveznice, napomene) i fotografije za preslagivanje su za oružare i pročelnika.
+-- Od postavki član treba samo tlocrt za kartu i oznaku probnih podataka.
+drop policy if exists citanje on public.nabava_plan;
+create policy citanje on public.nabava_plan for select to authenticated using (public.je_oruzar());
+drop policy if exists citanje on public.fotografije;
+create policy citanje on public.fotografije for select to authenticated using (public.je_oruzar());
+drop policy if exists citanje on public.postavke;
+create policy citanje on public.postavke for select to authenticated
+  using (public.je_oruzar() or (public.ja() is not null and kljuc in ('tlocrt', 'probni_podaci')));
 
 -- roba: član vidi svoje izdano i svoje zahtjeve, oružar sve; mijenja se samo kroz funkcije
 drop policy if exists citanje on public.roba_izdano;
@@ -1181,6 +1218,9 @@ create table if not exists public.obavijesti_red (
 );
 -- Ista oznaka za istog člana dok nije poslana: više komada iste zadužnice daje jednu obavijest.
 create unique index if not exists obavijesti_red_ceka on public.obavijesti_red(clan_id, oznaka) where poslano is null and oznaka <> '';
+-- Ponovno slanje kad push servis privremeno ne odgovori: najviše 5 pokušaja, sve rjeđe.
+alter table public.obavijesti_red add column if not exists pokusaja int not null default 0;
+alter table public.obavijesti_red add column if not exists ponovi_nakon timestamptz;
 alter table public.obavijesti_red enable row level security;
 
 create or replace function public.komada(n int) returns text language sql immutable as
@@ -1213,7 +1253,7 @@ begin
 end $$;
 
 -- Red -> Edge Function. pg_net šalje zahtjev tek kad se transakcija potvrdi.
-create or replace function public.obavijesti_posalji() returns trigger
+create or replace function public.pozovi_slanje() returns void
 language plpgsql security definer set search_path = public as $$
 declare v_url text; v_tajna text;
 begin
@@ -1223,7 +1263,20 @@ begin
     perform net.http_post(url := v_url, body := '{}'::jsonb,
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-tajna', v_tajna), timeout_milliseconds := 8000);
   end if;
+end $$;
+create or replace function public.obavijesti_posalji() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.pozovi_slanje();
   return null;
+end $$;
+-- Svakih nekoliko minuta (pg_cron): ako neka obavijest čeka ponovni pokušaj, pozovi slanje.
+create or replace function public.obavijesti_ponovi() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.obavijesti_red where poslano is null and ponovi_nakon <= now()) then
+    perform public.pozovi_slanje();
+  end if;
 end $$;
 drop trigger if exists obavijesti_red_posalji on public.obavijesti_red;
 create trigger obavijesti_red_posalji after insert or update of tekst on public.obavijesti_red
@@ -1232,9 +1285,30 @@ create trigger obavijesti_red_posalji after insert or update of tekst on public.
 -- Funkcija za slanje preuzima neposlane obavijesti; dvije istodobne ne uzmu istu.
 create or replace function public.uzmi_obavijesti() returns setof public.obavijesti_red
 language sql security definer set search_path = public as $$
-  update public.obavijesti_red set poslano = now()
-   where id in (select id from public.obavijesti_red where poslano is null order by id limit 200 for update skip locked)
+  update public.obavijesti_red set poslano = now(), pokusaja = pokusaja + 1
+   where id in (select id from public.obavijesti_red
+                 where poslano is null and (ponovi_nakon is null or ponovi_nakon <= now())
+                 order by id limit 200 for update skip locked)
   returning * $$;
+
+-- Slanje nije uspjelo zbog privremene greške (nema veze, servis preopterećen): vrati u red za kasnije.
+-- Čeka se 2, 4, 8, 16 minuta; nakon petog pokušaja obavijest ostaje neposlana, s upisanom greškom.
+-- Ako za istog člana već čeka novija obavijest iste vrste, ova se ne vraća (novija je zamjenjuje).
+create or replace function public.vrati_u_red(p_id bigint, p_greska text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare o public.obavijesti_red;
+begin
+  select * into o from public.obavijesti_red where id = p_id for update;
+  if not found then return false; end if;
+  update public.obavijesti_red set greska = left(coalesce(p_greska, ''), 500) where id = p_id;
+  if o.pokusaja >= 5 or (o.oznaka <> '' and exists (select 1 from public.obavijesti_red
+      where clan_id = o.clan_id and oznaka = o.oznaka and poslano is null and id <> o.id)) then
+    return false;
+  end if;
+  update public.obavijesti_red set poslano = null, ponovi_nakon = now() + make_interval(mins => power(2, o.pokusaja)::int)
+   where id = p_id;
+  return true;
+end $$;
 
 -- Pretplata uređaja. Prima se samo adresa poznatog push servisa.
 create or replace function public.spremi_pretplatu(p_endpoint text, p_p256dh text, p_auth text, p_uredaj text default '')
@@ -1364,41 +1438,45 @@ begin
 end $$;
 
 -- ---------- dozvole za Data API ----------
-revoke all on all tables in schema public from anon;
+-- Supabase svim tablicama zadano daje sva prava za anon i authenticated. RLS i dalje brani podatke,
+-- ali ovdje se ta prava oduzimaju, pa vrijedi samo ono što je ispod izrijekom dodijeljeno.
+revoke all on all tables in schema public from anon, authenticated;
 grant usage on schema public to authenticated;
 grant select, insert, update on public.clanovi, public.zone, public.kategorije, public.oprema,
       public.pregledi, public.dogadaji, public.postavke to authenticated;
-grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije, public.nabava_plan to authenticated;
+grant select, insert, update, delete on public.potrosno, public.rokovi, public.mjesta, public.fotografije to authenticated;
+grant select, insert, update on public.nabava_plan to authenticated;
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
 grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
 grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
 
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
-  public.zatrazi_opremu(text, date, text), public.otkazi_zahtjev(bigint),
-  public.odluci_zahtjev(bigint, boolean, text, date), public.zaduzi(text, uuid, date, text),
-  public.razduzi(bigint, text), public.upisi_pregled(text, date, text, text, text, date, int),
+  public.otkazi_zahtjev(bigint),
+  public.odluci_zahtjev(bigint, boolean, text, date),
+  public.upisi_pregled(text, date, text, text, text, date, int),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text),
   public.potvrdi_komplet(text, text), public.vani(), public.obrisi_probne_podatke(),
-  public.postavi_lozinku(uuid, text),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
   public.javi_povrat(bigint[], text),
+  public.unesi_opremu(jsonb, jsonb, bigint),
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid)
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
-  public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti()
+  public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti(),
+  public.pozovi_slanje(), public.obavijesti_ponovi(), public.vrati_u_red(bigint, text)
 from authenticated, anon, public;
-grant execute on function public.uzmi_obavijesti() to service_role;
+grant execute on function public.uzmi_obavijesti(), public.vrati_u_red(bigint, text), public.korisnik_po_emailu(text) to service_role;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
 -- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.
@@ -1455,6 +1533,13 @@ insert into public.postavke(kljuc, vrijednost) values
   ('probni_podaci', 'false'::jsonb), ('amortizacija_godina', '5'::jsonb)
 on conflict (kljuc) do nothing;
 
+-- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
+-- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
+-- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261208'::jsonb)
+on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
+
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
 select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');
+select cron.schedule('obavijesti-ponovi', '*/5 * * * *', 'select public.obavijesti_ponovi()');

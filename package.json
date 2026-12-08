@@ -1,0 +1,14 @@
+{
+  "name": "oruzarstvo-zlatar-bistrica",
+  "private": true,
+  "description": "Aplikacija nema ovisnosti. Ovdje su samo alati za testove (npm ci && npm test).",
+  "type": "module",
+  "scripts": {
+    "test": "testovi/baza.sh && testovi/preglednik.sh",
+    "test:baza": "testovi/baza.sh",
+    "test:preglednik": "testovi/preglednik.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

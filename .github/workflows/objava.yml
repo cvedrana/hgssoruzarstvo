@@ -1,0 +1,51 @@
+name: Objava
+
+# Stranica se objavljuje tek kad testovi na grani main prođu.
+# Objavljuju se samo datoteke aplikacije (ne testovi ni SQL), a ?v=dev i VERZIJA u sw.js
+# dobivaju oznaku commita, da preglednik i service worker ne miješaju staru i novu verziju datoteka.
+# Treba jednom postaviti: Settings, Pages, Source "GitHub Actions".
+
+on:
+  workflow_run:
+    workflows: [Testovi]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: objava
+  cancel-in-progress: false
+
+jobs:
+  objava:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Složi stranicu
+        run: |
+          V="$(git rev-parse --short HEAD)"
+          mkdir _site
+          cp -r index.html config.js sw.js manifest.webmanifest css js fonts ikone _site/
+          sed -i "s/?v=dev/?v=$V/g" _site/index.html
+          sed -i "s/const VERZIJA = \"dev\"/const VERZIJA = \"$V\"/" _site/sw.js
+          grep -q "?v=$V" _site/index.html && grep -q "VERZIJA = \"$V\"" _site/sw.js
+          echo "Objavljuje se verzija $V"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: pages
+        uses: actions/deploy-pages@v4

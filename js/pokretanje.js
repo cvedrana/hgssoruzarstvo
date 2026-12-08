@@ -1,0 +1,24 @@
+"use strict";
+/* Pokretanje aplikacije. Učitava se zadnja. */
+
+/* ---------- pokretanje ---------- */
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
+    osvjezi().catch(() => {});
+});
+// veza se vratila: svježi podaci umjesto spremljenih
+window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() => {}); });
+window.addEventListener("hashchange", () => {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;
+  const c = p.get("t") ? "t:" + p.get("t") : p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
+  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+  otvoriOdrediste(c);
+});
+
+document.querySelector("header").insertAdjacentHTML("afterbegin", izohipse(7, [[470, 70, 12, 10, 16], [80, 200, 8, 14, 18]]));
+kosUcitaj();
+ucitajSes();
+const PORUKA_ADRESE = procitajAdresu();
+if(PORUKA_ADRESE && POSTAVLJENO) prikaziPrijavu(PORUKA_ADRESE); else start();

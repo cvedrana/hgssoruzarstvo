@@ -38,13 +38,18 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 
 | Datoteka | Opis |
 |---|---|
-| `index.html` | Cijela aplikacija u jednoj datoteci, bez vanjskih biblioteka. |
+| `index.html` | Kostur stranice. Učitava stil i skripte, bez vanjskih biblioteka. |
+| `css/aplikacija.css` | Sav izgled. |
+| `js/` | Aplikacija po cjelinama (prijava, oprema, karta, zadužnice, roba...). Obične skripte, učitavaju se redom iz `index.html`. |
 | `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
 | `config.js` | Adresa Supabase projekta, javni ključ i javni ključ za obavijesti. Jedino mjesto koje treba urediti. |
-| `sw.js`, `manifest.webmanifest`, `ikone/` | Obavijesti na mobitel i ikona za početni zaslon. |
+| `sw.js`, `manifest.webmanifest`, `ikone/` | Obavijesti na mobitel, rad bez signala i ikona za početni zaslon. |
 | `supabase/functions/obavijesti/` | Edge Function koja šalje obavijesti (Web Push, bez vanjskih biblioteka). |
+| `supabase/functions/clanovi/` | Edge Function kojom oružar dodaje članove i postavlja lozinke. |
 | `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
+| `testovi/` | Testovi baze i testovi u pregledniku. Pokreću se na svakom pull requestu. |
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
+| `CONTRIBUTING.md` | Kako raditi na kodu: lokalno pokretanje, testovi, pravila za izmjene. |
 | `CHANGELOG.md` | Popis promjena. |
 
 Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
@@ -64,7 +69,11 @@ Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice n
 
 ## Prijava
 
-Član se prijavljuje e-poštom i lozinkom. Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi `POSTAVLJANJE.md`).
+Član se prijavljuje e-poštom i lozinkom (najmanje 10 znakova). Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi `POSTAVLJANJE.md`). Adresa koja nije na popisu članova ne može otvoriti račun.
+
+## Bez signala
+
+Aplikacija se otvara i bez signala, s podacima od zadnjeg učitavanja na tom uređaju. Na vrhu tada piše od kada su podaci, a izmjene se ne mogu spremiti dok se veza ne vrati. Spremljeni podaci brišu se pri odjavi.
 
 ## Popunjavanje inventara
 
@@ -83,6 +92,6 @@ Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio 
 ## Što još nije napravljeno
 
 - Obavijest oružaru e-poštom kad stigne zadužnica. Zadužnice se vide na ploči i u brojaču na kartici.
-- Rad bez mreže. Aplikacija treba vezu za svaku radnju.
+- Izmjene bez mreže. Bez signala aplikacija samo prikazuje zadnje učitane podatke.
 - Uređivanje karte iz aplikacije. Mjesta i tlocrt mijenjaju se u Supabase Table Editoru (tablice `mjesta` i `postavke`).
 - Inventura po zoni i fotografije opreme.

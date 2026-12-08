@@ -18,9 +18,12 @@ insert into public.clanovi (email, ime, uloga)
 values ('tvoja.adresa@primjer.hr', 'Ime Prezime', 'oruzar');
 ```
 
-Ostale članove kasnije dodaješ u aplikaciji, na kartici Članovi. Tamo im postavljaš i početnu lozinku.
+4. Sebi otvori račun za prijavu: **Authentication, Users, Add user**, ista adresa e-pošte, lozinka, i uključi "Auto Confirm User".
+   Aplikacija sama ne otvara račune nepoznatim adresama, pa prvi oružar dobiva račun ovdje.
 
-Sebi lozinku postavljaš isto tako: prvi put se prijavi poveznicom iz e-pošte (korak 3), pa u izborniku odaberi "Promijeni lozinku".
+Ostale članove kasnije dodaješ u aplikaciji, na kartici Članovi. Tamo im postavljaš i početnu lozinku (za to treba funkcija `clanovi`, korak 10).
+
+**Kad se aplikacija promijeni**, `schema.sql` treba ponovno pokrenuti. Ako je baza starija od aplikacije, oružar to vidi kao upozorenje na vrhu aplikacije.
 
 ## 3. Slanje e-pošte
 
@@ -66,16 +69,14 @@ Ovaj ključ je javan po namjeni i smije biti u repozitoriju. **Nikad** ne upisuj
 
 ## 6. GitHub Pages
 
-1. U repozitorij stavi `index.html`, `config.js` i ostale datoteke.
-2. **Settings, Pages**: Source "Deploy from a branch", grana `main`, mapa `/ (root)`.
+1. **Settings, Pages**: Source **"GitHub Actions"**.
+2. Svaki push na `main` pokreće testove (`.github/workflows/testovi.yml`), a tek kad prođu, stranicu objavljuje `.github/workflows/objava.yml`. Objavljuju se samo datoteke aplikacije, s oznakom verzije u adresama, pa preglednik ne miješa staru i novu verziju.
 3. Na besplatnom GitHub računu Pages radi samo za javne repozitorije. U repozitoriju nema tajni ni podataka: podaci su u Supabaseu iza prijave.
 
 ## 7. Prva prijava
 
-1. Otvori adresu aplikacije, upiši svoju adresu e-pošte i odaberi "Prijava bez lozinke, poveznicom na e-poštu".
-2. Otvori poveznicu iz poruke na istom uređaju (ili upiši kod).
-3. U izborniku postavi svoju lozinku.
-4. Vidiš praznu ploču s uputom za unos. Dodaj članove, pa kreni s opremom.
+1. Otvori adresu aplikacije i prijavi se adresom i lozinkom iz koraka 2.
+2. Vidiš praznu Početnu s uputom za unos. Dodaj članove, pa kreni s opremom.
 
 ## 8. Karta stanice
 
@@ -90,7 +91,18 @@ Obavijesti šalje Edge Function `obavijesti` (mapa `supabase/functions/obavijest
 3. Objavi funkciju `obavijesti` s isključenom provjerom JWT-a (`verify_jwt: false`). Funkcija odbija svaki poziv bez tajne.
 4. U SQL Editoru upiši adresu funkcije i istu tajnu (ne ide u repozitorij):
    `insert into privatno.tajne values ('obavijesti_url', 'https://<projekt>.supabase.co/functions/v1/obavijesti'), ('obavijesti_tajna', '<tajna>');`
-5. Jutarnje podsjetnike pokreće `pg_cron` u 7:00 UTC. Raspored se postavlja sam kad se pokrene `schema.sql`.
+5. Jutarnje podsjetnike pokreće `pg_cron` u 7:00 UTC, a ponovni pokušaj slanja svakih 5 minuta. Raspored se postavlja sam kad se pokrene `schema.sql`.
+
+Ako push servis privremeno ne odgovori, obavijest se vraća u red i šalje ponovno (za 2, 4, 8 i 16 minuta, najviše 5 pokušaja).
+
+## 10. Članovi i lozinke
+
+Oružar dodaje članove i postavlja im lozinku preko Edge Functiona `clanovi` (mapa `supabase/functions/clanovi`). Ona otvara račun za prijavu preko Supabaseovog Admin API-ja, pa aplikacija nikad ne piše izravno u tablice `auth`.
+
+1. Objavi funkciju `clanovi` **s uključenom** provjerom JWT-a (zadano): `supabase functions deploy clanovi`.
+2. Tajne ne treba upisivati: adresu projekta i servisni ključ Supabase daje funkciji sam.
+
+Novi član uvijek dobiva račun za prijavu, i bez lozinke, pa se može prijaviti i poveznicom iz e-pošte kad je SMTP postavljen (korak 3).
 
 Član obavijesti uključuje u izborniku Više, Obavijesti na mobitel. Na iPhoneu aplikaciju prvo treba dodati na početni zaslon (Dijeli, Dodaj na početni zaslon) i otvoriti je odande.
 
@@ -111,4 +123,7 @@ Obavijesti šalje Edge Function `obavijesti` (mapa `supabase/functions/obavijest
 | Poveznica iz poruke otvara krivu stranicu | Site URL ili Redirect URLs (korak 4). |
 | "Ova adresa e-pošte nije na popisu članova" | Član nije dodan, isključen je, ili se prijavljuje drugom adresom. |
 | "permission denied" pri učitavanju | `schema.sql` nije pokrenut do kraja. Pokreni ga ponovno. |
+| "Baza je starija od aplikacije" | Aplikacija je novija od baze. Ponovno pokreni `schema.sql`. |
+| Spremanje člana s lozinkom ne radi | Funkcija `clanovi` nije objavljena (korak 10). |
+| Na vrhu piše "Nema veze" | Uređaj nema signala. Prikazani su zadnji učitani podaci; izmjene pričekaju vezu. |
 | Obavijesti ne stižu | U tablici `obavijesti_red` stupac `greska` kaže što je push servis odgovorio. Na iPhoneu aplikacija mora biti otvorena s početnog zaslona. |
