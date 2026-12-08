@@ -22,7 +22,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  objava:
+  # Dva posla, kao u GitHubovom predlošku za Pages: prvi složi stranicu i spremi paket, drugi ga objavi.
+  # U jednom poslu korak objave ponekad nije našao paket spremljen sekundu prije (8. 12. dvaput).
+  slaganje:
     # Testovi se pokreću i za pull requestove, pa i za one iz forka, čija se grana također može zvati "main".
     # Zato objava traži i da je testove pokrenuo push u ovom repozitoriju, i to za commit koji je sada
     # najnoviji na main: ponovno pokrenuti testovi starijeg commita ne smiju vratiti stariju verziju.
@@ -35,9 +37,6 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,5 +64,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  objava:
+    needs: slaganje
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
       - id: pages
         uses: actions/deploy-pages@v5

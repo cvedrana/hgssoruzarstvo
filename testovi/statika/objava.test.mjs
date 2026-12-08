@@ -28,3 +28,8 @@ test('objavljena stranica smije se spajati samo na Supabase projekt iz config.js
   assert.match(citaj('../../index.html'), /connect-src 'self' https:\/\/\*\.supabase\.co;/,
     'objava traži ovaj zapis u index.html da bi ga zamijenila');
 });
+
+test('objava ima dva posla: slaganje pa objava (paket je spremljen prije objave)', () => {
+  assert.match(yml, /^  slaganje:\n/m);
+  assert.match(yml, /^  objava:\n    needs: slaganje\n/m);
+});
