@@ -283,10 +283,10 @@ function otvoriZaduznicu(){
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
           <input type="date" id="k_rok" min="${iso(0)}" value="${esc(KOS_F.rok || iso(PRAG.zaduzenje_dana))}"></div>
         <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
-        ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakniSliku")}
-          <div class="hint">Ako oružar nije na stanici, slikaj što uzimaš. Oružar tada može odobriti i na daljinu.</div></div>`}
+        ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">(nije obavezna)</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakniSliku")}
+          <div class="hint">Ako oružar nije u stanici, slikaj što uzimaš. Odobrit će na daljinu.</div></div>`}
       </div>
-      ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Opremu preuzimaš kad je odobri.</p>`}
+      ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Ako je oružar u stanici, opremu preuzimaš kad odobri.</p>`}
       <div class="acts">
         <button class="btn" id="k_izdaj" data-n="${it.length - nedost.length}" onclick="posaljiZaduznicu()"></button>
         <button class="btn alt" onclick="kosPolja();closeSheet()">Dodaj još</button>
@@ -322,7 +322,7 @@ async function posaljiZaduznicu(){
     const clan = val("k_clan"), c = CL.find(x => x.id === clan);
     if(!clan){ greskaPolja("k_clan", "Odaberi kome se izdaje."); return; }
     return radnja(async () => { await rpc("zaduzi_vise", {p_oprema: ids, p_clan: clan, p_rok: trajno ? null : rok, p_svrha: svrha, p_trajno: trajno}); gotovo(); },
-      komada(ids.length) + ": zaduženo na " + (c ? c.ime : "člana") + (trajno ? ", trajno." : ", rok " + fmt(rok) + "."));
+      "Zaduženo: " + komada(ids.length) + " · " + (c ? c.ime : "član") + (trajno ? " · trajno" : " · rok " + fmt(rok)));
   }
   const sl = KOS_SL.slice();
   let pr = "Zadužnica je poslana oružaru.";

@@ -170,7 +170,7 @@ function spremiIzdavanje(zahId){
   if(kol < 1){ greskaPolja("r_kol", "Količina mora biti barem 1."); return; }
   if(zalihaOd(a.id, v) < kol){ greskaPolja("r_kol", "Na skladištu nema dovoljno veličine " + velNaziv(v) + ". Upiši primku ili odaberi drugu veličinu."); return; }
   return radnja(() => rpc("izdaj_robu", {p_clan: c, p_artikl: a.id, p_velicina: v, p_kolicina: kol, p_napomena: val("r_nap"), p_zahtjev: zahId}),
-    a.n + ", " + velNaziv(v) + ": izdano, " + imeClana(c) + ".");
+    "Izdano: " + a.n + ", " + velNaziv(v) + " · " + imeClana(c));
 }
 function odluciRobu(id, status, odgovor){
   return radnja(() => rpc("odluci_robu", {p_zahtjev: id, p_status: status, p_odgovor: odgovor || ""}),
@@ -227,7 +227,7 @@ function artiklForm(id){
         ${Object.entries(KROJ).map(([k, n]) => `<option value="${k}" ${a && a.kroj === k ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div class="f"><label for="a_mj">Mjesto</label><select id="a_mj"><option value="">Nije upisano</option>
         ${MJ.map(m => `<option value="${esc(m.id)}" ${(a ? a.mjId : "R-BIJELI") === m.id ? "selected" : ""}>${esc(m.n)}</option>`).join("")}</select></div>
-      <div class="f"><label for="a_pol">Polica <span class="opc">nije obavezno</span></label><input type="text" id="a_pol" value="${esc(a ? a.polica : "")}" placeholder="npr. 2"></div>
+      <div class="f"><label for="a_pol">Polica <span class="opc">(nije obavezna)</span></label><input type="text" id="a_pol" value="${esc(a ? a.polica : "")}" placeholder="npr. 2"></div>
       <div class="f"><label for="a_mjera">Koja veličina člana vrijedi</label><select id="a_mjera" onchange="artiklMjera()">
         ${Object.entries(MJERA_NAZIV).map(([k, n]) => `<option value="${k}" ${(a ? a.mjera : "jakna") === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
       <div class="f"><label for="a_min">Najmanja zaliha po veličini</label><input type="number" id="a_min" value="${a ? a.min : 1}" min="0" inputmode="numeric"></div>

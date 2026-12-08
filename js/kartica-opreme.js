@@ -95,14 +95,14 @@ function openItem(id){
       ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
       ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
-      ${kod ? `<div class="note"><b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok) + "."}</div>` : ""}
+      ${kod ? `<div class="note"><b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok)}</div>` : ""}
       ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
       ${vrh}
       ${zah.length ? `<div class="pov"><h4>Zadužnice koje traže ovaj komad</h4><div class="lista">${zah.map(zadKartica).join("")}</div></div>` : ""}
       <div class="blk"><span class="lab">Gdje živi</span>${gdjeBlok(i)}</div>
       ${dj.length ? `<div class="blk"><span class="lab">Sadržaj kompleta · ${komada(dj.length)}</span>
         <div class="lista">${grupiraj(dj).sort(poNazivu).map(g => redGrupe(g, {bezPlusa: 1, bezMjesta: 1})).join("")}</div>
-        <p class="hint">${i.zadnjiPregled ? "Komplet je zadnji put provjeren " + fmt(i.zadnjiPregled) + (i.pregledao ? ", " + esc(i.pregledao) : "") + "." : "Komplet još nije provjeren."}</p></div>` : ""}
+        <p class="hint">${i.zadnjiPregled ? "Zadnja provjera kompleta: " + fmt(i.zadnjiPregled) + (i.pregledao ? " · " + esc(i.pregledao) : "") : "Komplet još nije provjeren."}</p></div>` : ""}
       ${rokovi.length ? `<div class="blk"><span class="lab">Rokovi</span><div class="lista">${rokovi.map(x => { const n = days(d(x.rok), TODAY);
         return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
           <span class="red-p"><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "Isteklo" : n <= PRAG.rok_dana ? "Ističe za " + n + " d" : "U roku"}</span></span></div>`; }).join("")}</div></div>` : ""}

@@ -286,7 +286,7 @@ function vPlocaClan(){
   ${mojiZ.map(g => { const l = g.l;
     return `<div class="card">
       <div class="ch"><div><h2>${esc(l.svrha || "Zadužnica")}</h2><p class="sub" style="margin:2px 0 0">${komada(g.a.length)} · do ${fmt(l.rok)}</p></div></div>
-      <ol class="korak3"><li class="da"><span></span>Poslana</li><li class="sad"><span></span>Odobrena</li><li><span></span>Vraćena</li></ol>
+      <ol class="korak3"><li class="da"><span></span>Poslana</li><li class="sad"><span></span>Čeka odobrenje</li><li><span></span>Vraćena</li></ol>
       ${stavkeZaduznice(g.a)}
       <p class="sub" style="margin:10px 0 0">Čeka oružara. Kad je odobri, oprema je zadužena na tebe.</p>
       <div class="zad-a" style="margin-top:10px"><button class="btn sm alt" onclick="otkaziZad(${js(g.k)})">Otkaži</button></div>

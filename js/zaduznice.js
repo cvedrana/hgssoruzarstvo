@@ -141,8 +141,8 @@ function odluciZad(k){
   if(!da.length){ toast("Nijedan komad nije označen. Ako ne izdaješ ništa, odbij zadužnicu.", "warn"); return; }
   const izuzmi = g.a.map(x => x.id).filter(id => !da.includes(id));
   if(g.l.z) return radnja(() => rpc("odluci_zaduznicu", {p_zaduznica: g.l.z, p_odobri: true, p_razlog: "", p_rok: rok, p_izuzmi: izuzmi}),
-    "Zadužnica je odobrena: " + komada(da.length) + ", rok " + fmt(rok) + ".");
-  return radnja(() => rpc("odluci_zahtjev", {p_id: g.l.id, p_odobri: true, p_razlog: "", p_rok: rok}), "Zahtjev je odobren, rok " + fmt(rok) + ".");
+    "Zadužnica je odobrena: " + komada(da.length) + ", rok " + fmt(rok));
+  return radnja(() => rpc("odluci_zahtjev", {p_id: g.l.id, p_odobri: true, p_razlog: "", p_rok: rok}), "Zahtjev je odobren, rok " + fmt(rok));
 }
 function odbijZad(k){
   const g = ZADREG[k]; if(!g) return;
