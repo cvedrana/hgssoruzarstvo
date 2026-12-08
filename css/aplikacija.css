@@ -415,8 +415,8 @@ label .opc{font-weight:400;color:var(--muted)}
 .mjp .red.gr .red-p, .sheet .red.gr .red-p{order:5;flex-basis:100%;max-width:none;justify-content:flex-start;padding-left:53px}
 .mjp h3{margin:6px 0 2px;font-size:17px;font-weight:600}
 .mjp .sub{margin:0 0 10px}
-.mjp .brojke{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:0 0 12px}
-.mjp .brojke b{color:var(--ink);font-family:var(--f-display);font-size:16px;margin-right:4px;font-variant-numeric:tabular-nums}
+.brojke{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:0 0 12px}
+.brojke b{color:var(--ink);font-family:var(--f-display);font-size:16px;font-variant-numeric:tabular-nums}
 .zl{display:flex;flex-direction:column;gap:6px}
 
 /* žigovi pregleda: vijek opreme kao obilaznica */
@@ -545,12 +545,13 @@ svg.zig{display:block;width:100%;height:auto}
 
 
 /* zadužnica u pripremi: traka pri dnu */
+/* traka zadužnice: jedini podsjetnik da je zadužnica u pripremi, pa je puna, s obrubom, iznad popisa */
 .kos{position:fixed;right:20px;bottom:20px;z-index:55;display:none;align-items:center;gap:12px;
-  background:var(--head);color:var(--head-ink);border-radius:999px;padding:8px 8px 8px 18px;
-  box-shadow:0 12px 30px rgba(0,0,0,.28);font-size:13.5px}
+  background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:999px;padding:8px 8px 8px 18px;
+  box-shadow:0 12px 30px rgba(0,0,0,.28);font-size:14px}
 .kos.on{display:flex}
 .kos b{font-family:var(--f-display);font-weight:600}
-.kos .btn{background:var(--head-accent);border-color:var(--head-accent);color:#04210F}
+.kos .btn{background:var(--accent);border-color:var(--accent-ink);color:var(--onaccent)}
 
 /* preslagivanje: prijedlog s kartom, fotografijama i koracima */
 .hero p b{color:var(--head-ink);font-weight:600}

@@ -77,17 +77,17 @@ function odaberiMjesto(id){
   if(!vec) window.scrollTo(0, 0);
   if(uskiZaslon() && KARTA.sel){ const p = el("mjp"); if(p) p.scrollIntoView({behavior: "smooth", block: "start"}); }
 }
-function mjestoSadrzaj(id, det){
+function mjestoSadrzaj(id, det, bezNaslova){
   const m = mjOd(id), z = zonaOd(m.zona), st = stanjeMjesta(id, det);
   const gr = grupiraj(st.it.filter(i => !i.komplet)).sort(poNazivu);
   const pot = det ? [] : S.cons.filter(c => c.zona === m.zona);
   const roba = det ? [] : ROBA.art.filter(a => a.mjId === id && a.aktivan);
   const pravilo = z && z.no ? (/ništa|\bne\b|nije/i.test(z.no) ? "Pravilo zone" : "Ne ide ovdje") : "";
   return `<div>${zchip(m.zona)} <span class="tsub">${esc(z ? z.n : "")}</span></div>
-    <h3>${esc(m.n)}${det ? " · " + esc(det) : ""}</h3>
+    ${bezNaslova ? "" : `<h3>${esc(m.n)}${det ? " · " + esc(det) : ""}</h3>`}
     ${m.opis ? `<p class="sub">${esc(m.opis)}</p>` : ""}
-    ${gr.length || !roba.length ? `<div class="brojke"><span><b>${st.n}</b>${st.n === 1 ? "komad" : "komada"}</span><span><b>${st.vani}</b>vani</span>
-      ${st.up ? `<span><b>${st.up}</b>treba pažnju</span>` : ""}</div>` : ""}
+    ${gr.length || !roba.length ? `<div class="brojke"><span><b>${st.n}</b> ${st.n % 10 === 1 && st.n % 100 !== 11 ? "komad" : "komada"}</span><span><b>${st.vani}</b> vani</span>
+      ${st.up ? `<span><b>${st.up}</b> treba pažnju</span>` : ""}</div>` : ""}
     ${pravilo ? `<div class="note ${z.posudiva ? "" : "w"}"><b>${pravilo}.</b> ${esc(z.no)}</div>` : ""}
     ${gr.length ? `<div class="lista">${gr.map(g => redGrupe(g, {bezMjesta: 1})).join("")}</div>` : roba.length ? "" : `<div class="empty"><b>Bijela mrlja</b>Ovdje još nema upisane opreme.</div>`}
     ${roba.length ? `<div class="lista">${roba.map(a => `<button class="red" onclick="closeSheet();go('roba')"><span class="red-m"><span class="red-t">${esc(a.n)}</span>
@@ -127,8 +127,8 @@ function vKarta(){
 function otvoriMjesto(kod){
   const [id, det] = String(kod || "").split("~"), m = mjOd(String(id).toUpperCase());
   if(!m){ toast("Mjesto " + id + " nije na karti.", "bad"); return; }
-  list(`${glava(m.id, m.n + (det ? " · " + det : ""))}
-    <div class="sheet-b">${mjestoSadrzaj(m.id, det || "")}
+  list(`${glava("", m.n + (det ? " · " + det : ""))}
+    <div class="sheet-b">${mjestoSadrzaj(m.id, det || "", true)}
       <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button>
         <button class="btn alt" onclick="closeSheet();odaberiMjesto(${js(m.id)})">Pokaži na karti</button></div></div>`);
 }
