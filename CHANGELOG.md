@@ -73,6 +73,12 @@
   - Kartica komada pokazuje dobavljača, račun i narudžbu, a uz procjenu vrijednosti i rok otpisa.
   - Na kartici Vrijednost dodano je „Otpis u razdoblju“ za bilo koje razdoblje: vrijednost na početku, nabavljeno, otpis i vrijednost na kraju, po kategorijama.
   - Izvoz vrijednosti sadrži nova polja i odabrano razdoblje. Predložak, izvoz i uvoz iz tablice imaju nove stupce.
+- Izvoz u tablicu otvara se u Excelu bez muke:
+  - Inventar (Oprema), vrijednost i dnevnik preuzimaju se kao .xlsx, a ne kao CSV.
+  - Datumi i iznosi su pravi datumi i brojevi, s hrvatskim oblikom (8.12.2026., 180,50 €), pa se odmah mogu zbrajati i slagati.
+  - Naslovi su podebljani i ostaju na vrhu, a filtar je uključen.
+  - Nema pitanja o kodnoj stranici ni stupaca u jednom retku.
+  - Predložak za uvoz ostaje CSV. Izvoz inventara ima iste naslove stupaca, pa se spremljen kao CSV može opet uvesti.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

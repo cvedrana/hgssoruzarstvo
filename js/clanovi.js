@@ -150,8 +150,9 @@ async function preuzmiDnevnik(){
       zadnji = r[r.length - 1].id;
     }
     if(!sve.length){ toast("Za ove filtre u dnevniku nema ništa.", "warn"); return; }
-    preuzmi("oruzarstvo-dnevnik-" + iso(0) + ".csv", [["Kada", "Tko", "Što", "Stavka", "Promjene"]]
-      .concat(sve.map(x => [dnKada(x), x.tko_ime || "sustav", dnSto(x), dnStavka(x), dnPromjene(x)])));
+    preuzmiTablicu("oruzarstvo-dnevnik-" + iso(0), "Dnevnik",
+      [{n: "Kada", t: "dt"}, {n: "Tko", t: "t", w: 22}, {n: "Što", t: "t", w: 26}, {n: "Stavka", t: "t", w: 34}, {n: "Promjene", t: "t", w: 60}],
+      sve.map(x => [x.kad, x.tko_ime || "sustav", dnSto(x), dnStavka(x), dnPromjene(x)]));
   }catch(e){ greska(e); }
 }
 
@@ -216,11 +217,13 @@ function spremiAmortizaciju(v){
 }
 function izvozVrijednosti(){
   const {od, do: doDana} = vrRazdoblje(), raz = datumOk(od) && datumOk(doDana) && od <= doDana;
-  const kn = x => String(Math.round(x * 100) / 100).replace(".", ",");
-  const red = [["oznaka", "naziv", "kategorija", "dobavljač", "broj računa", "broj narudžbe", "datum nabave", "nabavna cijena", "otpis godina",
-    "procjena sadašnje vrijednosti", "status"].concat(raz ? ["vrijednost " + fmt(od), "nabavljeno u razdoblju", "otpis u razdoblju", "vrijednost " + fmt(doDana)] : [])];
-  S.items.filter(i => i.status !== "RASHODOVANO").forEach(i => { const o = raz ? otpisURazdoblju(i, od, doDana) : null;
-    red.push([i.id, i.naziv, KAT[i.kat] || i.kat, i.dobavljac, i.racun, i.narudzba, datumNabave(i) || "", kn(i.vrijednost), otpisGodina(i),
-      kn(sadVrijednost(i)), STATUS_NAZIV[i.status] || i.status].concat(o ? [kn(o.pocetak), kn(o.kupljeno), kn(o.otpis), kn(o.kraj)] : [])); });
-  preuzmi("oruzarstvo-vrijednost-" + iso(0) + ".csv", red);
+  const kn = x => Math.round(x * 100) / 100;
+  const stupci = [["Oznaka", "t", 13], ["Naziv", "t", 34], ["Kategorija", "t"], ["Dobavljač", "t"], ["Broj računa", "t"], ["Broj narudžbe", "t"],
+    ["Datum nabave", "d"], ["Nabavna cijena", "e"], ["Otpis godina", "n", 9], ["Procjena sadašnje vrijednosti", "e", 16], ["Status", "t", 13]]
+    .concat(raz ? [["Vrijednost " + fmt(od), "e", 16], ["Nabavljeno u razdoblju", "e", 16], ["Otpis u razdoblju", "e", 16], ["Vrijednost " + fmt(doDana), "e", 16]] : [])
+    .map(([n, t, w]) => ({n, t, w}));
+  const red = S.items.filter(i => i.status !== "RASHODOVANO").map(i => { const o = raz ? otpisURazdoblju(i, od, doDana) : null;
+    return [i.id, i.naziv, KAT[i.kat] || i.kat, i.dobavljac, i.racun, i.narudzba, datumNabave(i) || "", kn(i.vrijednost), otpisGodina(i),
+      kn(sadVrijednost(i)), STATUS_NAZIV[i.status] || i.status].concat(o ? [kn(o.pocetak), kn(o.kupljeno), kn(o.otpis), kn(o.kraj)] : []); });
+  preuzmiTablicu("oruzarstvo-vrijednost-" + iso(0), "Vrijednost", stupci, red);
 }
