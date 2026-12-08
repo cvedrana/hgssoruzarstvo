@@ -179,11 +179,13 @@ function posloviOruzara(){
   if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
-  const cekaPr = PLAN.filter(p => p.status === "CEKA");
-  if(jeProcelnik() && cekaPr.length) P.push({hitno: 1, ik: "nabava", vrsta: "Nabava", naslov: brojRijec(cekaPr.length, "zahtjev čeka", "zahtjeva čekaju", "zahtjeva čeka") + " tvoje odobrenje",
-    opis: "Šalje: " + ([...new Set(cekaPr.map(p => p.dodao).filter(Boolean))].join(", ") || "oružar") + ".", stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ""), klik: "go('nabava')"})),
-    gumbi: cekaPr.length === 1 ? `<button class="btn sm" onclick="odluciNabavu(${Number(cekaPr[0].id)}, true)">Odobri</button><button class="btn sm alt" onclick="odbijNabavuForm(${Number(cekaPr[0].id)})">Odbij</button>`
-      : `<button class="btn sm" onclick="go('nabava')">Pregledaj zahtjeve</button>`});
+  const cekaPr = PLAN.filter(p => p.status === "CEKA").sort((a, b) => a.id - b.id);   // redom kako su poslani
+  // pročelnikove odluke prve su na njegovoj Početnoj (prvo: 1); svaki zahtjev otvara se s cijenom i razlogom
+  if(jeProcelnik() && cekaPr.length) P.push({prvo: 1, hitno: 1, ik: "nabava", vrsta: "Nabava", naslov: brojRijec(cekaPr.length, "zahtjev čeka", "zahtjeva čekaju", "zahtjeva čeka") + " tvoju odluku",
+    opis: "Šalje: " + ([...new Set(cekaPr.map(p => p.dodao).filter(Boolean))].join(", ") || "oružar") + ".",
+    stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ", bez cijene"), klik: "odlukaNabave(" + Number(p.id) + ")"})),
+    gumbi: cekaPr.length === 1 ? `<button class="btn sm" onclick="odlukaNabave(${Number(cekaPr[0].id)})">Pregledaj i odluči</button>`
+      : `<button class="btn sm" onclick="odlukaNabave(${Number(cekaPr[0].id)}, true)">Kreni od prvog</button><button class="btn sm alt" onclick="go('nabava')">Svi zahtjevi</button>`});
   const nab = toOrder(), odobreno = PLAN.filter(p => p.status === "ODOBRENO");
   if(nab.length || odobreno.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length + odobreno.length, "stavka", "stavke", "stavki") + " za naručiti",
     stavke: [...odobreno.map(p => ({t: p.n + " × " + p.kol + ": odobreno", klik: "go('nabava')"})), ...nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"}))],
@@ -197,7 +199,7 @@ function posloviOruzara(){
   if(usk.length) P.push({ik: "pregled", vrsta: "Pregledi uskoro", naslov: brojRijec(usk.length, "komad", "komada", "komada") + " uskoro na pregled",
     stavke: usk.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
     gumbi: `<button class="btn sm alt" onclick="naPreglede()">Pregledi</button>`});
-  return P.sort((x, y) => (y.hitno || 0) - (x.hitno || 0));
+  return P.sort((x, y) => (y.prvo || 0) - (x.prvo || 0) || (y.hitno || 0) - (x.hitno || 0));
 }
 function vPlocaOruzar(){
   if(!S.items.length && !S.cons.length && !S.rokovi.length) return `<div class="hero">${izohipse(11, [[500, 50, 11, 12, 17]])}

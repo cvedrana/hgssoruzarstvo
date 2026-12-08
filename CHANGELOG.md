@@ -79,6 +79,10 @@
   - Naslovi su podebljani i ostaju na vrhu, a filtar je uključen.
   - Nema pitanja o kodnoj stranici ni stupaca u jednom retku.
   - Predložak za uvoz ostaje CSV. Izvoz inventara ima iste naslove stupaca, pa se spremljen kao CSV može opet uvesti.
+- Pročelnik odobrava nabavu s cijenom pred sobom:
+  - „Odluči“ otvara cijeli zahtjev: količinu, cijenu po komadu i ukupno, zašto se traži, poveznicu na proizvod i tko ga je poslao.
+  - Gumb ponavlja što se odobrava („Odobri · 3 komada · 540 €“). Uz odluku se može napisati poruka oružaru.
+  - Zahtjevi koji čekaju pročelnika prvi su na njegovoj Početnoj. „Kreni od prvog“ ih otvara redom kako su poslani, jedan za drugim.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

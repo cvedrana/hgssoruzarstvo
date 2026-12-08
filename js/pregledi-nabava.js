@@ -159,8 +159,7 @@ function planNabave(){
       const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap,
         (p.dodao ? rod(clanPoImenu(p.dodao), "poslao") + " " + p.dodao : "poslano") + " " + fmtKratko(p.dodano),
         p.odlucio ? rod(clanPoImenu(p.odlucio), p.status === "ODBIJENO" ? "odbio" : "odobrio") + " " + p.odlucio + (p.odluceno ? " " + fmtKratko(p.odluceno) : "") : ""].filter(Boolean).join(" · ");
-      const gumbi = pr && p.status === "CEKA" ? `<button class="btn sm" onclick="odluciNabavu(${Number(p.id)}, true)">Odobri</button>
-          <button class="btn sm alt" onclick="odbijNabavuForm(${Number(p.id)})">Odbij</button>`
+      const gumbi = pr && p.status === "CEKA" ? `<button class="btn sm" onclick="odlukaNabave(${Number(p.id)})">Odluči</button>`
         : or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : "";
       return `<div class="red stat">
         <span class="kat">${esc(p.kat)}</span>
@@ -189,17 +188,42 @@ function planStatus(id, status){
   return radnja(() => izmijeni("nabava_plan", "id", id, {status}),
     status === "NARUCENO" ? "Označeno kao naručeno." : "Zahtjev je povučen.");
 }
-function odluciNabavu(id, odobri, odgovor){
-  return radnja(() => izmijeni("nabava_plan", "id", id, {status: odobri ? "ODOBRENO" : "ODBIJENO", odgovor: odgovor || ""}),
+/* Odluka; u nizu (s Početne, "Kreni od prvog") odmah se otvara sljedeći zahtjev koji čeka. */
+let NAB_NIZ = false;
+async function odluciNabavu(id, odobri, odgovor){
+  const ok = await radnja(() => izmijeni("nabava_plan", "id", id, {status: odobri ? "ODOBRENO" : "ODBIJENO", odgovor: odgovor || ""}),
     odobri ? "Zahtjev je odobren. Oružar ga može naručiti." : "Zahtjev je odbijen.");
+  const sljedeci = ok && NAB_NIZ ? PLAN.filter(p => p.status === "CEKA").sort((a, b) => a.id - b.id)[0] : null;
+  if(sljedeci) odlukaNabave(sljedeci.id, true); else NAB_NIZ = false;
 }
-function odbijNabavuForm(id){
+/* Pročelnik odlučuje s cijelim zahtjevom pred sobom: količina, cijena i ukupno, razlog, poveznica i tko ga je poslao.
+   Odobrenje se ne može poništiti, pa gumb ponavlja što se odobrava. */
+function odlukaNabave(id, niz){
   const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
-  list(`${glava("Zahtjev za nabavu", "Odbij: " + p.n)}
-    <div class="sheet-b"><div class="frm"><div class="f full"><label for="nb_odg">Obrazloženje za oružara</label>
-      <input type="text" id="nb_odg" placeholder="npr. pričekati proljetni proračun"></div></div>
-    <div class="acts"><button class="btn" onclick="odluciNabavu(${Number(id)}, false, val('nb_odg'))">Odbij</button>
-      <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+  NAB_NIZ = !!niz;
+  const jos = PLAN.filter(x => x.status === "CEKA" && x.id !== p.id).length;
+  if(p.status !== "CEKA"){ toast("Zahtjev više ne čeka odobrenje.", "warn"); return; }
+  const ukupno = p.cijena ? p.cijena * p.kol : 0, web = /^https?:\/\//i.test(p.url || "");
+  list(`${glava("Zahtjev za nabavu", p.n)}
+    <div class="sheet-b">
+      <dl class="kv">
+        <dt>Količina</dt><dd>${komada(p.kol)}</dd>
+        <dt>Cijena</dt><dd>${p.cijena ? eur(p.cijena) + " po komadu, ukupno <b>" + eur(ukupno) + "</b>" : "nije upisana"}</dd>
+        ${p.proiz || p.model ? `<dt>Proizvođač i model</dt><dd>${esc([p.proiz, p.model].filter(Boolean).join(" "))}</dd>` : ""}
+        ${p.kat ? `<dt>Kategorija</dt><dd>${esc(KAT[p.kat] || p.kat)}</dd>` : ""}
+        <dt>Zašto</dt><dd>${p.nap ? esc(p.nap) : `<span class="tsub">nije upisano</span>`}</dd>
+        ${web ? `<dt>Proizvod</dt><dd><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a></dd>` : ""}
+        <dt>${esc(rod(clanPoImenu(p.dodao), "Poslao"))}</dt><dd>${esc(p.dodao || "oružar")}, ${fmtKratko(p.dodano)}</dd>
+      </dl>
+      ${p.cijena ? "" : `<div class="note w">Cijena nije upisana. Možeš odobriti i bez nje ili odbiti i tražiti cijenu.</div>`}
+      <div class="frm"><div class="f full"><label for="nb_odg">Poruka oružaru <span class="opc">(nije obavezna; kod odbijanja napiši zašto)</span></label>
+        <input type="text" id="nb_odg" placeholder="npr. pričekati proljetni proračun"></div></div>
+      <div class="acts">
+        <button class="btn" onclick="odluciNabavu(${Number(p.id)}, true, val('nb_odg'))">Odobri · ${komada(p.kol)}${ukupno ? " · " + eur(ukupno) : ""}</button>
+        <button class="btn alt" onclick="odluciNabavu(${Number(p.id)}, false, val('nb_odg'))">Odbij</button>
+        <button class="btn alt" onclick="NAB_NIZ=false;closeSheet()">Odustani</button></div>
+      ${NAB_NIZ && jos ? `<p class="hint">Nakon odluke otvara se sljedeći zahtjev (još ${jos}).</p>` : ""}
+    </div>`);
 }
 /* Stiglo: otvara Unos s podacima iz zahtjeva. Zahtjev se zatvara tek kad se oprema spremi. */
 function planStiglo(id){
