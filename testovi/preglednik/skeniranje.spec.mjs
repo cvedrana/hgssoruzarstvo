@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
+
+// Skeniranje u nizu (korak 23 plana): zadužnica, dan pregleda i povrat skeniraju se komad po komad, bez vraćanja
+// na početak. Kamera se u testu ne može upaliti, pa se skeniranje glumi pozivom kao da je kamera pročitala kod.
+const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
+const skeniraj = (page, kod) => page.evaluate((k) => nizKod(procitajKod(k)), kod);
+
+test('okrugli gumb otvara skeniranje, a zadužnica se slaže skeniranjem u nizu', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'oruzar@test.hr');
+  await page.locator('#tabbar .tb-scan').click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toContainText('Skeniraj ili upiši oznaku');
+  await sheet.getByRole('button', { name: 'Na zadužnicu' }).click();
+  await expect(sheet.locator('#sk_gotovo')).toBeVisible();
+  expect(await skeniraj(page, 'https://primjer.hr/oruzarstvo/#o=ZB-RAS-001')).toBe(true);
+  expect(await skeniraj(page, 'ZB-RAS-001')).toBe(false);             // isti komad ne broji se dvaput
+  expect(await skeniraj(page, 'ZB-UZE-002')).toBe(false);             // istekao pregled: ne može na zadužnicu
+  await page.locator('#sk_kod').fill('zb-uze-001');                   // i ručno, Enterom
+  await page.locator('#sk_kod').press('Enter');
+  await expect(sheet.locator('.sk-broj')).toContainText('2 komada na zadužnici');
+  await expect(sheet.locator('.sk-niz li.w').first()).toBeVisible();
+  await sheet.locator('#sk_gotovo').click();
+  await expect(sheet).toContainText('Nova zadužnica');
+  await expect(sheet.locator('#k_izdaj')).toHaveText('Izdaj · 2 komada');
+  await sheet.getByRole('button', { name: 'Isprazni' }).click();
+  expect(greske.filter((g) => !/getUserMedia|Requested device not found|NotFoundError/.test(g))).toEqual([]);
+});
+
+test('dan pregleda: skenirani komadi idu ravno u skupni pregled', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Pregledi');
+  await page.locator('#view').getByRole('button', { name: 'Skeniraj komade' }).click();
+  expect(await skeniraj(page, 'ZB-UZE-002')).toBe(true);
+  expect(await skeniraj(page, 'ZB-KAR-002')).toBe(true);
+  expect(await skeniraj(page, 'ZB-RAS-001')).toBe(false);             // nije sigurnosna oprema
+  await page.locator('#sheet #sk_gotovo').click();
+  await expect(page.locator('#sheet')).toContainText('Skupni pregled, 2 komada');
+  await page.locator('#sheet').getByRole('button', { name: 'Odustani' }).click();
+});
+
+test('povrat: skenirano vraćeno označeno je u obrascu povrata', async ({ page }) => {
+  const z = sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status, zaduznica, javljen_povrat)
+    values ('ZB-RAS-001', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 3, public.danas() + 4, 'AKTIVNO', '00000000-0000-4000-8000-0000000000bb', now()),
+           ('ZB-UZE-003', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 3, public.danas() + 4, 'AKTIVNO', '00000000-0000-4000-8000-0000000000bb', now())
+    returning id`).split('\n').join(',');
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' }).getByRole('button', { name: 'Zaprimi povrat' }).first().click();
+    await page.locator('#sheet').getByRole('button', { name: 'Skeniraj vraćeno' }).click();
+    expect(await skeniraj(page, 'ZB-RAS-001')).toBe(true);
+    expect(await skeniraj(page, 'ZB-KAC-001')).toBe(false);           // nije na ovoj zadužnici
+    await expect(page.locator('#sheet .sk-broj')).toContainText('1 komad od 2 vraćeno');
+    await page.locator('#sheet #sk_gotovo').click();
+    const sheet = page.locator('#sheet');
+    await expect(sheet.locator('.pov-st').filter({ hasText: 'ZB-RAS-001' }).locator('.r_cb')).toBeChecked();
+    await expect(sheet.locator('.pov-st').filter({ hasText: 'ZB-UZE-003' }).locator('.r_cb')).not.toBeChecked();
+  } finally {
+    sql(`delete from public.zaduzenja where id in (${z})`);
+  }
+});

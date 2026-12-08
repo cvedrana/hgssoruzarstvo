@@ -112,6 +112,12 @@
   - Zadužnica u pripremi i odabir na Pregledima ne prelaze na drugog korisnika ni nakon isteka prijave.
   - Uvoz iz tablice čita i cijene kakve Excel sprema („1.234,56 €“) te CSV u kodnoj stranici windows-1250. Cijena koja nije broj više ne postaje tiho 0: red se preskače s porukom.
   - Izvoz: datum „8.12.2026.“, a vrlo dug tekst skraćuje se na Excelovu granicu.
+- Skeniranje u nizu:
+  - Okrugli gumb odmah pali kameru, gdje preglednik ima čitač QR koda (Chrome na Androidu).
+  - U istom prozoru bira se što se skenira: otvori komad, na zadužnicu ili dan pregleda.
+  - Zadužnica, povrat i dan pregleda skeniraju se komad po komad, a kamera ostaje otvorena. Ispod kamere vidi se brojač i zadnje skenirano. Isti kod ne broji se dvaput, a komad koji ne može na zadužnicu ili na pregled javlja zašto.
+  - „Gotovo“ vraća u zadužnicu, skupni pregled ili obrazac povrata, s označenim skeniranim komadima.
+  - Na iPhoneu Safari nema čitač QR koda, pa se tamo i dalje skenira kamerom telefona.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

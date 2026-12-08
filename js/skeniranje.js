@@ -24,27 +24,88 @@ function postojiKod(c){
   const v = c.slice(2);
   return !!(byId(v) || S.cons.find(x => x.id === v) || S.rokovi.find(x => x.id === v));
 }
-function scanPrompt(){
-  list(`${glava("QR", "Skeniraj ili upiši oznaku")}
+/* Skeniranje: "otvori" otvara karticu komada ili police, a u nizu ("kos" zadužnica, "pregled" dan pregleda,
+   "povrat" povrat jedne zadužnice) kamera ostaje otvorena: svaki komad se doda, isti kod se ne broji dvaput,
+   a "Gotovo" vraća u obrazac. Okrugli gumb odmah pali kameru gdje preglednik ima čitač QR koda. */
+const NIZ_NACIN = {otvori: "Otvori komad", kos: "Na zadužnicu", pregled: "Dan pregleda", povrat: "Povrat"};
+let NIZ = {nacin: "otvori", k: "", povrat: new Set(), zadnji: "", zadnjeU: 0, lista: []};
+function scanPrompt(nacin, k){
+  NIZ = {nacin: NIZ_NACIN[nacin] ? nacin : "otvori", k: k || "", povrat: new Set(), zadnji: "", zadnjeU: 0, lista: []};
+  const nacini = NIZ.nacin === "povrat" ? [] : ["otvori", "kos"].concat(jeOruzar() ? ["pregled"] : []);
+  list(`${glava("QR", NIZ.nacin === "povrat" ? "Povrat: skeniraj vraćeno" : "Skeniraj ili upiši oznaku")}
     <div class="sheet-b">
+      ${nacini.length ? `<div class="seg sk-nacin" role="group" aria-label="Što skeniraš">${nacini.map(n =>
+        `<button type="button" class="${NIZ.nacin === n ? "on" : ""}" aria-pressed="${NIZ.nacin === n}" onclick="nizNacin(this, '${n}')">${NIZ_NACIN[n]}</button>`).join("")}</div>` : ""}
       <div class="skkam" id="sk_kam" style="display:none"><video id="sk_v" playsinline muted></video>
         <div class="sk-okvir"></div><div class="sk-tx">Usmjeri kameru na naljepnicu</div></div>
       ${imaCitac() ? `<button class="btn wide" id="sk_gumb" onclick="pokreniKameru()">${IKONE.scan}Skeniraj kamerom</button><div class="ili">ili upiši ručno</div>`
       : `<div class="note">Naljepnicu možeš skenirati i običnom kamerom mobitela: QR otvara karticu opreme ili popis s police. Ovdje oznaku upiši ručno.</div>`}
-      <div class="frm"><div class="f full"><label for="sk_kod">Oznaka opreme ili mjesta</label>
+      <div class="sk-niz" id="sk_niz" aria-live="polite"></div>
+      <div class="frm"><div class="f full"><label for="sk_kod">Oznaka opreme${NIZ.nacin === "otvori" ? " ili mjesta" : ""}</label>
         <input type="text" id="sk_kod" placeholder="npr. ZB-UZE-001" autocomplete="off" autocapitalize="characters" spellcheck="false"></div></div>
       <div class="acts">
-        <button class="btn" onclick="otvoriKod()">Otvori</button>
+        <button class="btn${NIZ.nacin === "otvori" ? "" : " alt"}" id="sk_otvori" onclick="otvoriKod()">${NIZ.nacin === "otvori" ? "Otvori" : "Dodaj"}</button>
+        <button class="btn" id="sk_gotovo" onclick="nizGotovo()" ${NIZ.nacin === "otvori" ? "hidden" : ""}>Gotovo</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
+  nizPrikaz();
   const e = el("sk_kod");
-  if(e){ if(!imaCitac()) e.focus(); e.onkeydown = ev => { if(ev.key === "Enter"){ ev.preventDefault(); otvoriKod(); } }; }
+  if(e) e.onkeydown = ev => { if(ev.key === "Enter"){ ev.preventDefault(); otvoriKod(); } };
+  if(imaCitac()) pokreniKameru(); else if(e) e.focus();   // okrugli gumb odmah pali kameru
+}
+function nizNacin(b, n){
+  NIZ.nacin = n; NIZ.lista = [];
+  b.parentNode.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+  const o = el("sk_otvori"), g = el("sk_gotovo");
+  if(o){ o.textContent = n === "otvori" ? "Otvori" : "Dodaj"; o.className = "btn" + (n === "otvori" ? "" : " alt"); }
+  if(g) g.hidden = n === "otvori";
+  nizPrikaz();
 }
 function otvoriKod(){
   const v = val("sk_kod"); if(!v) return;
   const c = procitajKod(v);
   if(!postojiKod(c)){ toast("Oznaka " + c.slice(2) + " nije u inventaru.", "bad"); return; }
-  otvoriOdrediste(c);
+  if(NIZ.nacin === "otvori"){ otvoriOdrediste(c); return; }
+  nizKod(c); el("sk_kod").value = ""; el("sk_kod").focus();
+}
+/* Jedan skenirani komad u nizu. Vraća true ako je dodan. */
+function nizKod(c){
+  const javi = (t, v) => { NIZ.lista.unshift({t, v: v || "ok"}); NIZ.lista = NIZ.lista.slice(0, 6); nizPrikaz(); if(v === "warn") toast(t, "warn", 2200); };
+  if(!c.startsWith("o:")){ javi("U nizu se skeniraju komadi, ne police.", "warn"); return false; }
+  const i = byId(c.slice(2));
+  if(!i){ javi("Oznaka " + c.slice(2) + " nije u inventaru.", "warn"); return false; }
+  if(NIZ.nacin === "kos"){
+    if(KOS.includes(i.id)){ javi(i.id + " je već na zadužnici.", "warn"); return false; }
+    const z = zapreka(i); if(z){ javi(i.id + ": " + z.toLowerCase() + ".", "warn"); return false; }
+    kosDodaj([i.id]); kosTraka(); javi(i.id + " " + i.naziv);
+  }else if(NIZ.nacin === "pregled"){
+    if(!zaSkupniPregled(i)){ javi(i.id + (i.psa ? " se pregledava na svojoj kartici (" + gdjeJe(i) + ")." : " nije sigurnosna oprema."), "warn"); return false; }
+    if(PREG_SEL.has(i.id)){ javi(i.id + " je već označen.", "warn"); return false; }
+    PREG_SEL.add(i.id); javi(i.id + " " + i.naziv);
+  }else if(NIZ.nacin === "povrat"){
+    const g = ZADREG[NIZ.k], l = g && g.a.find(x => x.status === "AKTIVNO" && x.opr === i.id);
+    if(!l){ javi(i.id + " nije na ovoj zadužnici.", "warn"); return false; }
+    if(NIZ.povrat.has(l.id)){ javi(i.id + " je već označen kao vraćen.", "warn"); return false; }
+    NIZ.povrat.add(l.id); javi(i.id + " " + i.naziv);
+  }
+  if(navigator.vibrate) navigator.vibrate(40);
+  return true;
+}
+/* Brojač i zadnjih nekoliko skeniranih ispod kamere. */
+function nizPrikaz(){
+  const e = el("sk_niz"); if(!e) return;
+  if(NIZ.nacin === "otvori"){ e.innerHTML = ""; return; }
+  const n = NIZ.nacin === "kos" ? KOS.length : NIZ.nacin === "pregled" ? PREG_SEL.size : NIZ.povrat.size;
+  const od = NIZ.nacin === "povrat" && ZADREG[NIZ.k] ? " od " + ZADREG[NIZ.k].a.filter(x => x.status === "AKTIVNO").length : "";
+  const rijec = {kos: "na zadužnici", pregled: "za pregled", povrat: "vraćeno"}[NIZ.nacin];
+  e.innerHTML = `<div class="sk-broj"><b>${komada(n)}${od}</b> ${rijec}</div>
+    ${NIZ.lista.length ? `<ul>${NIZ.lista.map(x => `<li class="${x.v === "warn" ? "w" : ""}">${esc(x.t)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">Skeniraj komad po komad, kamera ostaje otvorena.</p>`}`;
+}
+function nizGotovo(){
+  const n = NIZ.nacin;
+  if(n === "kos"){ if(KOS.length) otvoriZaduznicu(); else closeSheet(); return; }
+  if(n === "pregled"){ closeSheet(); PREG_FILT = "sve"; go("pregledi"); if(PREG_SEL.size) skupniPregledForm(); return; }
+  if(n === "povrat") povratZad(NIZ.k, NIZ.povrat);
 }
 async function pokreniKameru(){
   const g = el("sk_gumb"), kam = el("sk_kam"), v = el("sk_v");
@@ -72,8 +133,9 @@ async function pokreniKameru(){
         const r = await det.detect(v);
         if(r && r.length){
           const c = procitajKod(r[0].rawValue);
-          if(postojiKod(c)){ if(navigator.vibrate) navigator.vibrate(40); otvoriOdrediste(c); return; }
-          toast("Ovaj kod nije naljepnica iz oružarstva.", "warn", 2500); pauzaDo = t + 2500;
+          if(!postojiKod(c)){ toast("Ovaj kod nije naljepnica iz oružarstva.", "warn", 2500); pauzaDo = t + 2500; }
+          else if(NIZ.nacin === "otvori"){ if(navigator.vibrate) navigator.vibrate(40); otvoriOdrediste(c); return; }
+          else if(c !== NIZ.zadnji || t - NIZ.zadnjeU > 2500){ NIZ.zadnji = c; NIZ.zadnjeU = t; nizKod(c); pauzaDo = t + 700; }   // isti kod ne broji se dvaput
         }
       }catch(e){}
     }
