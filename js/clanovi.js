@@ -156,6 +156,8 @@ async function preuzmiDnevnik(){
 }
 
 /* ---------- vrijednost opreme ---------- */
+let VR = {od: "", do: ""};   // razdoblje za otpis; prazno = od 1. siječnja do danas
+const vrRazdoblje = () => ({od: VR.od || isoLok(new Date(TODAY.getFullYear(), 0, 1)), do: VR.do || iso(0)});
 function vVrijednost(){
   const ziva = S.items.filter(i => i.status !== "RASHODOVANO"), g = Number(POST.amortizacija_godina) || 5;
   const poKat = {}; let nab = 0, sad = 0, bez = 0, bezDatuma = 0;
@@ -166,7 +168,7 @@ function vVrijednost(){
   return `
   <div class="kpis">
     <div class="kpi"><div class="lab">Nabavna vrijednost</div><div class="val">${eur(nab)}</div><div class="foot">${komada(ziva.length)} u uporabi</div></div>
-    <div class="kpi g"><div class="lab">Procjena sadašnje vrijednosti</div><div class="val">${eur(sad)}</div><div class="foot">ravnomjerni otpis kroz ${g} godina</div></div>
+    <div class="kpi g"><div class="lab">Procjena sadašnje vrijednosti</div><div class="val">${eur(sad)}</div><div class="foot">ravnomjerni otpis kroz ${g} godina${ziva.some(i => i.otpisGod) ? ", uz iznimke po komadu" : ""}</div></div>
     <div class="kpi ${bez ? "a" : ""}"><div class="lab">Bez upisane cijene</div><div class="val">${bez}</div><div class="foot">${bez ? "upiši barem procjenu" : "sve ima cijenu"}</div></div>
   </div>
   <div class="card tbl">
@@ -183,6 +185,29 @@ function vVrijednost(){
         <td class="tname">${esc(KAT[k] || k)}</td><td class="num">${v.n}</td><td class="num">${eur(v.nab)}</td><td class="num">${eur(v.sad)}</td></tr>`).join("")}
       </tbody><tfoot><tr><td>Ukupno</td><td class="num">${ziva.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td></tr></tfoot></table>`
       : `<div class="empty">Još nema upisane opreme.</div>`}
+  </div>
+  ${vOtpisRazdoblja(ziva)}`;
+}
+/* Otpis za bilo koje razdoblje, npr. godinu za izvještaj udruge: početak + nabavljeno - otpis = kraj. */
+function vOtpisRazdoblja(ziva){
+  const {od, do: doDana} = vrRazdoblje(), dobro = datumOk(od) && datumOk(doDana) && od <= doDana;
+  const nula = () => ({pocetak: 0, kupljeno: 0, otpis: 0, kraj: 0}), poKat = {}, uk = nula();
+  if(dobro) ziva.forEach(i => { const o = otpisURazdoblju(i, od, doDana), k = poKat[i.kat] = poKat[i.kat] || nula();
+    for(const x in o){ k[x] += o[x]; uk[x] += o[x]; } });
+  const red = Object.entries(poKat).filter(([, v]) => v.pocetak || v.kupljeno || v.kraj).sort((a, b) => b[1].pocetak + b[1].kupljeno - a[1].pocetak - a[1].kupljeno);
+  const stupci = v => `<td class="num">${eur(v.pocetak)}</td><td class="num">${eur(v.kupljeno)}</td><td class="num">${eur(v.otpis)}</td><td class="num">${eur(v.kraj)}</td>`;
+  return `<div class="card tbl" id="vr_razdoblje">
+    <h2>Otpis u razdoblju</h2>
+    <p class="sub">Vrijednost na početku razdoblja, nabavljeno u njemu, otpis i vrijednost na kraju. Za godišnji izvještaj udruge odaberi cijelu godinu.</p>
+    <div class="frm" style="margin-bottom:12px">
+      <div class="f"><label for="vr_od">Od</label><input type="date" id="vr_od" value="${esc(od)}" onchange="VR.od=this.value;render()"></div>
+      <div class="f"><label for="vr_do">Do</label><input type="date" id="vr_do" value="${esc(doDana)}" onchange="VR.do=this.value;render()"></div>
+    </div>
+    ${!dobro ? `<div class="note w">Upiši oba datuma, a datum Od neka bude prije datuma Do.</div>`
+      : red.length ? `<table><thead><tr><th>Kategorija</th><th class="num">Na početku</th><th class="num">Nabavljeno</th><th class="num">Otpis</th><th class="num">Na kraju</th></tr></thead><tbody>
+      ${red.map(([k, v]) => `<tr><td class="tname">${esc(KAT[k] || k)}</td>${stupci(v)}</tr>`).join("")}
+      </tbody><tfoot><tr><td>Ukupno</td>${stupci(uk)}</tr></tfoot></table>`
+      : `<div class="empty">U ovom razdoblju nema opreme s upisanom cijenom.</div>`}
   </div>`;
 }
 function spremiAmortizaciju(v){
@@ -190,8 +215,12 @@ function spremiAmortizaciju(v){
   return radnja(() => izmijeni("postavke", "kljuc", "amortizacija_godina", {vrijednost: n}), "Otpis se računa kroz " + n + " godina.");
 }
 function izvozVrijednosti(){
-  const red = [["oznaka", "naziv", "kategorija", "datum nabave", "nabavna cijena", "procjena sadašnje vrijednosti", "status"]];
-  S.items.filter(i => i.status !== "RASHODOVANO").forEach(i => red.push([i.id, i.naziv, KAT[i.kat] || i.kat, i.nabava || i.datProiz || "",
-    String(i.vrijednost).replace(".", ","), String(Math.round(sadVrijednost(i) * 100) / 100).replace(".", ","), STATUS_NAZIV[i.status] || i.status]));
+  const {od, do: doDana} = vrRazdoblje(), raz = datumOk(od) && datumOk(doDana) && od <= doDana;
+  const kn = x => String(Math.round(x * 100) / 100).replace(".", ",");
+  const red = [["oznaka", "naziv", "kategorija", "dobavljač", "broj računa", "broj narudžbe", "datum nabave", "nabavna cijena", "otpis godina",
+    "procjena sadašnje vrijednosti", "status"].concat(raz ? ["vrijednost " + fmt(od), "nabavljeno u razdoblju", "otpis u razdoblju", "vrijednost " + fmt(doDana)] : [])];
+  S.items.filter(i => i.status !== "RASHODOVANO").forEach(i => { const o = raz ? otpisURazdoblju(i, od, doDana) : null;
+    red.push([i.id, i.naziv, KAT[i.kat] || i.kat, i.dobavljac, i.racun, i.narudzba, datumNabave(i) || "", kn(i.vrijednost), otpisGodina(i),
+      kn(sadVrijednost(i)), STATUS_NAZIV[i.status] || i.status].concat(o ? [kn(o.pocetak), kn(o.kupljeno), kn(o.otpis), kn(o.kraj)] : [])); });
   preuzmi("oruzarstvo-vrijednost-" + iso(0) + ".csv", red);
 }

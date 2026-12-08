@@ -119,7 +119,9 @@ function openItem(id){
         ${i.psa && i.prvaUp ? `<dt>Prva uporaba</dt><dd>${fmt(i.prvaUp)}</dd>` : ""}
         ${i.servisDo ? `<dt>Sljedeći servis</dt><dd>${fmt(i.servisDo)}</dd>` : ""}
         ${or ? `<dt>Nabavna cijena</dt><dd>${i.vrijednost ? eur(i.vrijednost) + (i.nabava ? ", nabavljeno " + fmt(i.nabava) : "") : "nije upisana"}</dd>
-          ${i.vrijednost ? `<dt>Sadašnja vrijednost</dt><dd>${eur(sadVrijednost(i))} <span class="tsub">procjena</span></dd>` : ""}` : ""}
+          ${i.dobavljac ? `<dt>Dobavljač</dt><dd>${esc(i.dobavljac)}</dd>` : ""}
+          ${i.racun || i.narudzba ? `<dt>Račun i narudžba</dt><dd>${esc([i.racun ? "račun " + i.racun : "", i.narudzba ? "narudžba " + i.narudzba : ""].filter(Boolean).join(", "))}</dd>` : ""}
+          ${i.vrijednost ? `<dt>Sadašnja vrijednost</dt><dd>${eur(sadVrijednost(i))} <span class="tsub">procjena, otpis kroz ${otpisGodina(i)} godina</span></dd>` : ""}` : ""}
       </dl>
       <div id="pov_${eid}"></div>
       <div class="acts">${gumbi}</div>

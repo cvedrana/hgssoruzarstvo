@@ -68,6 +68,11 @@
   - Povijest pregleda i prijava piše samo baza. Aplikacija je samo čita, a unos opreme upisuje prvi pregled samo za novu opremu.
   - Kartica kompleta pokazuje sadržaj koji baza još traži na pregled.
   - Tekstovi: bez dvostrukih točaka, a „Ručno izdvojeno u karantenu“ umjesto „Oružar je komad izdvojio“.
+- Vrijednost i nabava po komadu:
+  - Uz komad se upisuju dobavljač (s prijedlozima već upisanih), broj računa i broj narudžbe. Upisuje se i otpis kroz koliko godina, ako je drukčiji nego za svu opremu, npr. za AED.
+  - Kartica komada pokazuje dobavljača, račun i narudžbu, a uz procjenu vrijednosti i rok otpisa.
+  - Na kartici Vrijednost dodano je „Otpis u razdoblju“ za bilo koje razdoblje: vrijednost na početku, nabavljeno, otpis i vrijednost na kraju, po kategorijama.
+  - Izvoz vrijednosti sadrži nova polja i odabrano razdoblje. Predložak, izvoz i uvoz iz tablice imaju nove stupce.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
