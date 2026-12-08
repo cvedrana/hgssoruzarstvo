@@ -110,8 +110,21 @@ async function rest(req, res, put, url) {
   for (const k of ['authorization', 'content-type', 'prefer', 'range', 'range-unit', 'accept', 'content-profile', 'accept-profile']) {
     if (req.headers[k]) zag[k] = req.headers[k];
   }
+  let siguranPut;
+  try {
+    siguranPut = decodeURIComponent(put);
+  } catch {
+    return json(res, 400, { message: 'Neispravna REST putanja.' });
+  }
+  if (
+    siguranPut.startsWith('/') ||
+    siguranPut.includes('\\') ||
+    siguranPut.includes('//') ||
+    /(^|\/)\.\.(\/|$)/.test(siguranPut) ||
+    !/^[A-Za-z0-9._~!$&'()*+,;=:@/-]*$/.test(siguranPut)
+  ) return json(res, 400, { message: 'Neispravna REST putanja.' });
   const tij = ['GET', 'HEAD'].includes(req.method) ? undefined : await tijelo(req);
-  const r = await fetch(`${POSTGREST}/${put}${url.search}`, { method: req.method, headers: zag, body: tij });
+  const r = await fetch(`${POSTGREST}/${siguranPut}${url.search}`, { method: req.method, headers: zag, body: tij });
   const van = {};
   for (const k of ['content-type', 'content-range', 'location']) if (r.headers.get(k)) van[k] = r.headers.get(k);
   res.writeHead(r.status, van);
