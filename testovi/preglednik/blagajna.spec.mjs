@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { prijavi, otvori, pratiGreske, poruka, LOZINKA } from './pomoc.mjs';
+import { prijavi, otvori, pratiGreske, LOZINKA } from './pomoc.mjs';
 
 // Blagajna (korak 15 plana): početno stanje, uplata, trošak, predujam s obračunom i povratom, storno, popis gotovine
 // i izvoz. Vodi je pročelnik ili član kojemu pročelnik da pravo; oružar i član bez prava je ne vide.
@@ -23,7 +23,7 @@ test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storn
   await page.locator('#view').getByRole('button', { name: 'Trošak' }).click();
   await list(page).locator('#bl_iznos').fill('30');
   await list(page).locator('#bl_spremi').click();
-  await expect(poruka(page)).toContainText('Upiši za što je trošak.');
+  await expect(page.locator('#bl_opis_gr')).toHaveText('Upiši za što je trošak.');   // poruka uz polje
   await list(page).locator('#bl_opis').fill('Gorivo za vozilo');
   await list(page).locator('#bl_spremi').click();
   await expect(stanje(page)).toHaveText('220,00 €');
@@ -54,7 +54,7 @@ test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storn
   // storno uplate: suprotan upis, izvorni ostaje označen
   await page.locator('#view tr').filter({ hasText: 'Uplata' }).getByRole('button', { name: 'Storno' }).click();
   await list(page).getByRole('button', { name: /^Storniraj/ }).click();
-  await expect(poruka(page)).toContainText('Upiši zašto se upis stornira.');
+  await expect(page.locator('#bl_opis_gr')).toHaveText('Upiši zašto se upis stornira.');
   await list(page).locator('#bl_opis').fill('Upisano dvaput');
   await list(page).getByRole('button', { name: 'Storniraj · 50,00 €' }).click();
   await expect(stanje(page)).toHaveText('90,00 €');
@@ -65,7 +65,7 @@ test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storn
   await list(page).locator('#bl_iznos').fill('95');
   await expect(list(page).locator('#bl_razlika')).toContainText('Razlika +5,00 €');
   await list(page).locator('#bl_spremi').click();
-  await expect(poruka(page)).toContainText('Obrazloži razliku');
+  await expect(page.locator('#bl_opis_gr')).toContainText('Obrazloži razliku');
   await list(page).locator('#bl_opis').fill('Kovanice u drugoj kutiji');
   await list(page).locator('#bl_spremi').click();
   await expect(stanje(page)).toHaveText('95,00 €');

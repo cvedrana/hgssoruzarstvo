@@ -69,11 +69,12 @@ function spremiClana(id){
   const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da", spol: val("c_spol") || null};
   if(el("c_blag")) p.blagajna = el("c_blag").checked;   // polje vidi samo pročelnik; baza to i provjerava
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
-  if(!p.ime || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ toast("Upiši ime i ispravnu adresu e-pošte.", "warn"); return; }
-  if(loz && loz.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
+  if(!p.ime){ greskaPolja("c_ime", "Upiši ime i prezime."); return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ greskaPolja("c_email", "Upiši ispravnu adresu e-pošte."); return; }
+  if(loz && loz.length < 10){ greskaPolja("c_loz", "Lozinka mora imati najmanje 10 znakova."); return; }
   const stari = id ? CL.find(x => x.id === id) : null;
   if(stari && stari.email !== p.email) p.user_id = null;
-  if(!id && CL.some(c => c.email === p.email)){ toast("Član s tom adresom već postoji.", "warn"); return; }
+  if(!id && CL.some(c => c.email === p.email)){ greskaPolja("c_email", "Član s tom adresom već postoji."); return; }
   return radnja(async () => {
     /* S lozinkom: Edge Function otvara račun preko Admin API-ja i upisuje člana; ako upis ne uspije, račun se briše. */
     if(loz || !id || (stari && stari.email !== p.email)) return funkcija("clanovi", {clan: Object.assign({id, email_promijenjen: !!(stari && stari.email !== p.email)}, p), lozinka: loz});

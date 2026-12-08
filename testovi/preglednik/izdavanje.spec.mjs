@@ -14,7 +14,7 @@ test('zadužnica: nitko nije unaprijed odabran, gumb ponavlja izbor, Isprazni se
   await expect(page.locator('#k_clan')).toHaveValue('');
   await expect(gumb).toHaveText('Izdaj · 1 komad');
   await gumb.click();
-  await expect(poruka(page)).toContainText('Odaberi kome se izdaje.');
+  await expect(page.locator('#k_clan_gr')).toHaveText('Odaberi kome se izdaje.');   // poruka uz polje
   await page.locator('#k_clan').selectOption({ label: 'Ana Članica' });
   await expect(gumb).toHaveText('Izdaj · 1 komad · Ana Članica');
   await sheet.getByRole('button', { name: 'Isprazni' }).click();
@@ -41,7 +41,7 @@ test('izdavanje robe: član nije unaprijed odabran, gumb ponavlja izbor', async 
   await expect(page.locator('#r_clan')).toHaveValue('');
   await expect(gumb).toHaveText('Izdaj · 1 komad');
   await gumb.click();
-  await expect(poruka(page)).toContainText('Odaberi kome se izdaje.');
+  await expect(page.locator('#r_clan_gr')).toHaveText('Odaberi kome se izdaje.');
   await page.locator('#r_clan').selectOption({ label: 'Ana Članica' });
   await page.locator('#r_kol').fill('2');
   await expect(gumb).toHaveText('Izdaj · 2 komada · Ana Članica');

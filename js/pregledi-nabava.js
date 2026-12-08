@@ -131,7 +131,7 @@ function spNalaz(v){
 }
 async function spremiSkupniPregled(){
   const {ids, nazad} = SP, dat = val("sp_dat");
-  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  if(!dat || dat > iso(0)){ greskaPolja("sp_dat", dat ? "Datum pregleda ne može biti u budućnosti." : "Upiši datum pregleda."); return; }
   // dok je obrazac bio otvoren, neki je komad možda otišao u karantenu ili rashod: tada se popis osvježi i ništa ne sprema
   const ok = ids.filter(id => { const i = byId(id); return i && zaSkupniPregled(i); });
   if(ok.length !== ids.length){
@@ -273,9 +273,9 @@ function planForm(id){
 function spremiPlan(id){
   const p = id ? PLAN.find(x => x.id === Number(id)) : null;
   const naziv = val("pl_n"), kol = Math.round(Number(val("pl_kol")) || 0), cij = val("pl_cij"), url = val("pl_url");
-  if(!naziv){ toast("Upiši naziv.", "warn"); return; }
-  if(kol < 1){ toast("Broj komada mora biti barem 1.", "warn"); return; }
-  if(url && !/^https?:\/\//i.test(url)){ toast("Poveznica mora počinjati s https://", "warn"); return; }
+  if(!naziv){ greskaPolja("pl_n", "Upiši naziv."); return; }
+  if(kol < 1){ greskaPolja("pl_kol", "Broj komada mora biti barem 1."); return; }
+  if(url && !/^https?:\/\//i.test(url)){ greskaPolja("pl_url", "Poveznica mora počinjati s https://"); return; }
   const polja = {naziv, proizvodac: val("pl_proiz"), model: val("pl_model"), kat: val("pl_kat") || null, kolicina: kol,
     cijena: cij === "" ? null : Math.max(0, Number(String(cij).replace(",", ".")) || 0), poveznica: url, napomena: val("pl_nap")};
   if(p && p.status === "ODBIJENO") polja.status = "CEKA";
@@ -348,7 +348,7 @@ function potrosnoForm(id){
 function spremiPotrosno(id){
   const p = {naziv: val("t_naziv"), jed: val("t_jed") || "kom", kol: Math.max(0, Number(val("t_kol")) || 0),
     min_kol: Math.max(0, Number(val("t_min")) || 0), zona: val("t_zona") || null, mjesto: val("t_mjesto")};
-  if(!p.naziv){ toast("Upiši naziv.", "warn"); return; }
+  if(!p.naziv){ greskaPolja("t_naziv", "Upiši naziv."); return; }
   if(id) return radnja(() => izmijeni("potrosno", "id", id, p), "Spremljeno.");
   p.id = val("t_id").toUpperCase();
   return radnja(() => upisi("potrosno", p), p.id + " je dodan.");
@@ -376,7 +376,8 @@ function rokForm(id){
 function spremiRok(id){
   const p = {naziv: val("t_naziv"), vrsta: val("t_vrsta"), kol: Math.max(0, Number(val("t_kol")) || 0),
     rok: val("t_rok"), zona: val("t_zona") || null, oprema_id: val("t_opr") || null};
-  if(!p.naziv || !p.rok){ toast("Upiši naziv i rok.", "warn"); return; }
+  if(!p.naziv){ greskaPolja("t_naziv", "Upiši naziv."); return; }
+  if(!p.rok){ greskaPolja("t_rok", "Upiši rok."); return; }
   if(id) return radnja(() => izmijeni("rokovi", "id", id, p), "Spremljeno.");
   p.id = val("t_id").toUpperCase();
   return radnja(() => upisi("rokovi", p), p.id + " je dodan.");

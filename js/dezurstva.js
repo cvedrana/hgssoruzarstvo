@@ -71,10 +71,10 @@ function dzSpremi(id){
   const tr = brojIzCsv(val("dz_tr")), pl = !!(el("dz_pl") && el("dz_pl").checked);
   const p = {datum: val("dz_dat"), naziv: val("dz_naz"), sudionici: val("dz_sud"), napomena: val("dz_nap"), placeno: pl,
     placeno_dana: pl ? (val("dz_pld") || null) : null, trosak: isFinite(tr) ? Math.round(tr * 100) / 100 : NaN};
-  if(!p.datum){ toast("Upiši datum dežurstva.", "warn"); el("dz_dat").focus(); return; }
-  if(!p.naziv){ toast("Upiši naziv dežurstva.", "warn"); el("dz_naz").focus(); return; }
-  if(!isFinite(p.trosak) || p.trosak < 0 || p.trosak > 99999999){ toast("Trošak upiši u eurima, npr. 120,00 (ili 0).", "warn"); el("dz_tr").focus(); return; }
-  if(p.placeno_dana && p.placeno_dana > iso(0)){ toast("Datum plaćanja ne može biti u budućnosti.", "warn"); return; }
+  if(!p.datum){ greskaPolja("dz_dat", "Upiši datum dežurstva."); return; }
+  if(!p.naziv){ greskaPolja("dz_naz", "Upiši naziv dežurstva."); return; }
+  if(!isFinite(p.trosak) || p.trosak < 0 || p.trosak > 99999999){ greskaPolja("dz_tr", "Trošak upiši u eurima, npr. 120,00 (ili 0)."); return; }
+  if(p.placeno_dana && p.placeno_dana > iso(0)){ greskaPolja("dz_pld", "Datum plaćanja ne može biti u budućnosti."); return; }
   return radnja(() => id ? izmijeni("dezurstva", "id", id, p) : upisi("dezurstva", [p]),
     id ? "Dežurstvo je spremljeno." : "Dežurstvo je dodano.");
 }

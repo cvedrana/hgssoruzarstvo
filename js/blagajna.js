@@ -146,7 +146,7 @@ function blFiltar(){
 
 function blPocetno(){
   const c = blIznos("bl_iznos", true), dat = val("bl_dat");
-  if(isNaN(c)){ toast("Upiši iznos u eurima, npr. 250,00.", "warn"); el("bl_iznos").focus(); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos u eurima, npr. 250,00."); return; }
   return radnja(() => rpc("blagajna_upis", {p_vrsta: "POCETNO", p_iznos: c, p_datum: dat || null, p_opis: "Početno stanje"}),
     "Početno stanje je upisano: " + eurC(c) + ".");
 }
@@ -178,11 +178,11 @@ function blGumb(vrsta){
 }
 function blSpremi(vrsta){
   const c = blIznos("bl_iznos"), dat = val("bl_dat"), opis = val("bl_opis"), clan = vrsta === "PREDUJAM" ? val("bl_clan_f") : "";
-  if(isNaN(c)){ toast("Upiši iznos veći od nule, npr. 50,00.", "warn"); el("bl_iznos").focus(); return; }
-  if(dat && dat > iso(0)){ toast("Datum ne može biti u budućnosti.", "warn"); return; }
-  if(vrsta === "TROSAK" && !opis){ toast("Upiši za što je trošak.", "warn"); el("bl_opis").focus(); return; }
-  if(vrsta === "PREDUJAM" && !clan){ toast("Odaberi člana kojemu daješ predujam.", "warn"); el("bl_clan_f").focus(); return; }
-  if(vrsta !== "UPLATA" && c > blStanje()){ toast("U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + ".", "warn"); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos veći od nule, npr. 50,00."); return; }
+  if(dat && dat > iso(0)){ greskaPolja("bl_dat", "Datum ne može biti u budućnosti."); return; }
+  if(vrsta === "TROSAK" && !opis){ greskaPolja("bl_opis", "Upiši za što je trošak."); return; }
+  if(vrsta === "PREDUJAM" && !clan){ greskaPolja("bl_clan_f", "Odaberi člana kojemu daješ predujam."); return; }
+  if(vrsta !== "UPLATA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
   return radnja(() => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: c, p_datum: dat || null, p_opis: opis, p_clan: clan || null}),
     BL_VRSTA[vrsta] + " je upisan" + (vrsta === "UPLATA" ? "a" : "") + ": " + eurC(c) + ".");
 }
@@ -227,11 +227,11 @@ function blPredRazlika(id, vrsta){
 }
 function blPredSpremi(id, vrsta){
   const potrosnja = vrsta === "OBRACUN" || vrsta === "ZAKLJUCENJE", c = blIznos("bl_iznos", potrosnja), dat = val("bl_dat"), opis = val("bl_opis");
-  if(isNaN(c)){ toast(potrosnja ? "Upiši koliko je potrošeno prema računima." : "Upiši iznos veći od nule.", "warn"); el("bl_iznos").focus(); return; }
-  if(vrsta === "NADOKNADA" && c > blStanje()){ toast("U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + ".", "warn"); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", potrosnja ? "Upiši koliko je potrošeno prema računima." : "Upiši iznos veći od nule."); return; }
+  if(vrsta === "NADOKNADA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
   const p = BLAG.stavke.find(b => b.id === Number(id)), s = blPredujam(p, blStornirani());
   if(vrsta === "ZAKLJUCENJE" && !opis && s.izdano + s.isplaceno - s.vraceno - c !== 0){
-    toast("Predujam se zaključuje s razlikom. Upiši zašto.", "warn"); el("bl_opis").focus(); return; }
+    greskaPolja("bl_opis", "Predujam se zaključuje s razlikom. Upiši zašto."); return; }
   return radnja(() => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: potrosnja ? 0 : c, p_datum: dat || null, p_opis: opis,
     p_predujam: Number(id), p_potroseno: potrosnja ? c : null}), BL_PRED[vrsta] + ": upisano.");
 }
@@ -254,7 +254,7 @@ function blStornoForm(id){
 }
 function blStorno(id){
   const opis = val("bl_opis");
-  if(!opis){ toast("Upiši zašto se upis stornira.", "warn"); el("bl_opis").focus(); return; }
+  if(!opis){ greskaPolja("bl_opis", "Upiši zašto se upis stornira."); return; }
   return radnja(() => rpc("blagajna_storno", {p_id: Number(id), p_opis: opis}), "Upis je storniran.");
 }
 
@@ -285,8 +285,8 @@ function blPopisRazlika(){
 }
 function blPopis(){
   const c = blIznos("bl_iznos", true), opis = val("bl_opis");
-  if(isNaN(c)){ toast("Upiši koliko je gotovine izbrojeno.", "warn"); el("bl_iznos").focus(); return; }
-  if(c !== blStanje() && !opis){ toast("Obrazloži razliku između izbrojenog i knjige.", "warn"); el("bl_opis").focus(); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši koliko je gotovine izbrojeno."); return; }
+  if(c !== blStanje() && !opis){ greskaPolja("bl_opis", "Obrazloži razliku između izbrojenog i knjige."); return; }
   return radnja(() => rpc("blagajna_popis", {p_stvarno: c, p_korekcija: !!(el("bl_kor") && el("bl_kor").checked), p_opis: opis}),
     "Popis gotovine je upisan.");
 }
@@ -312,9 +312,9 @@ function blKorGumb(){
 }
 function blKorekcija(){
   const c = blIznos("bl_iznos"), opis = val("bl_opis"), smjer = val("bl_smjer") === "-1" ? -1 : 1;
-  if(isNaN(c)){ toast("Upiši iznos veći od nule.", "warn"); el("bl_iznos").focus(); return; }
-  if(!opis){ toast("Upiši razlog korekcije.", "warn"); el("bl_opis").focus(); return; }
-  if(smjer < 0 && c > blStanje()){ toast("Stanje ne može pasti ispod nule. Sada je " + eurC(blStanje()) + ".", "warn"); return; }
+  if(isNaN(c)){ greskaPolja("bl_iznos", "Upiši iznos veći od nule."); return; }
+  if(!opis){ greskaPolja("bl_opis", "Upiši razlog korekcije."); return; }
+  if(smjer < 0 && c > blStanje()){ greskaPolja("bl_iznos", "Stanje ne može pasti ispod nule. Sada je " + eurC(blStanje()) + "."); return; }
   return radnja(() => rpc("blagajna_korekcija", {p_promjena: smjer * c, p_opis: opis}), "Korekcija je upisana.");
 }
 

@@ -154,6 +154,11 @@
   - Izvoz u tablicu za oboje, a za blagajnu i ispis blagajničkog izvještaja za odabrano razdoblje.
   - Vodi ih pročelnik ili član kojemu pročelnik da pravo (Članovi, Uredi, „Vodi blagajnu i dežurstva“). Ostali ih ne vide, ni oružar.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Poruke:
+  - Greška stoji uz polje koje fali: zlatna poruka ispod polja, polje je označeno i u fokusu. Poruka nestaje čim se polje ispravi. Čitač zaslona je čuje.
+  - Uspjeh ima kvačicu i svijetlu podlogu u tamnom izgledu, odnosno tamnu u svijetlom, pa se uvijek vidi. Na mobitelu stoji odmah iznad donje trake.
+  - Dok je list otvoren, poruka je na vrhu, da ne prekrije gumbe na dnu lista.
+  - „Na servis“ greškom poništava se gumbom „Poništi“, osim za sigurnosnu opremu, koja sa servisa izlazi pregledom.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

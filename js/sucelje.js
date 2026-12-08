@@ -93,6 +93,30 @@ function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
     </div>`);
   el("pot_da").onclick = () => { closeSheet(); naDa(); };
 }
+/* Greška uz polje: zlatna poruka ispod polja, polje označeno (aria-invalid, aria-describedby) i u fokusu.
+   Poruka nestaje čim se polje promijeni. Ako polja nema (obrazac nije otvoren), poruka ide na dno. */
+let GRESKA_N = 0;
+function greskaPolja(polje, poruka){
+  const p = typeof polje === "string" ? el(polje) : polje;
+  if(!p){ toast(poruka, "warn"); return; }
+  const f = p.closest(".f") || p.parentNode;
+  let g = f.querySelector(".polje-gr");
+  if(!g){
+    g = document.createElement("div"); g.className = "polje-gr"; g.setAttribute("role", "alert");
+    g.id = (p.id || "polje-" + (++GRESKA_N)) + "_gr"; f.appendChild(g);
+  }
+  g.textContent = poruka;
+  const prije = (p.getAttribute("aria-describedby") || "").split(" ").filter(x => x && x !== g.id);
+  p.setAttribute("aria-invalid", "true");
+  p.setAttribute("aria-describedby", [...prije, g.id].join(" "));
+  const makni = () => {
+    g.remove(); p.removeAttribute("aria-invalid");
+    if(prije.length) p.setAttribute("aria-describedby", prije.join(" ")); else p.removeAttribute("aria-describedby");
+    p.removeEventListener("input", makni); p.removeEventListener("change", makni);
+  };
+  p.addEventListener("input", makni); p.addEventListener("change", makni);
+  p.focus();
+}
 function statusPill(i){ const [c, t] = statusPrikaz(i); return `<span class="pill ${c}">${esc(t)}</span>`; }
 const psaPill = ps => ps ? `<span class="pill ${ps.k === "ok" ? "p-ok" : ps.k === "warn" ? "p-warn" : "p-bad"}">${esc(ps.t)}</span>` : "";
 const zchip = id => { const z = zonaOd(id); return `<span class="zchip${z && !z.posudiva ? " z0" : ""}">${esc(id)}</span>`; };
@@ -225,8 +249,8 @@ let LOZ_TECE = false;
 async function spremiLozinku(p){
   if(LOZ_TECE) return;
   const a = el(p + "_loz1").value, b = el(p + "_loz2").value;
-  if(a.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
-  if(a !== b){ toast("Lozinke nisu jednake.", "warn"); return; }
+  if(a.length < 10){ greskaPolja(p + "_loz1", "Lozinka mora imati najmanje 10 znakova."); return; }
+  if(a !== b){ greskaPolja(p + "_loz2", "Lozinke nisu jednake."); return; }
   const gumb = el(p + "_loz1").form && el(p + "_loz1").form.querySelector("button[type=submit]");
   LOZ_TECE = true; if(gumb) gumb.disabled = true;
   try{

@@ -158,6 +158,6 @@ function zonaForm(id){
 }
 function spremiZonu(id){
   const p = {naziv: val("z_n"), lokacija: val("z_loc"), zabrana: val("z_no"), posudiva: val("z_pos") === "da"};
-  if(!p.naziv){ toast("Upiši naziv zone.", "warn"); return; }
+  if(!p.naziv){ greskaPolja("z_n", "Upiši naziv zone."); return; }
   return radnja(() => izmijeni("zone", "id", id, p), "Zona je spremljena.");
 }

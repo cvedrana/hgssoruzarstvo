@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
+import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
 // Dežurstva (korak 15 plana): upis, izmjena, plaćeno (datum plaćanja upisuje baza), filtri i izvoz.
 const list = (page) => page.locator('#sheet');
@@ -13,7 +13,7 @@ test('pročelnik upisuje dežurstvo, označi ga plaćenim i izveze popis', async
 
   await page.getByRole('button', { name: 'Dodaj dežurstvo' }).click();
   await list(page).getByRole('button', { name: 'Dodaj dežurstvo' }).click();
-  await expect(poruka(page)).toContainText('Upiši naziv dežurstva.');
+  await expect(page.locator('#dz_naz_gr')).toHaveText('Upiši naziv dežurstva.');
   await list(page).locator('#dz_naz').fill('Utrka na Ivanščici');
   await list(page).locator('#dz_tr').fill('120,50');
   await list(page).locator('#dz_sud').fill('Ana, Marko');
