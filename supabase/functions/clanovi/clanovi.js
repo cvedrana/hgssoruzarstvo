@@ -107,9 +107,10 @@ export async function obradi(zahtjev, okolina) {
 
   // 3. Tko poziva i čiji se red mijenja. Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.
   const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0] || null;
-  const cilj = c.id ? ((await poziv('/rest/v1/clanovi?id=eq.' + encodeURIComponent(c.id) + '&select=id,uloga', { method: 'GET' }, kaoPozivatelj)) || [])[0] || null : null;
-  if (lozinka && cilj && cilj.uloga !== 'clan' && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
-    throw new Greska('Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.', 403);
+  const cilj = c.id ? ((await poziv('/rest/v1/clanovi?id=eq.' + encodeURIComponent(c.id) + '&select=id,uloga,blagajna', { method: 'GET' }, kaoPozivatelj)) || [])[0] || null : null;
+  // Član s pravom na blagajnu štiti se kao oružar: inače bi oružar postavio lozinku i radio s blagajnom u njegovo ime.
+  if (lozinka && cilj && (cilj.uloga !== 'clan' || cilj.blagajna) && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
+    throw new Greska('Lozinku oružaru, pročelniku i članu koji vodi blagajnu mijenja samo pročelnik ili vlasnik računa.', 403);
   }
 
   // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),

@@ -96,12 +96,16 @@ async function dohvatiPodatke(){
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima pročelnik)
+  if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
   // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
   if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
   // blagajna i dežurstva samo za pročelnika i člana s pravom blagajne
-  const bl = smijeBlagajnu() ? await Promise.all([neobavezno(sve("blagajna", "select=*&order=id")),
-    neobavezno(rest("blagajna_popisi?select=*&order=id.desc&limit=30")), neobavezno(sve("dezurstva", "select=*&order=datum.desc,id.desc")),
+  // ako se knjiga ne učita, vrijednost je null (ne prazan popis): aplikacija tada ne nudi upis početnog stanja
+  const ili = p => p.catch(() => null);
+  const bl = smijeBlagajnu() ? await Promise.all([ili(sve("blagajna", "select=*&order=id")),
+    ili(rest("blagajna_popisi?select=*&order=id.desc&limit=30")), ili(sve("dezurstva", "select=*&order=datum.desc,id.desc")),
     pravaOruzara() ? Promise.resolve(null) : neobavezno(rpc("clanovi_za_blagajnu"))]) : null;
   return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, bl, vel: (ja && ja.velicine) || {}};
 }

@@ -41,7 +41,7 @@ function vDezurstva(){
         <td class="tsub">${esc(d.sudionici || "")}</td><td class="num">${dzEur(d.trosak)}</td>
         <td>${d.placeno ? `<span class="pill p-ok">${d.placeno_dana ? fmt(d.placeno_dana) : "plaćeno"}</span>` : `<span class="pill p-warn">čeka</span>`}</td>
         <td style="text-align:right">${d.placeno ? "" : `<button class="btn sm alt" onclick="event.stopPropagation();dzPlaceno(${Number(d.id)})">Plaćeno</button>`}</td></tr>`).join("")}
-      </tbody><tfoot><tr><td colspan="3">Ukupno</td><td class="num">${dzEur(ukupno)}</td><td colspan="2"></td></tr></tfoot></table>`
+      </tbody><tfoot><tr><td>Ukupno</td><td></td><td></td><td class="num">${dzEur(ukupno)}</td><td></td><td></td></tr></tfoot></table>`
       : `<p class="hint">${BLAG.dez.length ? "Nema dežurstava za ovaj odabir." : "Još nema upisanih dežurstava."}</p>`}
   </div>`;
 }
@@ -64,7 +64,8 @@ function dzForm(id){
           <input type="date" id="dz_pld" value="${esc(d && d.placeno_dana ? d.placeno_dana : iso(0))}" max="${iso(0)}"></div>
       </div>
       <div class="acts"><button class="btn" onclick="dzSpremi(${d ? Number(d.id) : "null"})">${d ? "Spremi" : "Dodaj dežurstvo"}</button>
-        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button>
+        ${d ? `<button class="btn alt" onclick="dzObrisi(${Number(d.id)})">Obriši</button>` : ""}</div>
     </div>`);
 }
 function dzSpremi(id){
@@ -85,6 +86,12 @@ function dzIzvoz(){
   const g = String(DZ.godina || TODAY.getFullYear());
   preuzmiTablicu("dezurstva-" + g, "Dežurstva " + g, [
     {n: "Datum", t: "d"}, {n: "Naziv", w: 34}, {n: "Sudionici", w: 34}, {n: "Trošak", t: "e"}, {n: "Plaćeno", w: 10},
-    {n: "Datum plaćanja", t: "d"}, {n: "Napomena", w: 30}, {n: "Upisao/la", w: 20}],
+    {n: "Datum plaćanja", t: "d"}, {n: "Napomena", w: 30}, {n: "Tko", w: 20}],
     dzPopis().map(d => [d.datum, d.naziv, d.sudionici || "", Number(d.trosak || 0), d.placeno ? "da" : "ne", d.placeno_dana, d.napomena || "", d.upisao || ""]));
+}
+/* Dežurstvo upisano dvaput ili greškom briše se uz potvrdu (dnevnik bilježi brisanje). */
+function dzObrisi(id){
+  const d = BLAG.dez.find(x => x.id === Number(id)); if(!d) return;
+  potvrdi("Brisanje dežurstva", d.naziv + ", " + fmt(d.datum) + ", briše se s popisa i iz zbroja.", "Obriši dežurstvo",
+    () => radnja(() => obrisi("dezurstva", Number(id)), "Dežurstvo je obrisano."), true);
 }

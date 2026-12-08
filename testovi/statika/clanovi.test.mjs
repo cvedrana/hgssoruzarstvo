@@ -89,3 +89,32 @@ test('svojoj novoj adresi oružar smije postaviti lozinku, a lozinku sadašnjeg 
   assert.ok(o.pozivi.includes('POST /auth/v1/admin/users'), 'za novu adresu otvara se račun s lozinkom');
   await assert.rejects(obradi(mojRed('ivo@test.hr', false), okolinaClana('u1').env), /Promijeni lozinku/);
 });
+
+// Član s pravom na blagajnu štiti se kao oružar (nalaz pregleda PR-a #42): oružar mu ne postavlja lozinku,
+// inače bi se prijavio kao on i radio s blagajnom u njegovo ime. Pročelnik smije.
+function okolinaBlagajnika(ja) {
+  const pozivi = [];
+  const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
+  const fetch = async (url, opc) => {
+    const put = new URL(url).pathname;
+    pozivi.push((opc.method || 'GET') + ' ' + put);
+    if (put === '/rest/v1/rpc/je_oruzar') return odg(200, true);
+    if (put === '/rest/v1/rpc/moj_profil') return odg(200, [ja]);
+    if (put === '/rest/v1/clanovi' && opc.method === 'GET') return odg(200, [{ id: 'c7', uloga: 'clan', blagajna: true }]);
+    if (put === '/rest/v1/rpc/korisnik_po_emailu') return odg(200, 'u7');
+    if (put === '/rest/v1/clanovi' && opc.method === 'PATCH') return odg(200, [{ id: 'c7' }]);
+    if (put.startsWith('/auth/v1/admin/users/')) return odg(200, {});
+    return odg(404, { message: 'nema ' + put });
+  };
+  return { pozivi, env: { BAZA: 'http://supabase.test', KLJUC: 'servisni-kljuc', fetch } };
+}
+const blagajnik = { metoda: 'POST', zaglavlja: new Headers({ authorization: 'Bearer zeton', apikey: 'javni' }),
+  tijelo: { clan: { id: 'c7', ime: 'Ana Članica', email: 'ana@test.hr', uloga: 'clan' }, lozinka: 'tuda-lozinka-1234' } };
+
+test('oružar ne postavlja lozinku članu koji vodi blagajnu, a pročelnik smije', async () => {
+  const o = okolinaBlagajnika({ id: 'c1', user_id: 'u1', uloga: 'oruzar' });
+  await assert.rejects(obradi(blagajnik, o.env), (e) => e.status === 403 && /vodi blagajnu/.test(e.message));
+  assert.ok(!o.pozivi.some((p) => p.includes('/auth/v1/admin/')), 'račun se ne dira');
+  const p = okolinaBlagajnika({ id: 'c2', user_id: 'u2', uloga: 'procelnik' });
+  assert.deepEqual(await obradi(blagajnik, p.env), { id: 'c7' });
+});

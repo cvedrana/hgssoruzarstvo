@@ -49,7 +49,9 @@ test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storn
   await list(page).locator('#bl_spremi').click();
   await expect(page.locator('.bl-pred')).toHaveCount(0);
   await expect(stanje(page)).toHaveText('140,00 €');
-  await expect(page.locator('#view table')).toContainText('Zaključen predujam');
+  await expect(page.locator('#view table')).toContainText('Zaključenje predujma');
+  // zbroj na mobitelu: svaka ćelija ima svoj naslov
+  await expect(page.locator('#view tfoot td[data-l="Ulaz"]')).toHaveText('270,00 €');   // 200 početno + 50 uplata + 20 povrat
 
   // storno uplate: suprotan upis, izvorni ostaje označen
   await page.locator('#view tr').filter({ hasText: 'Uplata' }).getByRole('button', { name: 'Storno' }).click();
@@ -110,4 +112,27 @@ test('oružar i član bez prava ne vide blagajnu; pročelnik daje pravo članu',
   await otvori(page, 'Blagajna');
   await expect(stanje(page)).toBeVisible();
   expect(greske).toEqual([]);
+});
+
+// Nalazi pregleda PR-a #42: iznos se ne pogađa, a knjiga koja se nije učitala ne izgleda prazno.
+test('iznos u eurima: dvosmisleni upisi se odbijaju, a prazno nije nula', async ({ page }) => {
+  await prijavi(page, 'procelnik@test.hr');
+  const c = (s, nula) => page.evaluate(([s, n]) => iznosUCentima(s, n), [s, nula]);
+  expect(await c('50')).toBe(5000);
+  expect(await c('50,5')).toBe(5050);
+  expect(await c('12.50')).toBe(1250);
+  expect(await c('1.234,56')).toBe(123456);
+  expect(await c('1 234,56 €')).toBe(123456);
+  expect(await c('12.500')).toBe(1250000);       // skupine po tri: dvanaest tisuća petsto
+  for (const los of ['', '0.500', '12,5,3', '0,005', '50 kn', '-5', 'abc']) expect(await c(los)).toBeNaN();
+  expect(await c('0', true)).toBe(0);
+  expect(await c('', true)).toBeNaN();             // prazno nije početno stanje 0
+});
+
+test('blagajna koja se nije učitala javlja grešku, a ne nudi upis početnog stanja', async ({ page }) => {
+  await page.route(/\/rest\/v1\/(blagajna|dezurstva)\?/, (r) => r.fulfill({ status: 500, body: '{}' }));
+  await prijavi(page, 'procelnik@test.hr');
+  await otvori(page, 'Blagajna');
+  await expect(page.locator('#view')).toContainText('Blagajna se nije učitala');
+  await expect(page.locator('#view')).not.toContainText('Upiši početno stanje');
 });
