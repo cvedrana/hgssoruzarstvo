@@ -139,6 +139,13 @@
   - Povrat jednog komada je funkcija `razduzi_komad`, a `razduzi(bigint, text)` ostaje kao omotač. Pokretanje starije sheme (npr. pri vraćanju na raniju verziju) više ne kvari povrat.
   - `zaprimi_povrat` za svaki komad traži je li u redu. Ne prima opis od samih razmaka i novih redova, isti komad dvaput ni više od 500 komada.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Greben, ispravci nakon pregleda PR-a #38:
+  - Naljepnice se opet ispisuju od samog ruba papira, sedam redova na listu. Novi razmak ispod neba vrijedi samo na zaslonu.
+  - Na iPhoneu, s aplikacijom na početnom zaslonu i u svijetlom izgledu, sat i baterija opet se vide na zaslonu za prijavu.
+  - Upozorenje „Nema veze“ ili „Baza je starija“ ima razmak do sadržaja.
+  - Okvir za prijavu na niskom zaslonu više nije odrezan na vrhu.
+  - Veće brojke na pločicama ne lome se ni na uskom mobitelu.
+  - Boja aplikacije pri pokretanju jednaka je nebu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
