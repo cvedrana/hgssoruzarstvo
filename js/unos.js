@@ -1,0 +1,286 @@
+"use strict";
+/* Unos, uređivanje, uvoz i izvoz opreme. */
+
+/* ---------- unos i uređivanje opreme ---------- */
+function nextId(k){
+  // najveći postojeći broj + 1, jer se broj nikad ne reciklira
+  const n = S.items.filter(i => i.kat === k).reduce((m, i) => Math.max(m, parseInt(String(i.id).slice(-3), 10) || 0), 0) + 1;
+  return "ZB-" + k + "-" + String(n).padStart(3, "0");
+}
+function mjestoOpcije(i){
+  const sel = i ? (i.mjId ? "m:" + i.mjId : "z:" + i.zona) : (MJ[0] ? "m:" + MJ[0].id : "z:" + (ZONE[0] ? ZONE[0].id : ""));
+  const poZoni = ZONE.map(z => { const ms = MJ.filter(m => m.zona === z.id);
+    return ms.length ? `<optgroup label="${esc(z.id + " · " + z.n)}">${ms.map(m =>
+      `<option value="m:${esc(m.id)}" ${sel === "m:" + m.id ? "selected" : ""}>${esc(m.n)}</option>`).join("")}</optgroup>` : ""; }).join("");
+  return poZoni + `<optgroup label="Samo zona, bez mjesta na karti">${ZONE.map(z =>
+    `<option value="z:${esc(z.id)}" ${sel === "z:" + z.id ? "selected" : ""}>${esc(z.id + " · " + z.n)}</option>`).join("")}</optgroup>`;
+}
+/* Ista polja služe za novi komad i za uređivanje postojećeg. */
+function poljaOpreme(i){
+  const kat = i ? i.kat : (Object.keys(KAT)[0] || ""), psa = i ? i.psa : !!KATPSA[kat];
+  const kompleti = S.items.filter(x => x.status !== "RASHODOVANO" && !x.komplet && (!i || x.id !== i.id) && (jeKomplet(x) || x.kat === "KPL"));
+  const detalji = [...new Set(S.items.map(x => x.mjesto).filter(Boolean))].sort((a, b) => a.localeCompare(b, "hr"));
+  const nazivi = [...new Set(S.items.filter(x => x.status !== "RASHODOVANO" && x.kat !== "KPL").map(x => x.naziv))].sort((a, b) => a.localeCompare(b, "en"));
+  return `<div class="frm">
+      <div class="f"><label for="f_kat">Kategorija</label>
+        <select id="f_kat" ${i ? "" : `onchange="promjenaKategorije(this.value)"`}>
+        ${Object.entries(KAT).map(([c, n]) => `<option value="${esc(c)}" ${c === kat ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+      <div class="f"><label for="f_id">Oznaka</label><input type="text" id="f_id" value="${esc(i ? i.id : nextId(kat))}" ${i ? "disabled" : ""}
+        autocapitalize="characters" spellcheck="false">
+        <div class="hint">${i ? "Oznaka se ne mijenja." : "Predlaže se sama. Broj se nikad ne koristi dvaput."}</div></div>
+      <div class="f full"><label for="f_naziv">Naziv</label><input type="text" id="f_naziv" list="f_nazivi" value="${esc(i ? i.naziv : "")}"
+        placeholder="npr. Petzl I'D S Descender" autocomplete="off" ${i ? "" : `onchange="premaNazivu(this.value)"`}>
+        <datalist id="f_nazivi">${nazivi.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+        <div class="hint">Točan naziv proizvoda na engleskom, kako ga piše proizvođač ili webshop. Ponuđeni su nazivi koji već postoje${i ? "" : ", a odabir popuni ostala polja"}.</div></div>
+      <div class="f"><label for="f_proiz">Proizvođač</label><input type="text" id="f_proiz" value="${esc(i ? i.proiz : "")}"></div>
+      <div class="f"><label for="f_model">Model</label><input type="text" id="f_model" value="${esc(i ? i.model : "")}"></div>
+      <div class="f"><label for="f_mj">Gdje živi</label><select id="f_mj">${mjestoOpcije(i)}</select></div>
+      ${VRSTE.length ? `<div class="f"><label for="f_vrsta">Vrsta spašavanja</label><select id="f_vrsta">
+        <option value="">Prema kategoriji${KATVRSTA[kat] ? " (" + esc(vrstaNaziv(KATVRSTA[kat])) + ")" : ""}</option>
+        ${VRSTE.map(v => `<option value="${esc(v.id)}" ${i && i.vrsta === v.id ? "selected" : ""}>${esc(v.n)}</option>`).join("")}</select>
+        <div class="hint">Obično je dovoljna kategorija. Promijeni samo za iznimke, npr. spuštalicu za speleo.</div></div>` : ""}
+      <div class="f"><label for="f_mjesto">Polica, kuka ili ladica</label><input type="text" id="f_mjesto" list="f_det" value="${esc(i ? i.mjesto : "")}" placeholder="npr. polica 3">
+        <datalist id="f_det">${detalji.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
+      <div class="f"><label for="f_kpl">Dio kompleta</label><select id="f_kpl"><option value="">nije u kompletu</option>
+        ${kompleti.map(x => `<option value="${esc(x.id)}" ${i && i.komplet === x.id ? "selected" : ""}>${esc(x.naziv)} (${esc(x.id)})</option>`).join("")}</select>
+        <div class="hint">Komad u kompletu živi tamo gdje i komplet.</div></div>
+      <div class="f"><label for="f_ser">Serijski broj</label><input type="text" id="f_ser" value="${esc(i ? i.ser : "")}"></div>
+      <div class="f"><label for="f_vrij">Nabavna cijena (EUR)</label><input type="number" id="f_vrij" value="${i ? i.vrijednost : 0}" min="0" step="0.01" inputmode="decimal">
+        <div class="hint">Ako je ne znaš, upiši procjenu.</div></div>
+      <div class="f"><label for="f_nab">Datum nabave</label><input type="date" id="f_nab" value="${esc(i && i.nabava || "")}" max="${iso(0)}"></div>
+      <div class="f full"><label for="f_psa">Je li ovo sigurnosna oprema?</label><select id="f_psa" onchange="el('psafields').style.display=this.value==='da'?'grid':'none'">
+        <option value="ne" ${psa ? "" : "selected"}>Ne</option><option value="da" ${psa ? "selected" : ""}>Da: prati se godišnji pregled i rok rashoda</option></select></div>
+    </div>
+    <div class="frm" id="psafields" style="display:${psa ? "grid" : "none"};margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="f"><label for="f_dproiz">Datum proizvodnje</label><input type="date" id="f_dproiz" value="${esc(i && i.datProiz || "")}" max="${iso(0)}">
+        <div class="hint">Od ovog datuma teče rok rashoda.</div></div>
+      <div class="f"><label for="f_vijek">Vijek (godina)</label><input type="number" id="f_vijek" value="${i ? i.vijek : (["UZE", "POJ", "TRA", "KAC"].includes(kat) ? 10 : 0)}" min="0" max="50" inputmode="numeric">
+        <div class="hint">10 za tekstil i plastiku, 0 za metal.</div></div>
+      <div class="f"><label for="f_norma">Norma</label><input type="text" id="f_norma" value="${esc(i ? i.norma : "")}" placeholder="npr. EN 1891 A"></div>
+      <div class="f"><label for="f_prva">Datum prve uporabe</label><input type="date" id="f_prva" value="${esc(i && i.prvaUp || "")}" max="${iso(0)}"></div>
+      ${i ? "" : `<div class="f"><label for="f_pregled">Zadnji pregled</label><input type="date" id="f_pregled" max="${iso(0)}">
+        <div class="hint">Ostavi prazno ako pregleda još nije bilo.</div></div>
+      <div class="f"><label for="f_pregledao">Pregled obavio</label><input type="text" id="f_pregledao" value="${esc(JA ? JA.ime : "")}"></div>`}
+    </div>
+    <div class="frm" style="margin-top:12px">
+      <div class="f full"><label for="f_nap">Napomena</label><input type="text" id="f_nap" value="${esc(i ? i.nap : "")}"></div>
+    </div>`;
+}
+/* Odabir naziva koji već postoji popuni ono što je o tom proizvodu poznato. Upisano se ne dira. */
+function premaNazivu(n){
+  const uzor = S.items.filter(x => x.naziv === n && x.status !== "RASHODOVANO").sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+  if(!uzor) return;
+  if(KAT[uzor.kat] && val("f_kat") !== uzor.kat){ el("f_kat").value = uzor.kat; promjenaKategorije(uzor.kat); }
+  if(!val("f_proiz")) el("f_proiz").value = uzor.proiz || "";
+  if(!val("f_model")) el("f_model").value = uzor.model || "";
+  if(!Number(val("f_vrij")) && uzor.vrijednost) el("f_vrij").value = uzor.vrijednost;
+  el("f_psa").value = uzor.psa ? "da" : "ne"; el("psafields").style.display = uzor.psa ? "grid" : "none";
+  if(uzor.psa){ el("f_vijek").value = uzor.vijek || 0; if(!val("f_norma")) el("f_norma").value = uzor.norma || ""; }
+  if(el("f_vrsta") && !val("f_vrsta")) el("f_vrsta").value = uzor.vrsta || "";
+  if(!val("f_mjesto")){
+    const v = uzor.mjId ? "m:" + uzor.mjId : "z:" + uzor.zona;
+    if([...el("f_mj").options].some(o => o.value === v)) el("f_mj").value = v;
+    el("f_mjesto").value = uzor.mjesto || "";
+  }
+  toast("Popunjeno prema " + uzor.id + ". Provjeri prije spremanja.", "ok", 3000);
+}
+function promjenaKategorije(k){
+  el("f_id").value = nextId(k);
+  const fv = el("f_vrsta"); if(fv && fv.options[0]) fv.options[0].textContent = "Prema kategoriji" + (KATVRSTA[k] ? " (" + vrstaNaziv(KATVRSTA[k]) + ")" : "");
+  el("f_psa").value = KATPSA[k] ? "da" : "ne";
+  el("psafields").style.display = KATPSA[k] ? "grid" : "none";
+  el("f_vijek").value = ["UZE", "POJ", "TRA", "KAC"].includes(k) ? 10 : 0;
+}
+function procitajOpremu(){
+  const psa = val("f_psa") === "da", mv = val("f_mj");
+  const p = {kat: val("f_kat"), naziv: val("f_naziv"), proizvodac: val("f_proiz"), model: val("f_model"), serijski: val("f_ser"),
+    mjesto: val("f_mjesto"), vrijednost: Math.max(0, Number(String(val("f_vrij")).replace(",", ".")) || 0), nabava: val("f_nab") || null,
+    napomena: val("f_nap"), psa, norma: psa ? val("f_norma") : "",
+    dat_proiz: psa ? (val("f_dproiz") || null) : null, prva_uporaba: psa ? (val("f_prva") || null) : null,
+    vijek: psa ? Math.max(0, Number(val("f_vijek")) || 0) : 0, komplet: val("f_kpl") || null};
+  if(el("f_vrsta")) p.vrsta = val("f_vrsta") || null;
+  if(mv.startsWith("m:")){ p.mjesto_id = mv.slice(2); const m = mjOd(p.mjesto_id); p.zona = m ? m.zona : (ZONE[0] ? ZONE[0].id : ""); }
+  else{ p.mjesto_id = null; p.zona = mv.slice(2); }
+  return p;
+}
+function vNovo(){
+  return `<div class="card">
+    <h2>Nova oprema</h2>
+    <p class="sub">Za više jednakih komada upiši koliko ih je: oznake se dodjeljuju redom. Na popisu će biti jedan redak s brojem, a svaki komad i dalje ima svoju karticu.</p>
+    ${poljaOpreme(null)}
+    <div class="frm" style="margin-top:12px">
+      <div class="f"><label for="f_n">Broj jednakih komada</label><input type="number" id="f_n" value="1" min="1" max="50" inputmode="numeric"></div>
+    </div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn" onclick="addItem(false)">Spremi</button>
+      <button class="btn alt" onclick="addItem(true)">Spremi i unesi sljedeće</button></div>
+  </div>
+  <div class="card">
+    <h2>Uvoz iz tablice</h2>
+    <p class="sub">Za popunjavanje odjednom. Preuzmi predložak, popuni ga u Excelu ili Google tablicama, spremi kao CSV i učitaj ovdje.
+      Prije uvoza vidiš koji se redovi preskaču i zašto.</p>
+    <div class="bar">
+      <button class="btn alt" onclick="predlozak()">Preuzmi predložak</button>
+      <input type="file" id="u_dat" accept=".csv,text/csv" onchange="ucitajCsv(this)" aria-label="CSV datoteka">
+    </div>
+    <div id="u_ishod"></div>
+  </div>`;
+}
+async function addItem(sljedeci){
+  const p = procitajOpremu(), prva = val("f_id").toUpperCase(), n = Math.max(1, Math.min(50, Number(val("f_n")) || 1));
+  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
+  if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(prva)){ toast("Oznaka smije sadržavati samo velika slova, brojke i crticu.", "warn"); return; }
+  const m = prva.match(/^(.*?)(\d+)$/);
+  if(n > 1 && !m){ toast("Za više komada oznaka mora završavati brojem.", "warn"); return; }
+  const ids = n === 1 ? [prva] : Array.from({length: n}, (_, k) => m[1] + String(Number(m[2]) + k).padStart(m[2].length, "0"));
+  const zauzeta = ids.find(id => IDX.has(id));
+  if(zauzeta){ toast("Oznaka " + zauzeta + " već postoji.", "warn"); return; }
+  const pregled = p.psa ? val("f_pregled") : "", pregledao = val("f_pregledao") || (JA ? JA.ime : "");
+  try{
+    /* Jedna radnja u bazi: oprema, prvi pregled i zatvaranje nabave upišu se zajedno ili nikako. */
+    await rpc("unesi_opremu", {p_komadi: ids.map(id => Object.assign({id}, p)),
+      p_pregledi: pregled ? ids.map(id => ({oprema_id: id, datum: pregled, pregledao, nalaz: "ISPRAVNO", napomena: "Upisano pri unosu."})) : [],
+      p_nabava: UNOS_PLAN || null});
+    UNOS_PLAN = null;
+    await ucitaj();
+    toast(n === 1 ? prva + " je u inventaru." : komada(n) + " u inventaru, " + ids[0] + " do " + ids[n - 1] + ".", "ok");
+    if(sljedeci){ el("f_id").value = nextId(p.kat); el("f_ser").value = ""; el("f_n").value = 1; kosTraka(); }
+    else go("oprema");
+  }catch(e){ greska(e); }
+}
+function urediForm(id){
+  const i = byId(id); if(!i) return;
+  list(`${glava(i.id, "Uredi opremu")}
+    <div class="sheet-b">${poljaOpreme(i)}
+    <div class="acts">
+      <button class="btn" onclick="spremiOpremu('${esc(i.id)}')">Spremi</button>
+      <button class="btn alt" onclick="openItem('${esc(i.id)}')">Odustani</button></div></div>`);
+}
+async function spremiOpremu(id){
+  const p = procitajOpremu();
+  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
+  if(await radnja(() => izmijeni("oprema", "id", id, p), id + " je spremljen.", true)) openItem(id);
+}
+
+/* ---------- uvoz i izvoz ---------- */
+const CSV_STUPCI = ["oznaka", "kategorija", "naziv", "proizvodac", "model", "serijski", "zona", "mjesto na karti", "polica", "komplet",
+  "sigurnosna", "norma", "datum proizvodnje", "prva uporaba", "vijek", "nabavna cijena", "datum nabave", "zadnji pregled", "napomena"];
+function preuzmi(ime, redovi){
+  const csv = "\uFEFF" + redovi.map(r => r.map(c => `"${String(c == null ? "" : c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.href = u; a.download = ime; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+function predlozak(){
+  preuzmi("oruzarstvo-predlozak.csv", [CSV_STUPCI,
+    ["ZB-UZE-900", "UZE", "Statičko uže 10,5 mm, 60 m", "Beal", "Industrie", "", "Z1", MJ.some(m => m.id === "H-ZID") ? "H-ZID" : "", "A2 · 60 m", "",
+      "DA", "EN 1891 A", "15.01.2021.", "14.06.2021.", 10, 180, "01.03.2021.", "18.04.2026.", "primjer, obriši ovaj red"]]);
+}
+function izvoz(){
+  const red = [CSV_STUPCI.concat(["status"])];
+  for(const i of S.items) red.push([i.id, i.kat, i.naziv, i.proiz || "", i.model || "", i.ser || "", i.zona, i.mjId || "", i.mjesto || "", i.komplet || "",
+    i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, String(i.vrijednost || 0).replace(".", ","), i.nabava || "",
+    i.zadnjiPregled || "", i.nap || "", STATUS_NAZIV[i.status] || i.status]);
+  preuzmi("oruzarstvo-" + iso(0) + ".csv", red);
+}
+function parsirajCsv(t){
+  t = t.replace(/^\uFEFF/, "");
+  const prvi = t.split(/\r?\n/)[0] || "";
+  const raz = (prvi.split(";").length >= prvi.split(",").length) ? ";" : ",";
+  const redovi = []; let red = [], polje = "", uNav = false;
+  for(let k = 0; k < t.length; k++){
+    const c = t[k];
+    if(uNav){
+      if(c === '"'){ if(t[k + 1] === '"'){ polje += '"'; k++; } else uNav = false; }
+      else polje += c;
+    }else if(c === '"') uNav = true;
+    else if(c === raz){ red.push(polje); polje = ""; }
+    else if(c === "\n" || c === "\r"){
+      if(c === "\r" && t[k + 1] === "\n") k++;
+      red.push(polje); polje = ""; if(red.some(x => x.trim() !== "")) redovi.push(red); red = [];
+    }else polje += c;
+  }
+  red.push(polje); if(red.some(x => x.trim() !== "")) redovi.push(red);
+  return redovi;
+}
+/* Prima 2021-01-15 i 15.1.2021. Vraća ISO datum, null za prazno ili undefined za neispravno. */
+function datumIzCsv(x){
+  x = String(x || "").trim(); if(!x) return null;
+  let m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), g, mj, dan;
+  if(m){ g = +m[1]; mj = +m[2]; dan = +m[3]; }
+  else if((m = x.match(/^(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*[.\/]\s*(\d{4})\.?$/))){ dan = +m[1]; mj = +m[2]; g = +m[3]; }
+  else return undefined;
+  const t = new Date(g, mj - 1, dan);
+  if(t.getFullYear() !== g || t.getMonth() !== mj - 1 || t.getDate() !== dan) return undefined;
+  return isoLok(t);
+}
+let UVOZ = null;
+function ucitajCsv(ulaz){
+  const f = ulaz.files && ulaz.files[0]; if(!f) return;
+  const citac = new FileReader();
+  citac.onload = () => pripremiUvoz(String(citac.result || ""));
+  citac.onerror = () => toast("Datoteku nije moguće pročitati.", "bad");
+  citac.readAsText(f, "utf-8");
+}
+function pripremiUvoz(tekst){
+  const redovi = parsirajCsv(tekst), ishod = el("u_ishod");
+  UVOZ = null;
+  if(redovi.length < 2){ ishod.innerHTML = `<div class="note d">Datoteka je prazna ili nema redova ispod zaglavlja.</div>`; return; }
+  const norm = s => String(s).trim().toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const zagl = redovi[0].map(norm), ix = n => zagl.indexOf(n);
+  const fali = ["oznaka", "kategorija", "naziv"].filter(n => ix(n) < 0);
+  if(ix("zona") < 0 && ix("mjesto na karti") < 0) fali.push("zona ili mjesto na karti");
+  if(fali.length){ ishod.innerHTML = `<div class="note d">U zaglavlju nedostaju stupci: ${esc(fali.join(", "))}.</div>`; return; }
+  /* Čita prvi stupac koji postoji. Stari predložak imao je nazive "mjesto", "psa" i "vrijednost". */
+  const g = (r, ...ime) => { for(const n of ime){ const k = ix(n); if(k >= 0) return String(r[k] == null ? "" : r[k]).trim(); } return ""; };
+  const oprema = [], pregledi = [], greske = [], videno = new Set(S.items.map(i => i.id));
+  const uDatoteci = new Set(redovi.slice(1).map(r => g(r, "oznaka").toUpperCase()));
+  redovi.slice(1).forEach((r, k) => {
+    const br = k + 2, id = g(r, "oznaka").toUpperCase(), kat = g(r, "kategorija").toUpperCase();
+    const mj = g(r, "mjesto na karti").toUpperCase(), kpl = g(r, "komplet").toUpperCase();
+    let zona = g(r, "zona").toUpperCase();
+    const g2 = [];
+    if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(id)) g2.push("neispravna oznaka");
+    else if(videno.has(id)) g2.push("oznaka " + id + " već postoji");
+    if(!KAT[kat]) g2.push("nepoznata kategorija " + kat);
+    if(mj && !mjOd(mj)) g2.push("nepoznato mjesto na karti " + mj);
+    if(mj && mjOd(mj)) zona = mjOd(mj).zona;
+    if(!zonaOd(zona)) g2.push("nepoznata zona " + (zona || "(prazno)"));
+    if(!g(r, "naziv")) g2.push("nema naziva");
+    if(kpl && !(byId(kpl) || uDatoteci.has(kpl))) g2.push("komplet " + kpl + " ne postoji");
+    if(kpl && kpl === id) g2.push("komad ne može biti dio samog sebe");
+    const sigTxt = norm(g(r, "sigurnosna", "psa")), psa = sigTxt ? ["da", "d", "1", "true", "x"].includes(sigTxt) : !!KATPSA[kat];
+    const dp = datumIzCsv(g(r, "datum proizvodnje")), pu = datumIzCsv(g(r, "prva uporaba")), zp = datumIzCsv(g(r, "zadnji pregled")), nb = datumIzCsv(g(r, "datum nabave"));
+    if(dp === undefined || pu === undefined || zp === undefined || nb === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
+    if(zp && d(zp) > TODAY) g2.push("zadnji pregled je u budućnosti");
+    const broj = x => Number(String(x).replace(/\s/g, "").replace(",", ".")) || 0;
+    const vijekTxt = g(r, "vijek");
+    if(g2.length){ greske.push("Red " + br + ": " + g2.join(", ")); return; }
+    videno.add(id);
+    oprema.push({id, kat, naziv: g(r, "naziv"), proizvodac: g(r, "proizvodac"), model: g(r, "model"), serijski: g(r, "serijski"),
+      zona, mjesto_id: mj || null, mjesto: g(r, "polica", "mjesto"), komplet: kpl || null, psa, norma: g(r, "norma"),
+      dat_proiz: psa ? dp : null, prva_uporaba: psa ? pu : null,
+      vijek: psa ? Math.min(50, Math.max(0, Math.round(vijekTxt === "" ? (["UZE", "POJ", "TRA", "KAC"].includes(kat) ? 10 : 0) : broj(vijekTxt)))) : 0,
+      vrijednost: Math.max(0, broj(g(r, "nabavna cijena", "vrijednost"))), nabava: nb, napomena: g(r, "napomena")});
+    if(psa && zp) pregledi.push({oprema_id: id, datum: zp, pregledao: JA.ime, nalaz: "ISPRAVNO", napomena: "Upisano pri uvozu."});
+  });
+  UVOZ = {oprema, pregledi};
+  ishod.innerHTML = `
+    ${greske.length ? `<div class="note d"><b>${greske.length === 1 ? "Jedan red se preskače" : greske.length + " redova se preskače"}:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
+    <div class="note">Spremno za uvoz: <b>${komada(oprema.length)}</b>, od toga ${oprema.filter(o => o.psa).length} sigurnosne opreme i ${pregledi.length} sa zadnjim pregledom.</div>
+    <button class="btn" ${oprema.length ? "" : "disabled"} onclick="provediUvoz()">Uvezi ${komada(oprema.length)}</button>`;
+}
+async function provediUvoz(){
+  if(!UVOZ || !UVOZ.oprema.length) return;
+  const u = UVOZ; UVOZ = null;
+  el("u_ishod").innerHTML = `<div class="note">Uvozim...</div>`;
+  try{
+    /* Cijela datoteka u jednoj radnji: ako jedan red ne prođe, ne upisuje se ništa. */
+    await rpc("unesi_opremu", {p_komadi: u.oprema, p_pregledi: u.pregledi});
+    await ucitaj(); go("oprema");
+    toast("Uvezeno: " + komada(u.oprema.length) + ".", "ok");
+  }catch(e){
+    greska(e);
+    try{ await osvjezi(); }catch(x){}
+  }
+}

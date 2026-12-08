@@ -1,0 +1,215 @@
+"use strict";
+/* Kartica opreme i radnje nad opremom. */
+
+/* ---------- kartica opreme ---------- */
+/* Žigovi pregleda: vijek komada kao obilaznica od proizvodnje do rashoda. Svaki pregled je žig. */
+/* Pregledi kao mjerilo na karti: svaka godina je jedan odsječak, prošle godine su ispunjene.
+   Oznake iznad trake su pregledi (zlatna kad nalaz nije bio ispravan), obrubljena zlatna je sljedeći pregled. */
+function zigovi(i, pregledi){
+  const dat = (pregledi || []).map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
+    .filter(p => p.t).sort((a, b) => a.t - b.t);
+  if(!dat.length && i.zadnjiPregled) dat.push({t: d(i.zadnjiPregled), ok: true});
+  const r = rashod(i), slj = sljPregled(i), DAN = 864e5;
+  const poc = i.datProiz ? d(i.datProiz) : (dat[0] ? new Date(dat[0].t.getTime() - 60 * DAN) : new Date(TODAY.getTime() - 365 * DAN));
+  let kraj = r ? d(r) : new Date(Math.max(TODAY.getTime(), slj ? d(slj).getTime() : 0) + 240 * DAN);
+  if(kraj <= poc) kraj = new Date(poc.getTime() + 365 * DAN);
+  const korak = (kraj.getFullYear() - poc.getFullYear()) > 12 ? 2 : 1;
+  const g0 = poc.getFullYear(); let g1 = Math.max(kraj.getFullYear(), TODAY.getFullYear()) + 1;
+  g1 = g0 + Math.ceil((g1 - g0) / korak) * korak;
+  const W = 320, x0 = 4, x1 = W - 4, Y = 24, H = 9, t0 = new Date(g0, 0, 1).getTime(), t1 = new Date(g1, 0, 1).getTime();
+  const X = t => x0 + (Math.min(Math.max(t.getTime(), t0), t1) - t0) / (t1 - t0) * (x1 - x0);
+  let s = "";
+  for(let g = g0, k = 0; g < g1; g += korak, k++){
+    const a = X(new Date(g, 0, 1)), b = X(new Date(g + korak, 0, 1)), prosla = new Date(g + korak, 0, 1) <= TODAY;
+    s += `<rect class="sg ${prosla ? "p" : "f"}${k % 2}" x="${a.toFixed(1)}" y="${Y}" width="${(b - a).toFixed(1)}" height="${H}"/>`
+      + `<text x="${((a + b) / 2).toFixed(1)}" y="${Y + H + 13}">'${String(g).slice(2)}</text>`;
+  }
+  s += `<rect class="okv" x="${x0}" y="${Y}" width="${x1 - x0}" height="${H}"/>`;
+  dat.forEach(p => { const x = X(p.t); s += `<path class="pz${p.ok ? "" : " n"}" d="M${(x - 4).toFixed(1)} ${Y - 9}h8l-4 7z"/>`; });
+  if(slj && i.status !== "RASHODOVANO"){ const t = d(slj), x = X(t);
+    s += `<path class="sl${t < TODAY ? " k" : ""}" d="M${(x - 4.5).toFixed(1)} ${Y - 10}h9l-4.5 8z"/>`; }
+  const xd = X(TODAY);
+  s += `<line class="dn" x1="${xd.toFixed(1)}" y1="${Y - 3}" x2="${xd.toFixed(1)}" y2="${Y + H + 3}"/>`
+    + `<text class="d" x="${Math.min(Math.max(xd, 18), W - 18).toFixed(1)}" y="10">danas</text>`;
+  return `<svg class="zig" viewBox="0 0 ${W} 56" role="img" aria-label="Pregledi kroz vijek opreme, mjerilo u godinama">${s}</svg>`;
+}
+function naZaduznicu(id){
+  const i = byId(id); kosDodaj([id]); closeSheet(); render();
+  toast((i ? i.naziv : id) + ": dodano na zadužnicu.", "ok", 1800);
+}
+function openItem(id){
+  const i = byId(id);
+  if(!i){
+    if(S.cons.find(x => x.id === id) || S.rokovi.find(x => x.id === id)){ closeSheet(); go("nabava"); return; }
+    toast("Oznaka " + id + " nije u inventaru.", "bad"); return; }
+  const or = jeOruzar(), ps = psaStanje(i), r = rashod(i), sp = sljPregled(i), eid = esc(i.id);
+  const loan = aktivna().find(l => l.opr === i.id), kod = S.vani[i.id];
+  const zah = poZaduznici(zahtjevi().filter(l => l.opr === i.id && or));
+  const mojZ = zahtjevi().find(l => l.opr === i.id && moja(l));
+  const z = zonaOd(i.zona), z0 = z ? !z.posudiva : false, zap = zapreka(i);
+  const dj = DJECA[i.id] || [], uKos = KOS.includes(i.id), rokovi = S.rokovi.filter(x => x.opr === i.id);
+  const naZad = uKos ? `<button class="btn alt vel" onclick="kosMakni(['${eid}']);closeSheet();render()">Makni sa zadužnice</button>`
+                     : `<button class="btn vel" onclick="naZaduznicu('${eid}')">Dodaj u zadužnicu</button>`;
+  /* Glavna radnja je na vrhu kartice, uz nju najčešće dvije; rjeđe radnje su na dnu. */
+  let glavna = "", druge = [], ostalo = "";
+  const prijavi = `<button class="btn alt" onclick="prijaviDogadaj('${eid}')">Prijavi oštećenje</button>`;
+  if(or){
+    if(loan) glavna = `<button class="btn vel" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
+    else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus('${eid}','NA STANJU')">Vraćeno s akcije</button>`;
+    else if(!zap) glavna = naZad;
+    else if(dj.length && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="potvrdiKomplet('${eid}')">Komplet je potpun</button>`;
+    if(i.psa && i.status !== "RASHODOVANO") druge.push(`<button class="btn alt" onclick="logCheck('${eid}')">Upiši pregled</button>`);
+    if(i.status !== "RASHODOVANO") druge.push(prijavi);
+    if(dj.length && i.status !== "RASHODOVANO" && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet('${eid}')">Komplet je potpun</button>`;
+    if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus('${eid}','U AKCIJI')">Izlazi na akciju</button>`;
+    ostalo += `<button class="btn alt" onclick="urediForm('${eid}')">Uredi</button>`;
+    if(["KARANTENA", "NA SERVISU", "NA PREGLEDU"].includes(i.status)) ostalo += `<button class="btn alt" onclick="setStatus('${eid}','NA STANJU')">Vrati u uporabu</button>`;
+    if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus('${eid}','NA SERVISU')">Na servis</button>`;
+    if(i.status === "KARANTENA" || i.status === "NA SERVISU") ostalo += `<button class="btn dgr" onclick="potvrdiRashod('${eid}')">Rashoduj</button>`;
+  }else{
+    if(loan && moja(loan)) glavna = `<button class="btn vel" disabled>${loan.trajno ? "Trajno kod tebe" : "Kod tebe do " + fmt(loan.rok)}</button>`;
+    else if(mojZ) glavna = `<button class="btn vel" disabled>Čeka odobrenje</button>`;
+    else if(!zap) glavna = naZad;
+    if(i.status !== "RASHODOVANO") druge.push(prijavi);
+  }
+  const gumbi = ostalo + `<button class="btn alt" onclick="closeSheet()">Zatvori</button>`;
+  const vrh = glavna || druge.length ? `<div class="glavno">${glavna}${druge.length ? `<div class="glavno-d n${druge.length}">${druge.join("")}</div>` : ""}</div>` : "";
+  const razlog = zap && !z0 && !i.komplet && i.status === "NA STANJU" ? zap : "";
+  list(`
+    <div class="sheet-h">
+      ${qr(qrSadrzaj(i.id))}
+      <div><div class="code">${eid}${i.psa ? " · sigurnosna oprema" : ""}</div><h3>${esc(i.naziv)}</h3>
+        <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}</div></div>
+      <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button>
+    </div>
+    <div class="sheet-b">
+      ${i.status === "KARANTENA" ? `<div class="note d"><b>Karantena.</b> Komad je izdvojen i ne smije se koristiti dok ga oružar ne pregleda i ne odluči.</div>` : ""}
+      ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
+      ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
+      ${kod ? `<div class="note"><b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok) + "."}</div>` : ""}
+      ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
+      ${vrh}
+      ${zah.length ? `<div class="pov"><h4>Zadužnice koje traže ovaj komad</h4><div class="lista">${zah.map(zadKartica).join("")}</div></div>` : ""}
+      <div class="blk"><span class="lab">Gdje živi</span>${gdjeBlok(i)}</div>
+      ${dj.length ? `<div class="blk"><span class="lab">Sadržaj kompleta · ${komada(dj.length)}</span>
+        <div class="lista">${grupiraj(dj).sort(poNazivu).map(g => redGrupe(g, {bezPlusa: 1, bezMjesta: 1})).join("")}</div>
+        <p class="hint">${i.zadnjiPregled ? "Komplet je zadnji put provjeren " + fmt(i.zadnjiPregled) + (i.pregledao ? ", " + esc(i.pregledao) : "") + "." : "Komplet još nije provjeren."}</p></div>` : ""}
+      ${rokovi.length ? `<div class="blk"><span class="lab">Rokovi</span><div class="lista">${rokovi.map(x => { const n = days(d(x.rok), TODAY);
+        return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
+          <span class="red-p"><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "Isteklo" : n <= PRAG.rok_dana ? "Ističe za " + n + " d" : "U roku"}</span></span></div>`; }).join("")}</div></div>` : ""}
+      ${i.psa ? `<div class="blk"><span class="lab">Pregledi</span><div id="zig_${eid}">${zigovi(i, [])}</div>
+        <div class="zigleg"><span>${i.datProiz ? "proizvedeno <b>" + fmt(i.datProiz) + "</b>" : (i.vijek ? "<b style='color:var(--bad-fg)'>nema datuma proizvodnje</b>" : "datum proizvodnje nije upisan")}</span>
+          <span>${r ? "rashod <b>" + fmt(r) + "</b>" : (i.vijek ? "rok rashoda nije određen" : "metal, bez roka rashoda")}</span></div>
+        <div class="zigleg"><span>zadnji pregled <b>${fmt(i.zadnjiPregled)}</b>${i.pregledao ? ", " + esc(i.pregledao) : ""}</span>
+          <span>sljedeći <b>${sp ? fmt(sp) : "-"}</b></span></div></div>` : ""}
+      <dl class="kv">
+        <dt>Kategorija</dt><dd>${esc(KAT[i.kat] || i.kat)}</dd>
+        ${i.proiz || i.model ? `<dt>Proizvođač i model</dt><dd>${esc([i.proiz, i.model].filter(Boolean).join(" "))}</dd>` : ""}
+        ${i.ser ? `<dt>Serijski broj</dt><dd class="mono">${esc(i.ser)}</dd>` : ""}
+        ${i.psa && i.norma ? `<dt>Norma</dt><dd>${esc(i.norma)}</dd>` : ""}
+        ${i.psa && i.prvaUp ? `<dt>Prva uporaba</dt><dd>${fmt(i.prvaUp)}</dd>` : ""}
+        ${or ? `<dt>Nabavna cijena</dt><dd>${i.vrijednost ? eur(i.vrijednost) + (i.nabava ? ", nabavljeno " + fmt(i.nabava) : "") : "nije upisana"}</dd>
+          ${i.vrijednost ? `<dt>Sadašnja vrijednost</dt><dd>${eur(sadVrijednost(i))} <span class="tsub">procjena</span></dd>` : ""}` : ""}
+      </dl>
+      <div id="pov_${eid}"></div>
+      <div class="acts">${gumbi}</div>
+    </div>`);
+  ucitajPovijest(i.id);
+}
+/* Povijest se dohvaća tek kad se kartica otvori. */
+async function ucitajPovijest(id){
+  let pregledi = [], dogadaji = [];
+  try{
+    [pregledi, dogadaji] = await Promise.all([
+      rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
+      rest("dogadaji?select=datum,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20")]);
+  }catch(e){ return; }
+  const i = byId(id), zig = el("zig_" + id);
+  if(i && zig) zig.innerHTML = zigovi(i, pregledi || []);
+  const cilj = el("pov_" + id); if(!cilj) return;
+  const r = [];
+  (dogadaji || []).forEach(x => r.push({d: x.datum, k: "p-bad", t: "Događaj",
+    s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
+  (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
+    t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
+    s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
+  if(jeOruzar() || true) S.loans.filter(l => l.opr === id && l.od).forEach(l => r.push({d: l.od, k: "p-info", t: l.trajno ? "Trajno zaduženje" : "Zaduženje",
+    s: l.clan + (l.vrat ? ", vraćeno " + fmt(l.vrat) : ", još vani") + (l.svrha ? " · " + l.svrha : "")}));
+  if(!r.length) return;
+  r.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const prik = r.slice(0, 8);
+  cilj.innerHTML = `<div class="pov"><h4>Povijest${r.length > prik.length ? " (zadnjih " + prik.length + ")" : ""}</h4>
+    ${prik.map(x => `<div class="pv"><span class="pd">${fmt(x.d)}</span>
+      <span><span class="pill ${x.k}">${esc(x.t)}</span></span>
+      ${x.s ? `<span class="ps">${esc(x.s)}</span>` : ""}</div>`).join("")}</div>`;
+}
+
+/* ---------- radnje nad opremom ---------- */
+function prijaviDogadaj(id){
+  const i = byId(id); if(!i) return;
+  list(`${glava(id, "Prijava događaja")}
+    <div class="sheet-b">
+      <div class="note d"><b>${esc(i.naziv)}.</b>
+        Nakon prijave komad odmah ide u karantenu i ne može se zadužiti dok ga oružar ne pregleda.
+        To je namjerno: bolje dan bez opreme nego dan s opremom kojoj se ne može vjerovati.</div>
+      <div class="frm">
+        <div class="f"><label for="g_dat">Datum</label><input type="date" id="g_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="g_vrsta">Što se dogodilo</label><select id="g_vrsta">
+          <option>Pad ili jak trzaj</option><option>Udar</option>
+          <option>Dodir s kemikalijom</option><option>Oštar brid</option>
+          <option>Velika vrućina ili hladnoća</option><option>Oštećenje</option><option>Drugo</option></select></div>
+        <div class="f full"><label for="g_opis">Opis</label>
+          <textarea id="g_opis" rows="3" placeholder="Opiši što točnije možeš: gdje, kako i što se vidi na opremi."></textarea></div>
+      </div>
+      <div class="acts">
+        <button class="btn dgr" onclick="posaljiDogadaj('${esc(id)}')">Prijavi i stavi u karantenu</button>
+        <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
+    </div>`);
+}
+function posaljiDogadaj(id){
+  const opis = val("g_opis");
+  if(!opis){ toast("Opiši što se dogodilo.", "warn"); return; }
+  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
+    id + " je u karanteni. Oružar to vidi na Početnoj.");
+}
+function logCheck(id){
+  const i = byId(id); if(!i) return;
+  list(`${glava(id, "Upis pregleda")}
+    <div class="sheet-b">
+      <div class="note">${esc(i.naziv)}${i.norma ? " · " + esc(i.norma) : ""}</div>
+      <div class="frm">
+        <div class="f"><label for="c_dat">Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="c_tko">Pregled obavio</label><input type="text" id="c_tko" value="${esc(JA ? JA.ime : "")}"></div>
+        ${(i.vijek && !i.datProiz) ? `<div class="f"><label for="c_dproiz">Datum proizvodnje</label><input type="date" id="c_dproiz" max="${iso(0)}">
+          <div class="hint">Nedostaje. Potraži ga na etiketi proizvoda.</div></div>
+        <div class="f"><label for="c_vijek">Vijek (godina)</label><input type="number" id="c_vijek" value="${i.vijek || 10}" min="0" max="50"></div>` : ""}
+        <div class="f full"><label for="c_nalaz">Nalaz</label><select id="c_nalaz">
+          ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
+          <div class="hint">„Za servis“ šalje opremu na servis. „Za rashod“ je trajno povlači iz uporabe.</div></div>
+        <div class="f full"><label for="c_nap">Napomena</label><input type="text" id="c_nap"></div>
+      </div>
+      <div class="acts">
+        <button class="btn" onclick="doCheck('${esc(id)}')">Spremi pregled</button>
+        <button class="btn alt" onclick="openItem('${esc(id)}')">Odustani</button></div>
+    </div>`);
+}
+function doCheck(id){
+  const nalaz = val("c_nalaz"), dat = val("c_dat");
+  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  return radnja(() => rpc("upisi_pregled", {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
+    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}),
+    "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + ".");
+}
+function setStatus(id, st){
+  const i = byId(id);
+  return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".");
+}
+function potvrdiRashod(id){
+  const i = byId(id);
+  potvrdi("Rashod opreme", (i ? i.naziv + " (" + id + ")" : id) + " trajno se povlači iz uporabe i više se ne može zadužiti. Oznaka se ne koristi ponovno.",
+    "Rashoduj", () => setStatus(id, "RASHODOVANO"), true);
+}
+function potvrdiKomplet(id){
+  const i = byId(id);
+  return radnja(() => rpc("potvrdi_komplet", {p_oprema: id, p_napomena: ""}), (i ? i.naziv : id) + ": komplet je provjeren i potpun.");
+}

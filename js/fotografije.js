@@ -1,0 +1,119 @@
+"use strict";
+/* Fotografije uz zadužnicu (Storage). */
+
+/* ---------- fotografije uz zadužnicu ---------- */
+// Kad oružar nije na stanici, član slika što uzima ili vraća. Slika se smanji na mobitelu
+// (najviše 1280 px) i ide u privatnu mapu člana u Storageu; vide je on i oružari.
+let SLIKE_Z = {}, KOS_SL = [], POV_SL = [], POV_F = {}, POV_K = "", DOD_SL = [], DOD_Z = "";
+const SLIKE_URL = {};
+async function smanjiSliku(f, max, q){
+  max = max || 1280; q = q || 0.72;
+  const u = URL.createObjectURL(f);
+  try{
+    const im = await new Promise((ok, ne) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ne(new Error("Fotografiju nije moguće pročitati.")); x.src = u; });
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return await new Promise((ok, ne) => c.toBlob(b => b ? ok(b) : ne(new Error("Fotografiju nije moguće spremiti.")), "image/jpeg", q));
+  }finally{ URL.revokeObjectURL(u); }
+}
+async function uzmiSliku(inp, cilj){
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if(!f) return;
+  if(cilj.length >= 3){ toast("Najviše tri fotografije.", "warn"); return; }
+  try{ const b = await smanjiSliku(f); cilj.push({blob: b, url: URL.createObjectURL(b)}); }
+  catch(e){ toast(e.message, "bad"); }
+}
+async function posaljiSlike(z, vrsta, slike){
+  for(let n = 0; n < slike.length; n++){
+    const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";
+    let r;
+    try{
+      r = await fetch(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob});
+    }catch(e){ throw mreznaGreska(); }
+    if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
+    await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}});
+  }
+}
+const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<span class="slizb-i"><img src="${x.url}" alt="Fotografija ${n + 1}">
+    <button type="button" onclick="${makni}(${n})" aria-label="Makni fotografiju">&times;</button></span>`).join("")}
+  ${a.length < 3 ? `<button type="button" class="btn alt sm" onclick="this.nextElementSibling.click()">${a.length ? "Još jedna" : "Dodaj fotografiju"}</button>
+    <input type="file" accept="image/*" onchange="${dodaj}(this)" hidden>` : ""}</div>`;
+function slikeZad(z, clanId){
+  const a = (z && SLIKE_Z[z]) || [], c = clanPo(clanId);
+  if(!a.length) return "";
+  return `<div class="zsl">${a.map(x => `<button class="zsl-i" onclick="pogledajSliku('${esc(x.put)}')" aria-label="${x.vrsta === "VRACENO" ? "Fotografija vraćene opreme" : "Fotografija preuzete opreme"}, ${danMj(x.dodano)}"><img data-put="${esc(x.put)}" alt=""><span>${rod(c, x.vrsta === "VRACENO" ? "vratio" : "uzeo")} ${danMj(x.dodano)}</span></button>`).join("")}</div>`;
+}
+/* Fotografije sa svih zadužnica u popisu, npr. sve što je trenutno kod jednog člana. */
+const slikeClana = (a, clanId) => [...new Set(a.map(l => l.z).filter(Boolean))].map(z => slikeZad(z, clanId)).join("");
+async function popuniSlikeZad(){
+  const im = [...document.querySelectorAll("img[data-put]:not([src])")];
+  if(!im.length) return;
+  const sad = Date.now(), treba = [...new Set(im.map(i => i.dataset.put))].filter(p => !(SLIKE_URL[p] && SLIKE_URL[p].do > sad));
+  if(treba.length){
+    try{
+      const r = await fetch(BAZA + "/storage/v1/object/sign/zaduznice", {method: "POST",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
+        body: JSON.stringify({expiresIn: 3600, paths: treba})});
+      (r.ok ? await r.json() : []).forEach(x => { if(x.signedURL) SLIKE_URL[x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
+    }catch(e){ return; }
+  }
+  im.forEach(i => { const u = SLIKE_URL[i.dataset.put]; if(u) i.src = u.url; });
+}
+function pogledajSliku(put){
+  list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
+}
+async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
+function kosMakni(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
+
+/* Član javlja povrat kad oružara nema. Oprema ostaje zadužena dok oružar ne zaprimi povrat. */
+function javiPovratForm(k, nastavi){
+  if(!nastavi){ POV_K = k; POV_F = {}; POV_SL = []; }
+  const g = POV_K ? ZADREG[POV_K] : null;
+  const a = (g ? g.a : aktivna().filter(moja)).filter(x => x.status === "AKTIVNO" && !x.javljen);
+  if(!a.length){ toast("Nema opreme za koju treba javiti povrat.", "warn"); return; }
+  list(`${glava("", "Javi povrat")}
+    <div class="sheet-b">
+      <div class="note">Označi što je vraćeno na mjesto. Oružar poslije pregleda opremu i potvrdi povrat.</div>
+      <div class="lista" style="margin-bottom:14px">${a.map(x => { const it = byId(x.opr);
+        return `<label class="cb"><input type="checkbox" class="jp_cb" value="${x.id}" ${(POV_F.ids ? POV_F.ids.includes(x.id) : !x.trajno) ? "checked" : ""}>
+          <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${it ? " · mjesto: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>`; }).join("")}</div>
+      <div class="frm">
+        <div class="f full"><label for="jp_nap">Napomena <span class="opc">nije obavezno</span></label>
+          <input type="text" id="jp_nap" maxlength="300" placeholder="npr. uže je mokro, suši se na zidu" value="${esc(POV_F.nap || "")}"></div>
+        <div class="f full"><label>Fotografija <span class="opc">nije obavezno</span></label>${slikeIzbor(POV_SL, "povSlika", "povMakni")}
+          <div class="hint">Slikaj opremu na mjestu. Oružar tako vidi što je vraćeno i prije nego što dođe.</div></div>
+      </div>
+      <div class="acts"><button class="btn" onclick="posaljiPovrat()">Javi povrat</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+function povStanje(){ POV_F = {ids: [...document.querySelectorAll(".jp_cb")].filter(c => c.checked).map(c => Number(c.value)), nap: val("jp_nap")}; }
+async function povSlika(inp){ povStanje(); await uzmiSliku(inp, POV_SL); javiPovratForm(POV_K, 1); }
+function povMakni(n){ povStanje(); POV_SL.splice(n, 1); javiPovratForm(POV_K, 1); }
+async function posaljiPovrat(){
+  const ids = [...document.querySelectorAll(".jp_cb")].filter(c => c.checked).map(c => Number(c.value));
+  if(!ids.length){ toast("Označi barem jedan komad.", "warn"); return; }
+  const nap = val("jp_nap"), sl = POV_SL.slice(), z = (S.loans.find(l => l.id === ids[0]) || {}).z;
+  let pr = "Povrat je javljen. Oružar će ga potvrditi.";
+  const ok = await radnja(async () => {
+    await rpc("javi_povrat", {p_ids: ids, p_napomena: nap});
+    POV_SL = []; POV_F = {};
+    if(sl.length && z){ try{ await posaljiSlike(z, "VRACENO", sl); }catch(e){ pr = "Povrat je javljen, ali fotografija nije spremljena."; } }
+  });
+  if(ok) toast(pr, pr.includes("nije") ? "warn" : "ok");
+}
+/* Fotografija naknadno, uz zadužnicu koja već postoji. */
+function dodajSlikuForm(z, nastavi){
+  if(!nastavi){ DOD_Z = z; DOD_SL = []; }
+  list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b">
+    <div class="frm"><div class="f full">${slikeIzbor(DOD_SL, "dodSlika", "dodMakni")}
+      <div class="hint">Slikaj opremu koju uzimaš ili vraćaš.</div></div></div>
+    <div class="acts"><button class="btn" onclick="spremiSlikeZad()" ${DOD_SL.length ? "" : "disabled"}>Spremi</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
+}
+async function dodSlika(inp){ await uzmiSliku(inp, DOD_SL); dodajSlikuForm(DOD_Z, 1); }
+function dodMakni(n){ DOD_SL.splice(n, 1); dodajSlikuForm(DOD_Z, 1); }
+async function spremiSlikeZad(){
+  const vr = S.loans.some(l => l.z === DOD_Z && l.javljen) ? "VRACENO" : "UZETO", sl = DOD_SL.slice();
+  if(await radnja(() => posaljiSlike(DOD_Z, vr, sl), "Fotografija je spremljena.")) DOD_SL = [];
+}

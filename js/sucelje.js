@@ -1,0 +1,321 @@
+"use strict";
+/* Pomoćno za sučelje, prijava i okvir (izbornik, crtanje kartica). */
+
+/* ---------- pomoćno za sučelje ---------- */
+let TOAST_HR = null;
+function toast(tekst, vrsta, trajanje){
+  if(!TOAST_HR){ TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti"; document.body.appendChild(TOAST_HR); }
+  const e = document.createElement("div");
+  e.className = "toast" + (vrsta ? " t-" + vrsta : "");
+  e.textContent = tekst;
+  TOAST_HR.appendChild(e);
+  setTimeout(() => e.remove(), trajanje || (vrsta === "bad" ? 7000 : 4200));
+}
+function list(html){
+  ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
+  const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
+  popuniSlikeZad();
+}
+function closeSheet(){ ugasiKameru(); el("ov").classList.remove("on"); }
+const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
+  <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
+function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
+  list(`${glava("", naslov)}
+    <div class="sheet-b">
+      <div class="note${opasno ? " d" : ""}">${esc(tekst)}</div>
+      <div class="acts">
+        <button class="btn ${opasno ? "dgr" : ""}" id="pot_da">${esc(oznakaDa)}</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+  el("pot_da").onclick = () => { closeSheet(); naDa(); };
+}
+function statusPill(i){ const [c, t] = statusPrikaz(i); return `<span class="pill ${c}">${esc(t)}</span>`; }
+const psaPill = ps => ps ? `<span class="pill ${ps.k === "ok" ? "p-ok" : ps.k === "warn" ? "p-warn" : "p-bad"}">${esc(ps.t)}</span>` : "";
+const zchip = id => { const z = zonaOd(id); return `<span class="zchip${z && !z.posudiva ? " z0" : ""}">${esc(id)}</span>`; };
+const zoneOpcije = (odabrana, prazna) => (prazna ? `<option value="">${esc(prazna)}</option>` : "") +
+  ZONE.map(z => `<option value="${esc(z.id)}" ${odabrana === z.id ? "selected" : ""}>${esc(z.id)} &middot; ${esc(z.n)}</option>`).join("");
+const uskiZaslon = () => window.matchMedia("(max-width: 720px)").matches;
+
+/* Izohipse: nekoliko "vrhova" s koncentričnim nepravilnim krivuljama. Svaka četvrta je glavna izohipsa. */
+function izohipse(sjeme, vrhovi){
+  let a = sjeme; const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
+  let p = "";
+  for(const [cx, cy, n, r0, dr] of vrhovi){
+    const h = [1, 2, 3, 4].map(k => [0.2 / k * (0.5 + rnd()), rnd() * 6.283]);
+    for(let i = 0; i < n; i++){
+      const R = r0 + i * dr; let dd = "";
+      for(let t = 0; t <= 72; t++){
+        const th = t / 72 * 6.2832; let f = 1;
+        h.forEach(([amp, ph], k) => { f += amp * Math.sin((k + 1) * th + ph + i * 0.1); });
+        dd += (t ? "L" : "M") + (cx + R * f * Math.cos(th)).toFixed(1) + " " + (cy + R * f * 0.62 * Math.sin(th)).toFixed(1);
+      }
+      p += `<path${i % 4 === 3 ? ' class="gl"' : ""} d="${dd}Z"/>`;
+    }
+  }
+  return `<svg class="topo" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}</svg>`;
+}
+
+const ik = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IKONE = {
+  ploca: ik('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
+  oprema: ik('<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>'),
+  zaduznice: ik('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>'),
+  scan: ik('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/>'),
+  vise: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`
+};
+
+/* ---------- prijava ---------- */
+function zaslon(html){
+  el("app").style.display = "none";
+  const p = el("prijava"); p.style.display = "flex";
+  p.innerHTML = izohipse(5, [[450, 40, 13, 12, 17], [110, 190, 9, 14, 18]]) + html;
+}
+const logo = `<div class="prijava-logo">HGSS</div><h1>Oružarstvo Zlatar Bistrica</h1>`;
+function prikaziPostavljanje(){
+  zaslon(`<div class="prijava-box">${logo}
+    <p>Aplikacija još nije povezana s bazom. U datoteku <b>config.js</b> treba upisati adresu Supabase projekta i javni ključ.
+    Upute korak po korak su u datoteci <b>POSTAVLJANJE.md</b>.</p></div>`);
+}
+let PRIJAVA_EMAIL = "";
+function prikaziPrijavu(poruka, uspjeh, email){
+  PRIJAVA_EMAIL = "";
+  zaslon(`<form class="prijava-box" onsubmit="prijaviSe(event)">${logo}
+      <p>Upiši e-poštu s kojom si na popisu članova i svoju lozinku.</p>
+      ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
+      ${uspjeh ? `<div class="prijava-ok">${esc(uspjeh)}</div>` : ""}
+      <label for="p_email">E-pošta</label>
+      <input type="email" id="p_email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required value="${esc(email || "")}">
+      <label for="p_loz">Lozinka</label>
+      <input type="password" id="p_loz" autocomplete="current-password">
+      <button class="btn" type="submit" id="p_gumb">Prijavi se</button>
+      <div class="prijava-alt"><a href="#" onclick="traziPoveznicu();return false">Prijava bez lozinke, poveznicom na e-poštu</a></div>
+    </form>`);
+  const prvi = el(email ? "p_loz" : "p_email"); if(prvi) prvi.focus();
+}
+function prikaziKod(email, poruka){
+  PRIJAVA_EMAIL = email;
+  zaslon(`<form class="prijava-box" onsubmit="potvrdiKod(event)">${logo}
+      ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
+      <div class="prijava-ok">Poruka je poslana na ${esc(email)}. Otvori poveznicu iz poruke na ovom uređaju.</div>
+      <p>Ako se poveznica otvori u drugom pregledniku, ovdje upiši kod iz iste poruke.</p>
+      <label for="p_kod">Kod iz poruke</label>
+      <input type="text" id="p_kod" inputmode="numeric" autocomplete="one-time-code" spellcheck="false">
+      <button class="btn" type="submit" id="p_gumb">Prijavi me kodom</button>
+      <div class="prijava-alt"><a href="#" onclick="prikaziPrijavu();return false">Natrag na prijavu</a></div>
+    </form>`);
+  const k = el("p_kod"); if(k) k.focus();
+}
+async function prijaviSe(ev){
+  ev.preventDefault();
+  const email = val("p_email").toLowerCase(), loz = el("p_loz") ? el("p_loz").value : "", g = el("p_gumb");
+  if(!email) return;
+  if(!loz){ traziPoveznicu(); return; }
+  if(g){ g.disabled = true; g.textContent = "Prijavljujem..."; }
+  try{
+    const t = await authPoziv("token?grant_type=password", {email, password: loz});
+    spremiSes(izOdgovora(t));
+    await start();
+  }catch(e){ prikaziPrijavu(e.message, "", email); }
+}
+async function traziPoveznicu(){
+  const email = val("p_email").toLowerCase(), g = el("p_gumb");
+  if(!email){ prikaziPrijavu("Prvo upiši adresu e-pošte."); return; }
+  if(g){ g.disabled = true; g.textContent = "Šaljem..."; }
+  try{
+    await authPoziv("otp?redirect_to=" + encodeURIComponent(ADRESA), {email, create_user: false});
+    prikaziKod(email);
+  }catch(e){ prikaziPrijavu(e.message, "", email); }
+}
+async function potvrdiKod(ev){
+  ev.preventDefault();
+  const kod = val("p_kod").replace(/\s+/g, ""), g = el("p_gumb");
+  if(!kod) return;
+  if(g){ g.disabled = true; g.textContent = "Provjeravam..."; }
+  try{
+    const t = await authPoziv("verify", {type: "email", email: PRIJAVA_EMAIL, token: kod});
+    spremiSes(izOdgovora(t));
+    await start();
+  }catch(e){ prikaziKod(PRIJAVA_EMAIL, e.message); }
+}
+function prikaziBezPristupa(){
+  zaslon(`<div class="prijava-box">${logo}
+    <div class="prijava-err">Ova adresa e-pošte nije na popisu članova.</div>
+    <p>Javi oružaru adresu s kojom se prijavljuješ, pa pokušaj ponovno kad te doda.</p>
+    <button class="btn" onclick="start()">Pokušaj ponovno</button>
+    <div class="prijava-alt"><a href="#" onclick="odjavaSad();return false">Odjava</a></div></div>`);
+}
+function odjava(){ potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad); }
+async function odjavaSad(){
+  const tk = SES && SES.access_token;
+  spremiSes(null);
+  if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
+  S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
+  KOS = []; kosSpremi();
+  prikaziPrijavu();
+}
+function lozinkaForm(){
+  list(`${glava("", "Promjena lozinke")}
+    <div class="sheet-b">
+      <div class="note">Lozinkom se prijavljuješ na bilo kojem uređaju, bez čekanja poruke e-pošte.</div>
+      <div class="frm">
+        <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
+          <div class="hint">Najmanje 10 znakova.</div></div>
+        <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
+      </div>
+      <div class="acts">
+        <button class="btn" onclick="spremiLozinku()">Spremi lozinku</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+async function spremiLozinku(){
+  const a = el("n_loz1").value, b = el("n_loz2").value;
+  if(a.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
+  if(a !== b){ toast("Lozinke nisu jednake.", "warn"); return; }
+  try{
+    await authPoziv("user", {password: a}, await token(), "PUT");
+    closeSheet(); toast("Lozinka je spremljena.", "ok");
+  }catch(e){ greska(e); }
+}
+
+/* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
+   QR naljepnice vode na #o=OZNAKA (komad) ili #m=MJESTO (polica, kuka), a #t=KARTICA otvara karticu. */
+function procitajAdresu(){
+  const h = location.hash.replace(/^#/, "");
+  if(!h) return null;
+  const p = new URLSearchParams(h);
+  let ishod = null;
+  if(p.get("access_token") && p.get("refresh_token")){
+    spremiSes(izOdgovora({access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
+      expires_at: Number(p.get("expires_at")) || 0, expires_in: p.get("expires_in")}));
+  }else if(p.get("error") || p.get("error_code")){
+    ishod = porukaPrijave({error_code: p.get("error_code"), message: (p.get("error_description") || "").replace(/\+/g, " ")}, 400);
+  }else if(p.get("o")){
+    try{ localStorage.setItem(OTV_K, "o:" + ocistiKod(p.get("o"))); }catch(e){}
+  }else if(p.get("m")){
+    try{ localStorage.setItem(OTV_K, "m:" + p.get("m")); }catch(e){}
+  }else if(p.get("t")){
+    try{ localStorage.setItem(OTV_K, "t:" + p.get("t")); }catch(e){}
+  }else return null;
+  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){ location.hash = ""; }
+  return ishod;
+}
+function otvoriOdrediste(c){
+  if(!c) return;
+  if(c.startsWith("t:")){ const t = c.slice(2); if(TABS.some(x => x[0] === t)) go(t); return; }
+  if(c.startsWith("m:")) otvoriMjesto(c.slice(2));
+  else openItem(c.replace(/^o:/, ""));
+}
+
+async function start(){
+  if(!POSTAVLJENO){ prikaziPostavljanje(); return; }
+  if(!SES){ prikaziPrijavu(); return; }
+  zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
+  try{
+    const profil = await rpc("moj_profil");
+    JA = profil && profil[0] ? profil[0] : null;
+    if(!JA){ prikaziBezPristupa(); return; }
+    await ucitaj();
+  }catch(e){
+    if(e.odjava){ prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+    zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
+      <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
+    return;
+  }
+  el("prijava").style.display = "none";
+  el("app").style.display = "block";
+  render();
+  obavPokreni();
+  let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
+  otvoriOdrediste(ceka);
+}
+
+/* ---------- okvir ---------- */
+let TABS = [];
+function render(){
+  osvjeziDan();
+  const or = jeOruzar();
+  const zahZ = poZaduznici(zahtjevi()), kas = kasne();
+  const hitno = or
+    ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length + poClanovima(javljeni()).length
+    : kas.filter(moja).length;
+  const tabs = [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
+    ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.concat(javljeni()).map(l => l.z || l.id)).size : kas.filter(moja).length],
+    ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : [])];
+  // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
+  if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length],
+    ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
+    ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
+  if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
+  // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.
+  const dio = {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
+  if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
+  TABS = tabs;
+  el("nav").innerHTML = tabs.map(([k, l, n]) =>
+    `<button class="${TAB === k || dio[TAB] === k ? "on" : ""}" onclick="go('${k}')">${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("");
+  const tb = k => tabs.find(x => x[0] === k) || [k, "", 0];
+  const gumb = (k, l, n, on) => `<button class="${on ? "on" : ""}" onclick="go('${k}')">${IKONE[k]}${l}${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`;
+  const glavne = ["ploca", "oprema", "karta", "novo", "zaduznice"];
+  const viseN = tabs.filter(t => !glavne.includes(t[0])).reduce((a, t) => a + t[2], 0);
+  el("tabbar").innerHTML = gumb("ploca", "Početna", tb("ploca")[2], TAB === "ploca")
+    + gumb("oprema", "Oprema", 0, TAB === "oprema" || !!dio[TAB])
+    + `<button class="tb-scan" onclick="scanPrompt()" aria-label="Skeniraj naljepnicu">${IKONE.scan}</button>`
+    + gumb("zaduznice", "Zadužnice", tb("zaduznice")[2], TAB === "zaduznice")
+    + `<button class="${glavne.includes(TAB) ? "" : "on"}" onclick="otvoriVise()">${IKONE.vise}Više${viseN > 0 ? `<span class="n">${viseN}</span>` : ""}</button>`;
+  el("hja").textContent = JA ? (JA.ime + " · " + (KAO_CLAN ? "pogled člana" : (ULOGE[JA.uloga] || "član"))) : "";
+  el("hmeni").textContent = JA ? JA.ime.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase() : "";
+  el("probni").innerHTML = POST.probni_podaci === true ? `<div class="probni"><b>Probni podaci</b>
+    <span>Oprema, članovi i zadužnice su izmišljeni, za isprobavanje.${pravaOruzara() ? " Brišu se u izborniku." : ""}</span></div>` : "";
+  el("view").innerHTML = ({ploca: vPloca, oprema: vOprema, karta: vKarta, zaduznice: vZad, pregledi: vPregledi, nabava: vNabava,
+    naljepnice: vNaljepnice, novo: vNovo, clanovi: vClanovi, vrijednost: vVrijednost, preslagivanje: vPreslagivanje, roba: vRoba})[TAB]();
+  ukrasi();
+  popuniFotografije();
+  popuniSlikeZad();
+  kosTraka();
+}
+function go(t){ TAB = t; render(); window.scrollTo(0, 0); }
+function otvoriVise(){
+  const glavne = uskiZaslon() ? ["ploca", "oprema", "zaduznice"] : TABS.map(t => t[0]);
+  const ostale = TABS.filter(t => !glavne.includes(t[0]));
+  list(`${glava("", JA ? JA.ime : "Izbornik")}
+    <div class="sheet-b"><div class="vise">
+      ${JA ? `<div class="tko">${esc(JA.email)} · ${ULOGE[JA.uloga] || "član"}${KAO_CLAN ? " · trenutno gledaš kao član" : ""}</div>` : ""}
+      ${ostale.map(([k, l, n]) => `<button class="${TAB === k ? "on" : ""}" onclick="closeSheet();go('${k}')"><span>${l}</span>${n > 0 ? `<span class="n">${n}</span>` : ""}</button>`).join("")}
+      ${ostale.length ? `<div class="sep"></div>` : ""}
+      ${pravaOruzara() ? `<button onclick="pogledClana()"><span>${KAO_CLAN ? "Vrati pogled oružara" : "Pogledaj kao član"}</span></button>` : ""}
+      <button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
+      <button onclick="closeSheet();rucnoOsvjezi()"><span>Osvježi podatke</span></button>
+      <button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>
+      ${pravaOruzara() && POST.probni_podaci === true ? `<button onclick="obrisiProbne()"><span>Obriši probne podatke</span></button>` : ""}
+      <button onclick="closeSheet();odjava()"><span>Odjava</span></button>
+    </div></div>`);
+}
+function pogledClana(){
+  KAO_CLAN = !KAO_CLAN; closeSheet(); go("ploca");
+  toast(KAO_CLAN ? "Gledaš aplikaciju kao član. Vrati pogled oružara u izborniku." : "Vraćen je pogled oružara.", "ok");
+}
+function obrisiProbne(){
+  potvrdi("Brisanje probnih podataka", "Briše se sva probna oprema, zadužnice, pregledi, potrošno, rokovi i izmišljeni članovi. Zone, mjesta na karti i pravi članovi ostaju. Ovo se ne može poništiti.",
+    "Obriši probne podatke", () => { KOS = []; kosSpremi(); radnja(() => rpc("obrisi_probne_podatke"), "Probni podaci su obrisani. Inventar je prazan i spreman za pravi unos."); }, true);
+}
+/* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */
+function ukrasi(){
+  document.querySelectorAll("#view table").forEach(t => {
+    const hs = [...t.querySelectorAll("thead th")].map(h => h.textContent.trim());
+    t.querySelectorAll("tbody tr, tfoot tr").forEach(tr => {
+      let imaId = false, imaMain = false;
+      [...tr.children].forEach((td, ix) => {
+        const l = hs[ix] || "", txt = td.textContent.trim();
+        if(td.querySelector("input[type=checkbox]")) td.classList.add("c-chk");
+        else if(!l) td.classList.add("c-act");
+        else if(!imaId && ix < 2 && td.classList.contains("mono")){ td.classList.add("c-id"); imaId = true; }
+        else if(!imaMain && (td.classList.contains("tname") || td.querySelector(".tname"))){ td.classList.add("c-main"); imaMain = true; }
+        else if(/^(Stanje|Status)$/.test(l)) td.classList.add("c-stat");
+        else { td.dataset.l = l; if(txt === "-" || txt === "") td.classList.add("c-prazno"); }
+      });
+      if(tr.querySelector(".pill.p-bad")) tr.classList.add("s-bad");
+      else if(tr.querySelector(".pill.p-warn")) tr.classList.add("s-warn");
+    });
+  });
+  const nav = el("nav"), on = nav && nav.querySelector("button.on");
+  if(on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+}

@@ -1,0 +1,242 @@
+"use strict";
+/* Stanje aplikacije i izvedena stanja (sigurnosna oprema, Zona 0, rokovi). */
+
+/* ---------- stanje ---------- */
+const STATUSI = ["NA STANJU", "ZADUŽENO", "U AKCIJI", "NA SERVISU", "NA PREGLEDU", "KARANTENA", "RASHODOVANO"];
+const STATUS_NAZIV = {"NA STANJU": "Na mjestu", "ZADUŽENO": "Zaduženo", "U AKCIJI": "U akciji", "NA SERVISU": "Na servisu",
+  "NA PREGLEDU": "Na pregledu", "KARANTENA": "Karantena", "RASHODOVANO": "Rashodovano"};
+const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
+const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod"};
+const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14};
+const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član"};
+let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
+/* Glagol u prošlom vremenu prema spolu člana: uzeo ili uzela. Dok spol nije upisan, piše uzeo/la. */
+const clanPo = id => CL.find(c => c.id === id) || (JA && JA.id === id ? JA : null);
+const clanPoImenu = ime => ime ? (CL.find(c => c.ime === ime) || (JA && JA.ime === ime ? JA : null)) : null;
+const rod = (c, m) => c && c.spol === "Z" ? m.slice(0, -1) + "la" : c && c.spol === "M" ? m : m + "/la";
+/* Vrste spašavanja (tehničko, voda, zima...) i zadana vrsta po kategoriji. */
+let VRSTE = [], KATVRSTA = {};
+/* Roba: artikli, zaliha po veličini (ROBA.zal[artikl][velicina]), izdano i zahtjevi. MOJE_VEL su veličine prijavljenog člana. */
+let ROBA = {art: [], zal: {}, izd: [], zah: []}, MOJE_VEL = {};
+/* Plan nabave: oprema koju treba kupiti. UNOS_PLAN je stavka plana koja se upravo upisuje u inventar. */
+let PLAN = [], UNOS_PLAN = null;
+let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
+let IDX = new Map(), DJECA = {};
+let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;
+let filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: ""}, sortKey = {};
+let KARTA = {pogled: "", sel: ""};
+let KOS = [];
+/* Pročelnik ima ista prava kao oružar. "Pogled člana" samo skriva oružarske radnje u sučelju. */
+const pravaOruzara = () => !!JA && (JA.uloga === "oruzar" || JA.uloga === "procelnik");
+const jeOruzar = () => pravaOruzara() && !KAO_CLAN;
+/* Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu. */
+const jeProcelnik = () => !!JA && JA.uloga === "procelnik" && !KAO_CLAN;
+const komada = n => n + " " + ((n % 10 === 1 && n % 100 !== 11) ? "komad" : "komada");
+
+function mapirajOpremu(o){
+  return {id: o.id, kat: o.kat, naziv: o.naziv, proiz: o.proizvodac, model: o.model, ser: o.serijski,
+    zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
+    datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
+    nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao,
+    rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
+    sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
+}
+const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
+  svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
+  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, z: z.zaduznica || "", trajno: !!z.trajno,
+  javljen: z.javljen_povrat || null, pnap: z.povrat_napomena || ""});
+
+async function ucitaj(){
+  const neobavezno = p => p.catch(() => []);   // tablice koje starija baza možda još nema
+  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz] = await Promise.all([
+    sve("zone", "select=*&order=redoslijed,id"),
+    sve("mjesta", "select=*&order=redoslijed,id"),
+    sve("kategorije", "select=*&order=kod"),
+    sve("oprema_stanje", "select=*&order=id"),
+    sve("zaduzenja", "select=*&status=in.(ZAHTJEV,AKTIVNO)&order=id"),
+    rest("zaduzenja?select=*&status=in.(VRACENO,ODBIJENO,OTKAZANO)&order=id.desc&limit=300"),
+    sve("potrosno", "select=*&order=id"),
+    sve("rokovi", "select=*&order=rok,id"),
+    rest("postavke?select=*"),
+    rpc("vani"),
+    neobavezno(sve("vrste", "select=*&order=redoslijed,id")),
+    neobavezno(sve("roba_artikli", "select=*&order=redoslijed,id")),
+    neobavezno(sve("roba_zaliha", "select=*")),
+    neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
+    neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
+    neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
+    neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
+  SLIKE_Z = {};
+  (slz || []).forEach(x => { (SLIKE_Z[x.zaduznica] = SLIKE_Z[x.zaduznica] || []).push({id: x.id, put: x.put, vrsta: x.vrsta, dodano: x.dodano}); });
+  PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
+    kol: p.kolicina, cijena: p.cijena === null || p.cijena === undefined ? null : Number(p.cijena), url: p.poveznica || "", nap: p.napomena || "",
+    status: p.status, dodao: p.dodao || "", dodano: p.dodano, odlucio: p.odlucio || "", odluceno: p.odluceno, odgovor: p.odgovor || ""}));
+  ZONE = zone.map(z => ({id: z.id, n: z.naziv, loc: z.lokacija, no: z.zabrana, posudiva: !!z.posudiva}));
+  MJ = (mj || []).map(m => ({id: m.id, zona: m.zona, n: m.naziv, opis: m.opis || "", vrsta: m.vrsta || "",
+    oblik: Array.isArray(m.oblik) ? m.oblik : [], natpis: Array.isArray(m.natpis) ? m.natpis : []}));
+  KAT = {}; KATPSA = {}; KATVRSTA = {};
+  kat.forEach(k => { KAT[k.kod] = k.naziv; KATPSA[k.kod] = !!k.psa; if(k.vrsta) KATVRSTA[k.kod] = k.vrsta; });
+  VRSTE = (vrste || []).map(v => ({id: v.id, n: v.naziv, opis: v.opis || ""}));
+  ROBA = {art: (rArt || []).map(a => ({id: a.id, n: a.naziv + (a.kroj ? " · " + KROJ[a.kroj] : ""), naziv: a.naziv, kroj: a.kroj || "",
+      mjId: a.mjesto_id || "", polica: a.polica || "", mjera: a.mjera, vel: Array.isArray(a.velicine) ? a.velicine : [],
+      min: a.min_kol || 0, aktivan: a.aktivan !== false})), zal: {},
+    izd: (rIzd || []).map(x => ({id: x.id, clan: x.clan, art: x.artikl, vel: x.velicina, kol: x.kolicina, datum: x.datum, izdao: x.izdao || "", nap: x.napomena || ""})),
+    zah: (rZah || []).map(x => ({id: x.id, clan: x.clan, art: x.artikl, vel: x.velicina, razlog: x.razlog || "", datum: x.zatrazeno,
+      status: x.status, odlucio: x.odlucio || "", odluceno: x.odluceno, odgovor: x.odgovor || ""}))};
+  (rZal || []).forEach(z => { (ROBA.zal[z.artikl] = ROBA.zal[z.artikl] || {})[z.velicina] = z.kolicina; });
+  POST = {}; (post || []).forEach(p => { POST[p.kljuc] = p.vrijednost; });
+  S.items = oprema.map(mapirajOpremu);
+  IDX = new Map(S.items.map(i => [i.id, i]));
+  DJECA = {};
+  S.items.forEach(i => { if(i.komplet && i.status !== "RASHODOVANO") (DJECA[i.komplet] = DJECA[i.komplet] || []).push(i); });
+  S.loans = otvorena.concat(povijest || []).map(mapirajZad);
+  S.vani = {};
+  (vani || []).forEach(v => { S.vani[v.oprema_id] = {clan: v.clan_ime, rok: v.rok, trajno: !!v.trajno}; });
+  S.cons = pot.map(c => ({id: c.id, naziv: c.naziv, jed: c.jed, kol: c.kol, min: c.min_kol, zona: c.zona || "", mjesto: c.mjesto || ""}));
+  S.rokovi = rok.map(r => ({id: r.id, naziv: r.naziv, vrsta: r.vrsta, kol: r.kol, rok: r.rok, zona: r.zona || "", opr: r.oprema_id || ""}));
+  CL = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
+  const ja = pravaOruzara() ? CL.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  MOJE_VEL = (ja && ja.velicine) || {};
+  KOS = KOS.filter(id => IDX.has(id));
+  ZADNJE_UCITANO = Date.now();
+}
+async function osvjezi(){ await ucitaj(); render(); }
+async function rucnoOsvjezi(){
+  try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
+}
+function greska(e){
+  if(e && e.odjava){ JA = null; closeSheet(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+  toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
+}
+/* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka. */
+async function radnja(posao, poruka, ostaviList){
+  try{
+    await posao();
+    if(!ostaviList) closeSheet();
+    await osvjezi();
+    if(poruka) toast(poruka, "ok");
+    return true;
+  }catch(e){ greska(e); return false; }
+}
+
+/* ---------- izvedena stanja ---------- */
+/* Sigurnosna oprema (u bazi stupac psa): užad, pojasevi, karabineri, kacige i slično.
+   Rok rashoda teče od DATUMA PROIZVODNJE, ne od prve uporabe.
+   Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
+const rashod = it => it.rokRashoda || null;
+const sljPregled = it => it.sljPregl || null;
+function psaStanje(it){
+  if(!it.psa) return null;
+  const r = rashod(it);
+  if(r && d(r) <= TODAY) return {k: "bad", t: "Istekao rok uporabe", n: -9999};
+  if(it.vijek && !it.datProiz) return {k: "bad", t: "Nema datuma proizvodnje", n: -9998};
+  const s = sljPregled(it);
+  if(!s) return {k: "bad", t: "Nema pregleda", n: -9997};
+  const n = days(d(s), TODAY);
+  if(n < 0) return {k: "bad", t: "Pregled istekao prije " + Math.abs(n) + " d", n};
+  if(n <= PRAG.pregled_dana) return {k: "warn", t: "Pregled za " + n + " d", n};
+  if(r && days(d(r), TODAY) <= 365) return {k: "warn", t: "Rashod za " + Math.max(1, Math.round(days(d(r), TODAY) / 30)) + " mj", n: n - 1000};
+  return {k: "ok", t: "Pregled vrijedi", n};
+}
+const byId = id => IDX.get(id);
+const aktivna = () => S.loans.filter(l => l.status === "AKTIVNO");
+const zahtjevi = () => S.loans.filter(l => l.status === "ZAHTJEV");
+const kasni = l => l.status === "AKTIVNO" && !l.trajno && !l.javljen && !!l.rok && d(l.rok) < TODAY;
+const javljeni = () => aktivna().filter(l => l.javljen);
+const danMj = t => { const x = new Date(t); return isNaN(x) ? "" : x.getDate() + ". " + (x.getMonth() + 1) + "."; };
+const kasne = () => S.loans.filter(kasni);
+const moja = l => !!JA && l.clanId === JA.id;
+const vrstaOd = i => i.vrsta || KATVRSTA[i.kat] || "";
+const vrstaNaziv = id => { const v = VRSTE.find(x => x.id === id); return v ? v.n : ""; };
+const psaAlerts = () => S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)}))
+  .filter(x => x.s.k !== "ok").sort((a, b) => a.s.n - b.s.n);
+const toOrder = () => S.cons.filter(c => c.kol <= c.min);
+const potreba = c => Math.max(0, c.min - c.kol);
+const expAlerts = () => S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).filter(x => x.n <= PRAG.rok_dana).sort((a, b) => a.n - b.n);
+const quarantine = () => S.items.filter(i => i.status === "KARANTENA");
+const zonaOd = id => ZONE.find(z => z.id === id);
+const mjOd = id => id ? MJ.find(m => m.id === id) : null;
+const jeKomplet = i => !!(DJECA[i.id] && DJECA[i.id].length);
+/* Može li se komad trenutno tražiti ili izdati, i ako ne, zašto. */
+function zapreka(i){
+  if(i.komplet) return "Dio kompleta " + i.komplet;
+  const z = zonaOd(i.zona);
+  if(z && !z.posudiva) return "Zona " + z.id + " se ne posuđuje";
+  if(i.status !== "NA STANJU") return STATUS_NAZIV[i.status] || i.status;
+  const ps = psaStanje(i);
+  if(ps && ps.k === "bad") return ps.t;
+  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x); return p && p.k === "bad"; })) return "U kompletu je oprema koja nije za uporabu";
+  return "";
+}
+function statusPrikaz(i){
+  if(i.status === "NA STANJU"){
+    if(i.komplet){
+      const k = byId(i.komplet);
+      return (k && k.status !== "NA STANJU") ? ["p-info", (STATUS_NAZIV[k.status] || k.status) + ", s kompletom"] : ["p-mute", "U kompletu"];
+    }
+    return zapreka(i) ? ["p-mute", "Na mjestu"] : ["p-ok", "Dostupno"];
+  }
+  const m = {"ZADUŽENO": "p-info", "U AKCIJI": "p-info", "NA SERVISU": "p-warn", "NA PREGLEDU": "p-warn", "KARANTENA": "p-bad", "RASHODOVANO": "p-mute"};
+  return [m[i.status] || "p-mute", STATUS_NAZIV[i.status] || i.status];
+}
+function gdjeTekst(i, kratko){
+  if(i.komplet){ const k = byId(i.komplet); return "u kompletu " + (k ? k.naziv : i.komplet); }
+  const mj = mjOd(i.mjId), z = zonaOd(i.zona);
+  const a = mj ? mj.n : (z ? z.n : i.zona);
+  return (kratko && mj ? mj.n : a) + (i.mjesto ? " · " + i.mjesto : "");
+}
+
+/* Jednaki komadi na istom mjestu prikazuju se kao jedan redak s brojem. */
+const grKljuc = i => [i.kat, i.naziv, i.proiz || "", i.model || "", i.mjId || i.zona, i.mjesto || "", i.komplet || ""].join("|");
+const GRID = new Map(), GRK = {};
+function regGrupu(k){
+  if(!GRID.has(k)){ const g = "g" + GRID.size; GRID.set(k, g); GRK[g] = k; }
+  return GRID.get(k);
+}
+function grupiraj(list){
+  const m = new Map();
+  for(const i of list){ const k = grKljuc(i); if(!m.has(k)) m.set(k, []); m.get(k).push(i); }
+  return [...m.entries()].map(([k, a]) => ({k, a, i: a[0], n: a.length, dost: a.filter(x => !zapreka(x)).length}));
+}
+const grupaPoKljucu = k => { const a = S.items.filter(i => i.status !== "RASHODOVANO" && grKljuc(i) === k); return a.length ? grupiraj(a)[0] : null; };
+
+/* Zadužnica: više komada traženih ili izdanih zajedno. Stari pojedinačni zapisi su zadužnica od jednog komada. */
+const ZADREG = {};
+function poZaduznici(list){
+  const m = new Map();
+  for(const l of list){ const k = l.z || ("s" + l.id); if(!m.has(k)) m.set(k, []); m.get(k).push(l); }
+  return [...m.entries()].map(([k, a]) => { const g = {k, a, l: a[0]}; ZADREG[k] = g; return g; });
+}
+
+/* Spremnost Zone 0: sve što se ne posuđuje mora biti na mjestu, ispravno i u roku. */
+function spremnost(){
+  const z0 = ZONE.filter(z => !z.posudiva).map(z => z.id);
+  const it = S.items.filter(i => z0.includes(i.zona) && i.status !== "RASHODOVANO");
+  const prob = [], upoz = [];
+  for(const i of it){
+    if(i.status !== "NA STANJU" && !i.komplet) prob.push({id: i.id, n: i.naziv, t: STATUS_NAZIV[i.status] || i.status});
+    const ps = psaStanje(i);
+    if(ps && ps.k === "bad") prob.push({id: i.id, n: i.naziv, t: ps.t});
+    else if(ps && ps.k === "warn") upoz.push({id: i.id, n: i.naziv, t: ps.t});
+  }
+  const ids = new Set(it.map(i => i.id));
+  for(const r of S.rokovi){
+    if(!(z0.includes(r.zona) || (r.opr && ids.has(r.opr)))) continue;
+    const n = days(d(r.rok), TODAY), uz = r.opr && byId(r.opr) ? byId(r.opr).naziv : "";
+    if(n < 0) prob.push({id: r.opr || "", rok: 1, n: r.naziv, t: "rok je istekao" + (uz ? " · " + uz : "")});
+    else if(n <= 30) upoz.push({id: r.opr || "", rok: 1, n: r.naziv, t: "rok ističe za " + n + " d" + (uz ? " · " + uz : "")});
+  }
+  const kompleti = it.filter(jeKomplet);
+  const zadnja = kompleti.map(k => k.zadnjiPregled).filter(Boolean).sort()[0] || null;
+  return {ima: z0.length > 0 && it.length > 0, n: it.length, kompleti: kompleti.length, prob, upoz, zadnja};
+}
+
+/* Procjena sadašnje vrijednosti: ravnomjerni otpis kroz zadani broj godina od nabave. */
+function sadVrijednost(i){
+  const g = Number(POST.amortizacija_godina) || 5, od = i.nabava || i.datProiz || i.prvaUp;
+  if(!i.vrijednost) return 0;
+  if(!od) return i.vrijednost;
+  const god = days(TODAY, d(od)) / 365.25;
+  return Math.max(0, i.vrijednost * (1 - god / g));
+}
+const eur = x => Math.round(x).toLocaleString("hr-HR") + " €";
