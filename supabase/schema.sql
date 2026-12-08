@@ -762,8 +762,9 @@ end $$;
 -- argumentom: starija shema (npr. pri vraćanju na raniju verziju) ponovno stvara razduzi(bigint, text), a dvije
 -- funkcije istog imena učinile bi poziv razduzi(id, stanje) dvosmislenim i povrat bi prestao raditi.
 alter table public.zaduzenja add column if not exists povrat_opis text not null default '';
--- kada je povrat zaprimljen (za "Poništi" u 10 minuta)
+-- kada je povrat zaprimljen i tko ga je zaprimio (za "Poništi" u 10 minuta; uspoređuje se oznaka člana, ne ime)
 alter table public.zaduzenja add column if not exists zaprimljeno timestamptz;
+alter table public.zaduzenja add column if not exists zaprimio_id uuid;
 -- Tekst bez rubnih praznina: razmaci, tabovi, novi redovi te NBSP, nevidljivi razmak, U+2028/2029 i BOM.
 create or replace function public.ocisti_tekst(p text) returns text language sql immutable as $$
   select regexp_replace(coalesce(p, ''), '^[\s\u00a0\u200b\u2028\u2029\ufeff]+|[\s\u00a0\u200b\u2028\u2029\ufeff]+$', '', 'g')
@@ -789,7 +790,7 @@ begin
     else 'NA STANJU' end;
   perform set_config('oruzarna.rpc', '1', true);
   update public.zaduzenja set status = 'VRACENO', vrat = public.danas(),
-         zaprimio = public.moje_ime(), stanje_povrat = p_stanje, povrat_opis = v_opis, zaprimljeno = now()
+         zaprimio = public.moje_ime(), stanje_povrat = p_stanje, povrat_opis = v_opis, zaprimljeno = now(), zaprimio_id = public.ja()
    where id = p_id;
   update public.oprema set status = v_novi where id = o.id;
   if p_stanje in ('ZA RASHOD', 'OŠTEĆENO') and o.status not in ('RASHODOVANO', 'KARANTENA') then
@@ -820,19 +821,29 @@ begin
     if not found or z.status <> 'VRACENO' or z.zaprimljeno is null then
       raise exception 'Povrat nije pronađen ili je već poništen.';
     end if;
-    if z.zaprimio is distinct from public.moje_ime() then raise exception 'Povrat poništava samo onaj tko ga je zaprimio.'; end if;
+    -- isti član (oznaka, ne ime: ime se može promijeniti)
+    if z.zaprimio_id is null or z.zaprimio_id is distinct from public.ja() then raise exception 'Povrat poništava samo onaj tko ga je zaprimio.'; end if;
     if z.zaprimljeno < now() - interval '10 minutes' then raise exception 'Povrat se može poništiti samo 10 minuta nakon zaprimanja.'; end if;
     select * into o from public.oprema where id = z.oprema_id for update;
+    -- sigurnosna oprema (i komplet s njom) koja nije u redu izlazi iz karantene ili sa servisa samo pregledom
+    if z.stanje_povrat in ('OŠTEĆENO', 'ZA SERVIS', 'ZA RASHOD')
+       and (o.psa or exists (select 1 from public.oprema c where c.komplet = o.id and c.psa)) then
+      raise exception '% je sigurnosna oprema vraćena kao neispravna. Iz karantene izlazi pregledom, pa se povrat ne poništava.', o.id;
+    end if;
+    -- komad (i sadržaj kompleta) od povrata se nije mijenjao: dnevnik nema ništa novije o njemu, a ni o njegovom sadržaju
     if o.status_od is distinct from z.zaprimljeno
        or exists (select 1 from public.zaduzenja x where x.oprema_id = o.id and x.status in ('AKTIVNO', 'ZAHTJEV') and x.id <> z.id)
-       or exists (select 1 from public.pregledi p where p.oprema_id = o.id and p.upisano > z.zaprimljeno)
-       or exists (select 1 from public.dogadaji d where d.oprema_id = o.id and d.upisano > z.zaprimljeno) then
+       or exists (select 1 from public.dnevnik d where d.kad > z.zaprimljeno and (
+            (d.tablica = 'oprema' and (d.redak = o.id or d.novo->>'komplet' = o.id or d.staro->>'komplet' = o.id
+                                       or d.redak in (select c.id from public.oprema c where c.komplet = o.id)))
+         or (d.tablica in ('pregledi', 'dogadaji', 'zaduzenja')
+             and (d.novo->>'oprema_id' = o.id or d.novo->>'oprema_id' in (select c.id from public.oprema c where c.komplet = o.id))))) then
       raise exception '% se u međuvremenu promijenio, pa se povrat ne može poništiti.', o.id;
     end if;
     perform set_config('oruzarna.rpc', '1', true);
     delete from public.dogadaji d where d.oprema_id = o.id and d.upisano = z.zaprimljeno and d.opis like 'Vraćeno%';
     update public.zaduzenja set status = 'AKTIVNO', vrat = null, zaprimio = null, stanje_povrat = null, povrat_opis = '',
-           zaprimljeno = null
+           zaprimljeno = null, zaprimio_id = null
      where id = z.id;
     update public.oprema set status = 'ZADUŽENO' where id = o.id;
     n := n + 1;
@@ -2210,7 +2221,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261223'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261224'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
