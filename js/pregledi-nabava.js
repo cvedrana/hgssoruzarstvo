@@ -10,16 +10,26 @@ function pregPopis(){
   const sve = S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)})).sort((a, b) => a.s.n - b.s.n);
   return {sve, list: sve.filter(PREG_UVJET[PREG_FILT] || PREG_UVJET.red)};
 }
-const pregFilt = f => { PREG_FILT = PREG_FILT === f ? "red" : f; render(); };
-function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); render(); }
-function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i)) PREG_SEL.add(x.i.id); }); render(); }
+/* Promjena filtra briše označeno, da se ne upiše pregled komadima koji se ne vide. Fokus ostaje na istom gumbu ili kvačici. */
+const vratiFokus = sel => { const e = document.querySelector(sel); if(e) e.focus(); };
+function pregFilt(f){ PREG_FILT = PREG_FILT === f ? "red" : f; PREG_SEL.clear(); render(); vratiFokus(`[data-filt="${f}"]`); }
+function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); render(); vratiFokus(`input[data-id="${CSS.escape(id)}"]`); }
+function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i) && uOruzarstvu(x.i)) PREG_SEL.add(x.i.id); }); render(); vratiFokus("#preg_upisi"); }
 function pregOdznaci(){ PREG_SEL.clear(); render(); }
+/* S Početne i drugih kartica: Pregledi s filtrom (npr. samo hitno) i bez ičeg označenog. */
+function naPreglede(f){ PREG_FILT = f || "red"; PREG_SEL.clear(); go("pregledi"); }
+const PREG_PRAZNO = {
+  red: ["Sve je pregledano", "Nijedan komad nije na redu u idućih " + PRAG.pregled_dana + " dana."],
+  hitno: ["Ništa nije hitno", "Nijedan komad nema istekao pregled ni nedostaje mu pregled."],
+  uskoro: ["Ništa ne ističe uskoro", "Nijedan pregled ne ističe u idućih " + PRAG.pregled_dana + " dana."],
+  sve: ["Nema sigurnosne opreme", "Sigurnosna oprema označava se pri unosu opreme."]};
 function vPregledi(){
   const {sve, list} = pregPopis(), or = jeOruzar();
   const bad = sve.filter(PREG_UVJET.hitno).length, warn = sve.filter(PREG_UVJET.uskoro).length;
   const ima = new Set(sve.filter(x => zaSkupniPregled(x.i)).map(x => x.i.id));
   for(const id of PREG_SEL) if(!ima.has(id)) PREG_SEL.delete(id);   // rashodovano, u karanteni ili više nije sigurnosna oprema
-  const moze = list.filter(x => zaSkupniPregled(x.i)), sviOznaceni = moze.every(x => PREG_SEL.has(x.i.id));
+  const moze = list.filter(x => zaSkupniPregled(x.i)), sviMoze = moze.filter(x => uOruzarstvu(x.i));
+  const sviOznaceni = sviMoze.every(x => PREG_SEL.has(x.i.id)), prazno = PREG_PRAZNO[PREG_FILT] || PREG_PRAZNO.red;
   const kar = quarantine();
   return `
   ${kar.length ? `<div class="card tbl"><h2>Karantena</h2>
@@ -31,36 +41,36 @@ function vPregledi(){
     Svaki komad pregledava se barem jednom godišnje. Tekstil i plastika rashoduju se najkasnije deset godina od datuma proizvodnje,
     bez obzira na to koliko su korišteni. Metal nema rok, ali ima godišnji pregled.</div>
   <div class="kpis">
-    <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><div class="lab">Sigurnosna oprema</div><div class="val">${sve.length}</div><div class="foot">komada u uporabi</div></button>
-    <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><div class="lab">Hitno</div><div class="val">${bad}</div>
-      <div class="foot">pregled istekao ili nedostaje</div></button>
-    <button class="kpi kpi-filt ${warn ? "a" : "g"} ${PREG_FILT === "uskoro" ? "on" : ""}" aria-pressed="${PREG_FILT === "uskoro"}" onclick="pregFilt('uskoro')"><div class="lab">Uskoro</div><div class="val">${warn}</div>
-      <div class="foot">pregled u idućih ${PRAG.pregled_dana} dana</div></button>
+    <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" data-filt="sve" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><span class="lab">Sigurnosna oprema</span><span class="val">${sve.length}</span><span class="foot">komada u uporabi</span></button>
+    <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" data-filt="hitno" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><span class="lab">Hitno</span><span class="val">${bad}</span>
+      <span class="foot">pregled istekao ili nedostaje</span></button>
+    <button class="kpi kpi-filt ${warn ? "a" : "g"} ${PREG_FILT === "uskoro" ? "on" : ""}" data-filt="uskoro" aria-pressed="${PREG_FILT === "uskoro"}" onclick="pregFilt('uskoro')"><span class="lab">Uskoro</span><span class="val">${warn}</span>
+      <span class="foot">pregled u idućih ${PRAG.pregled_dana} dana</span></button>
   </div>
   <div class="card tbl">
-    <div class="ch"><div><h2>${{sve: "Sva sigurnosna oprema", hitno: "Hitno", uskoro: "Uskoro na pregled"}[PREG_FILT] || "Na redu za pregled"}</h2>
-      <p class="sub">Poredano po hitnosti. Dodir na redak otvara karticu${or ? ". Za skupni pregled označi komade kvačicom pa upiši pregled za sve odjednom. Komad u karanteni pregledava se na svojoj kartici" : ""}.</p></div>
+    <div class="ch"><div><h2>${{sve: "Sva sigurnosna oprema", hitno: "Hitno na pregled", uskoro: "Uskoro na pregled"}[PREG_FILT] || "Na redu za pregled"}</h2>
+      <p class="sub">Poredano po hitnosti. Dodir na redak otvara karticu.${or ? " Za skupni pregled označi komade kvačicom." : ""}</p></div>
       ${PREG_FILT !== "red" ? `<button class="btn alt sm" onclick="pregFilt('red')">Poništi filtar</button>` : `<button class="btn alt sm" onclick="pregFilt('sve')">Prikaži sve (${sve.length})</button>`}</div>
     ${or && moze.length ? `<div class="bar pregsel">
-      ${PREG_SEL.size ? `<button class="btn sm" onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>` : ""}
-      ${sviOznaceni ? "" : `<button class="btn alt sm" onclick="pregOznaci()">Označi sve na popisu (${moze.length})</button>`}
-      ${PREG_SEL.size ? `<button class="btn alt sm" onclick="pregOdznaci()">Poništi označeno</button>` : ""}</div>` : ""}
+      <button class="btn sm" id="preg_upisi" ${PREG_SEL.size ? "" : "disabled"} onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>
+      ${sviOznaceni ? "" : `<button class="btn alt sm" onclick="pregOznaci()">Označi sve u oružarstvu (${sviMoze.length})</button>`}
+      ${PREG_SEL.size ? `<button class="btn alt sm" onclick="pregOdznaci()">Odznači sve</button>` : ""}</div>` : ""}
     ${list.length ? `<table><thead><tr>${or ? `<th class="sel"></th>` : ""}<th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Proizvedeno</th>
       <th>Rok rashoda</th><th>Zadnji pregled</th><th>Sljedeći</th><th>Stanje</th></tr></thead><tbody>
     ${list.map(({i, s}) => { const r = rashod(i), sp = sljPregled(i);
       return `<tr class="click" onclick="openItem(${js(i.id)})">
-      ${or ? `<td class="sel" onclick="event.stopPropagation()">${zaSkupniPregled(i)
-        ? `<input type="checkbox" aria-label="Označi ${esc(i.id)}" ${PREG_SEL.has(i.id) ? "checked" : ""} onclick="pregSel(${js(i.id)}, this.checked)">`
-        : `<input type="checkbox" disabled aria-label="${esc(i.id)} je u karanteni, pregledava se na svojoj kartici" title="U karanteni: pregledaj ga na njegovoj kartici">`}</td>` : ""}
+      ${or ? `<td class="sel" onclick="event.stopPropagation()"><label class="sel-l">${zaSkupniPregled(i)
+        ? `<input type="checkbox" data-id="${esc(i.id)}" aria-label="Označi ${esc(i.id)}" ${PREG_SEL.has(i.id) ? "checked" : ""} onclick="pregSel(${js(i.id)}, this.checked)">`
+        : `<input type="checkbox" disabled aria-label="${esc(i.id)} je ${i.status === "KARANTENA" ? "u karanteni" : "na servisu"}, pregledava se na svojoj kartici" title="Pregledaj ga na njegovoj kartici">`}</label></td>` : ""}
       <td class="mono">${esc(i.id)}</td>
       <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
-      <td class="tsub">${esc(gdjeTekst(i, 1))}</td>
+      <td class="tsub">${uOruzarstvu(i) ? esc(gdjeTekst(i, 1)) : `<b class="vani">${esc(gdjeJe(i))}</b>`}</td>
       <td>${i.datProiz ? fmt(i.datProiz) : (i.vijek ? `<span class="pill p-bad">nedostaje</span>` : `<span class="tsub">-</span>`)}</td>
       <td>${r ? fmt(r) : `<span class="tsub">${i.vijek ? "-" : "metal, bez roka"}</span>`}</td>
       <td>${fmt(i.zadnjiPregled)}</td>
       <td>${sp ? fmt(sp) : "-"}</td>
       <td>${psaPill(s)}</td></tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty"><b>Sve je pregledano</b>Nijedan komad nije na redu u idućih ${PRAG.pregled_dana} dana.</div>`}
+    }).join("")}</tbody></table>` : `<div class="empty"><b>${esc(prazno[0])}</b>${esc(prazno[1])}</div>`}
   </div>
   ${vServis()}`;
 }
@@ -84,31 +94,49 @@ function vServis(){
 let SP = {ids: [], nazad: ""};
 function skupniPregledForm(ids, nazad){
   SP = {ids: ids || [...PREG_SEL], nazad: nazad || ""};
-  const a = SP.ids.map(byId).filter(Boolean);
+  const a = SP.ids.map(byId).filter(Boolean), vani = a.filter(i => !uOruzarstvu(i));
   if(!a.length) return;
   list(`${glava(SP.nazad || "Pregledi", "Skupni pregled, " + komada(a.length))}
     <div class="sheet-b">
       <div class="note">${a.slice(0, 12).map(i => esc(i.id + " " + i.naziv)).join("<br>")}${a.length > 12 ? "<br>i još " + (a.length - 12) : ""}</div>
+      ${vani.length ? `<div class="note w">${esc(nabroji(vani.map(i => i.id + " (" + gdjeJe(i) + ")")))} ${vani.length === 1 ? "nije" : "nisu"} u oružarstvu.
+        Upiši pregled samo ako ${vani.length === 1 ? "ga" : "ih"} imaš pred sobom.</div>` : ""}
       <div class="frm">
         <div class="f"><label for="sp_dat">Datum pregleda</label><input type="date" id="sp_dat" value="${iso(0)}" max="${iso(0)}"></div>
         <div class="f"><label for="sp_tko">Pregled obavio</label><input type="text" id="sp_tko" value="${esc(JA ? JA.ime : "")}"></div>
-        <div class="f full"><label for="sp_nalaz">Nalaz za sve označene</label><select id="sp_nalaz" onchange="el('sp_upoz').style.display = /^ZA /.test(this.value) ? '' : 'none'">
+        <div class="f full"><label for="sp_nalaz">Nalaz za sve označene</label><select id="sp_nalaz" onchange="spNalaz(this.value)">
           ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
-          <div class="hint">Komad koji nije kao ostali ${SP.nazad ? "upiši" : "odznači i upiši mu pregled"} zasebno, na njegovoj kartici.</div></div>
-        <div class="f full note d" id="sp_upoz" style="display:none">Svi označeni komadi povlače se iz uporabe, a njihove zadužnice se zatvaraju.</div>
+          <div class="hint">Ako neki komad nije u istom stanju kao ostali, ${SP.nazad ? "" : "odznači ga i "}upiši mu pregled na njegovoj kartici.</div></div>
+        <div class="f full note d" id="sp_upoz" style="display:none"></div>
         <div class="f full"><label for="sp_nap">Napomena <span class="opc">(nije obavezna)</span></label><input type="text" id="sp_nap"></div>
       </div>
-      <div class="acts"><button class="btn" onclick="spremiSkupniPregled()">Spremi pregled za ${komada(a.length)}</button>
+      <div class="acts"><button class="btn" id="sp_spremi" onclick="spremiSkupniPregled()">Spremi pregled za ${komada(a.length)}</button>
         <button class="btn alt" onclick="${SP.nazad ? `openItem(${js(SP.nazad)})` : "closeSheet()"}">Odustani</button></div>
     </div>`);
+}
+/* "Za servis" i "Za rashod" povlače sve označene iz uporabe; rashod ima crveni gumb. */
+function spNalaz(v){
+  const u = el("sp_upoz"), b = el("sp_spremi"), n = SP.ids.length;
+  u.style.display = /^ZA /.test(v) ? "" : "none";
+  u.textContent = (v === "ZA RASHOD" ? "Svi označeni komadi trajno se rashoduju." : "Svi označeni komadi idu na servis.") + " Ako je neki zadužen, vodi se kao vraćen.";
+  b.className = "btn" + (v === "ZA RASHOD" ? " dgr" : "");
+  b.textContent = (v === "ZA RASHOD" ? "Rashoduj " : "Spremi pregled za ") + komada(n);
 }
 async function spremiSkupniPregled(){
   const {ids, nazad} = SP, dat = val("sp_dat");
   if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
-  if(await radnja(() => rpc("upisi_preglede", {p_oprema: ids, p_datum: dat, p_pregledao: val("sp_tko"), p_nalaz: val("sp_nalaz"), p_napomena: val("sp_nap")}),
-    "Pregled je upisan za " + komada(ids.length) + ".")){
-    if(nazad) openItem(nazad); else { PREG_SEL.clear(); render(); }
+  // dok je obrazac bio otvoren, neki je komad možda otišao u karantenu ili rashod: tada se popis osvježi i ništa ne sprema
+  const ok = ids.filter(id => { const i = byId(id); return i && zaSkupniPregled(i); });
+  if(ok.length !== ids.length){
+    if(!nazad) ids.forEach(id => { if(!ok.includes(id)) PREG_SEL.delete(id); });
+    toast("Neki komad u međuvremenu više nije za skupni pregled. Provjeri popis pa spremi.", "warn");
+    if(ok.length) skupniPregledForm(ok, nazad); else if(nazad) openItem(nazad); else { closeSheet(); render(); }
+    return;
   }
+  if(await radnja(async () => {
+      await rpc("upisi_preglede", {p_oprema: ids, p_datum: dat, p_pregledao: val("sp_tko"), p_nalaz: val("sp_nalaz"), p_napomena: val("sp_nap")});
+      if(!nazad) PREG_SEL.clear();   // odmah, da se isti popis ne pošalje dvaput dok se podaci osvježavaju
+    }, "Pregled je upisan za " + komada(ids.length) + ".") && nazad) openItem(nazad);
 }
 
 /* ---------- nabava i rokovi ---------- */

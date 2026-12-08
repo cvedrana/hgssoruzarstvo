@@ -19,17 +19,24 @@ test('pločice filtriraju popis, a označeni komadi dobiju pregled odjednom', as
     const hitno = view.locator('button.kpi').filter({ hasText: 'Hitno' });
     await expect(hitno.locator('.val')).toHaveText('3');
     await hitno.click();
-    await expect(view.getByRole('heading', { name: 'Hitno', exact: true })).toBeVisible();
+    await expect(view.getByRole('heading', { name: 'Hitno na pregled' })).toBeVisible();
     await expect(view.locator('button.kpi').filter({ hasText: 'Hitno' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.locator('button.kpi').filter({ hasText: 'Hitno' })).toBeFocused();
+    // drugi dodir na istu pločicu vraća popis "Na redu za pregled"
+    await view.locator('button.kpi').filter({ hasText: 'Hitno' }).click();
+    await expect(view.getByRole('heading', { name: 'Na redu za pregled' })).toBeVisible();
     await view.locator('button.kpi').filter({ hasText: 'Uskoro' }).click();
-    await expect(view).toContainText('Sve je pregledano');
+    await expect(view).toContainText('Ništa ne ističe uskoro');
+    await expect(view).not.toContainText('Sve je pregledano');
     await view.locator('button.kpi').filter({ hasText: 'Sigurnosna oprema' }).click();
     await expect(view.getByRole('heading', { name: 'Sva sigurnosna oprema' })).toBeVisible();
     await expect(redovi).toHaveCount(6);
     await view.getByRole('button', { name: 'Poništi filtar' }).click();
     await expect(view.getByRole('heading', { name: 'Na redu za pregled' })).toBeVisible();
 
+    await expect(view.getByRole('button', { name: 'Upiši pregled za označene (0)' })).toBeDisabled();
     await view.getByRole('checkbox', { name: 'Označi ZB-UZE-002' }).check();
+    await expect(view.getByRole('checkbox', { name: 'Označi ZB-UZE-002' })).toBeFocused();
     await view.getByRole('checkbox', { name: 'Označi ZB-KAR-002' }).check();
     await view.getByRole('button', { name: 'Upiši pregled za označene (2)' }).click();
     const sheet = page.locator('#sheet');
@@ -40,7 +47,7 @@ test('pločice filtriraju popis, a označeni komadi dobiju pregled odjednom', as
     await expect(poruka(page)).toContainText('Pregled je upisan za 2 komada.');
     expect(danasnjih(['ZB-UZE-002', 'ZB-KAR-002'])).toBe(2);
     await expect(view.locator('button.kpi').filter({ hasText: 'Hitno' }).locator('.val')).toHaveText('1');
-    await expect(view.getByRole('button', { name: /Upiši pregled za označene/ })).toHaveCount(0);
+    await expect(view.getByRole('button', { name: 'Upiši pregled za označene (0)' })).toBeDisabled();
     expect(greske).toEqual([]);
   } finally {
     pocisti();
@@ -53,7 +60,7 @@ test('skupni pregled se ne upisuje djelomično', async ({ page }) => {
     await prijavi(page, 'oruzar@test.hr');
     await otvori(page, 'Pregledi');
     const view = page.locator('#view');
-    await view.getByRole('button', { name: /Označi sve na popisu \(3\)/ }).click();
+    await view.getByRole('button', { name: 'Označi sve u oružarstvu (3)' }).click();
     await view.getByRole('button', { name: 'Upiši pregled za označene (3)' }).click();
     // dok je obrazac otvoren, jedan komad prestane biti sigurnosna oprema: baza mora odbiti cijeli upis
     sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set psa = false where id = 'ZB-KAR-002';`);
@@ -78,7 +85,7 @@ test('skupni pregled skupine preskače komad u karanteni', async ({ page }) => {
     await page.locator('#view .red.gr').filter({ hasText: 'Edelrid Performance Static' }).click();
     const sheet = page.locator('#sheet');
     await sheet.getByRole('button', { name: 'Upiši pregled za sve' }).click();
-    await expect(sheet).toContainText('U karanteni, ne upisuje se ovdje: ZB-UZE-001');
+    await expect(sheet).toContainText('ZB-UZE-001 je u karanteni i nije u ovom upisu.');
     await expect(sheet.locator('h3')).toContainText('× 1');
     await sheet.getByRole('button', { name: 'Svi su ispravni, spremi' }).click();
     await expect(poruka(page)).toContainText('Pregled je upisan za 1 komad.');
@@ -96,4 +103,46 @@ test('skupni pregled skupine preskače komad u karanteni', async ({ page }) => {
          delete from public.dogadaji where oprema_id = 'ZB-UZE-001';`);
     pocisti();
   }
+});
+
+test('zadužen komad na Pregledima: vidi se kod koga je, a "Označi sve" ga preskače', async ({ page }) => {
+  const greske = pratiGreske(page);
+  sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+       values ('ZB-UZE-002', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 2, public.danas() + 5, 'AKTIVNO');
+       select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'ZADUŽENO' where id = 'ZB-UZE-002';`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await otvori(page, 'Pregledi');
+    const view = page.locator('#view');
+    await expect(view.locator('tr').filter({ hasText: 'ZB-UZE-002' })).toContainText('zaduženo, Ana Članica');
+    await view.getByRole('button', { name: 'Označi sve u oružarstvu (2)' }).click();
+    await expect(view.getByRole('checkbox', { name: 'Označi ZB-UZE-002' })).not.toBeChecked();
+    // pojedinačno se može označiti, uz upozorenje u obrascu
+    await view.getByRole('checkbox', { name: 'Označi ZB-UZE-002' }).check();
+    await view.getByRole('button', { name: 'Upiši pregled za označene (3)' }).click();
+    const sheet = page.locator('#sheet');
+    await expect(sheet).toContainText('ZB-UZE-002 (zaduženo, Ana Članica) nije u oružarstvu.');
+    // rashod za sve traži crveni gumb s jasnim natpisom
+    await page.locator('#sp_nalaz').selectOption('ZA RASHOD');
+    await expect(sheet).toContainText('Svi označeni komadi trajno se rashoduju.');
+    await expect(sheet.locator('#sp_spremi')).toHaveText('Rashoduj 3 komada');
+    await expect(sheet.locator('#sp_spremi')).toHaveClass(/dgr/);
+    await sheet.getByRole('button', { name: 'Odustani' }).click();
+    expect(greske).toEqual([]);
+  } finally {
+    sql(`delete from public.zaduzenja where oprema_id = 'ZB-UZE-002' and clan_ime = 'Ana Članica';
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-UZE-002';`);
+  }
+});
+
+test('odjava briše označeno i filtar', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Pregledi');
+  await page.locator('#view button.kpi').filter({ hasText: 'Sigurnosna oprema' }).click();
+  await page.locator('#view').getByRole('checkbox', { name: 'Označi ZB-UZE-002' }).check();
+  await page.evaluate(() => odjavaSad());
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Pregledi');
+  await expect(page.locator('#view').getByRole('heading', { name: 'Na redu za pregled' })).toBeVisible();
+  await expect(page.locator('#view').getByRole('button', { name: 'Upiši pregled za označene (0)' })).toBeDisabled();
 });

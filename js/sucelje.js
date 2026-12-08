@@ -152,6 +152,7 @@ async function odjavaSad(){
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
+  PREG_SEL.clear(); PREG_FILT = "red";
   prikaziPrijavu();
 }
 function lozinkaForm(){
