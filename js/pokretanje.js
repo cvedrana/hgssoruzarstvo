@@ -9,6 +9,8 @@ document.addEventListener("visibilitychange", () => {
 });
 // veza se vratila: svježi podaci umjesto spremljenih
 window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() => {}); });
+// događaj "online" ne stiže pouzdano na svakom uređaju, pa se bez veze pokušava i sam, svakih 20 sekundi
+setInterval(() => { if(JA && BEZ_VEZE && navigator.onLine !== false && !document.hidden) osvjezi().catch(() => {}); }, 20000);
 window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;

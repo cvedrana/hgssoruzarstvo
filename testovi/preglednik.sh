@@ -9,6 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Testovi računaju datume kao u stanici (i na GitHubovom stroju, koji je inače u UTC-u).
+export TZ=Europe/Zagreb
 export TEST_BAZA="${TEST_BAZA:-oruzarstvo_e2e}"
 export TEST_PORT="${TEST_PORT:-4173}"
 export TEST_JWT_TAJNA="${TEST_JWT_TAJNA:-testna-tajna-za-jwt-najmanje-32-znaka}"

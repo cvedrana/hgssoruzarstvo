@@ -35,7 +35,8 @@ async function servisRpc(ime, arg) {
     headers: { 'Content-Type': 'application/json', 'Content-Profile': 't', 'Accept-Profile': 't', Authorization: `Bearer ${SERVIS()}` },
   });
   if (!r.ok) throw new Error(`${ime}: ${r.status} ${await r.text()}`);
-  return r.json();
+  const t = await r.text();          // funkcije koje ne vraćaju ništa daju prazan odgovor
+  return t ? JSON.parse(t) : null;
 }
 
 function sesija(korisnik) {
@@ -105,7 +106,10 @@ async function storage(req, res, put) {
   return json(res, 404, {});
 }
 
+// PostgREST prima samo naziv tablice ili rpc/funkcija; sve ostalo se odbija prije prosljeđivanja.
+const PUT_REST = /^(rpc\/)?[a-z_][a-z0-9_]{0,62}$/;
 async function rest(req, res, put, url) {
+  if (!PUT_REST.test(put)) return json(res, 404, { message: 'Nepoznata putanja.' });
   const zag = {};
   for (const k of ['authorization', 'content-type', 'prefer', 'range', 'range-unit', 'accept', 'content-profile', 'accept-profile']) {
     if (req.headers[k]) zag[k] = req.headers[k];
@@ -159,7 +163,10 @@ http.createServer(async (req, res) => {
         const b = await tijelo(req);
         return json(res, 200, await clanovi({ metoda: req.method, zaglavlja: new Headers(req.headers), tijelo: b.length ? JSON.parse(b) : {} },
           { BAZA: `http://127.0.0.1:${PORT}`, KLJUC: SERVIS() }));
-      } catch (e) { return json(res, e instanceof Greska ? e.status : 500, { message: e.message }); }
+      } catch (e) {
+        if (!(e instanceof Greska)) console.error(e);
+        return json(res, e instanceof Greska ? e.status : 500, { message: e instanceof Greska ? e.message : 'Spremanje nije uspjelo.' });
+      }
     }
     if (url.pathname.startsWith('/functions/v1/')) return json(res, 200, {});
     return await datoteka(res, url.pathname);
