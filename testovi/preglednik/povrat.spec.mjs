@@ -31,6 +31,14 @@ test('oružar zaprima povrat po komadu: jedan u redu s napomenom, drugi nije u r
     expect(sql(`select status from public.oprema where id = 'ZB-UZE-003'`)).toBe('KARANTENA');
     expect(sql(`select povrat_opis from public.zaduzenja where oprema_id = 'ZB-RAS-001' and id in (${z})`)).toBe('Malo prljavo');
     expect(sql(`select prijava_opis from public.oprema_stanje where id = 'ZB-UZE-003'`)).toBe('Vraćeno oštećeno: Plašt prerezan na 20 m');
+
+    // Poništi (korak 24): povrat je zaprimljen greškom, pa se jednim dodirom vraća kako je bio
+    await page.locator('.toast').filter({ hasText: 'Povrat je zaprimljen' }).getByRole('button', { name: 'Poništi' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'Povrat je poništen. Komadi su opet zaduženi.' })).toBeVisible();
+    expect(sql(`select string_agg(status, ',' order by id) from public.oprema where id in ('ZB-RAS-001', 'ZB-UZE-003')`)).toBe('ZADUŽENO,ZADUŽENO');
+    expect(sql(`select count(*) from public.zaduzenja where id in (${z}) and status = 'AKTIVNO' and vrat is null`)).toBe('2');
+    expect(sql(`select count(*) from public.dogadaji where oprema_id = 'ZB-UZE-003' and opis like 'Vraćeno oštećeno%'`)).toBe('0');
+    await expect(page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' })).toBeVisible();   // članova napomena ostaje
     expect(greske).toEqual([]);
   } finally {
     sql(`delete from public.zaduzenja where id in (${z}); delete from public.dogadaji where oprema_id = 'ZB-UZE-003';

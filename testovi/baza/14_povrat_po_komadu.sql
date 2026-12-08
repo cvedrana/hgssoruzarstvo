@@ -78,11 +78,35 @@ select t.ok((select status = 'KARANTENA' and public.pregled_od(o) = public.danas
   'sigurnosna oprema koja nije u redu u karanteni je do pregleda od danas');
 select t.ok((select status = 'KARANTENA' and public.nepregledani_sadrzaj(o) = 'ZB-KAR-001' from public.oprema o where id = 'ZB-KPL-001'),
   'komplet koji nije u redu je u karanteni, a sigurnosna oprema u njemu čeka pregled');
-select t.ok((select count(*) = 1 from pg_proc where proname = 'razduzi' and pronamespace = 'public'::regnamespace),
-  'samo jedna funkcija razduzi: starija shema ne može napraviti dvosmislen poziv');
-select t.ok(not has_function_privilege('authenticated', 'public.razduzi_komad(bigint, text, text)', 'execute')
-        and not has_function_privilege('authenticated', 'public.razduzi(bigint, text)', 'execute'),
+select t.ok((select count(*) = 0 from pg_proc where proname = 'razduzi' and pronamespace = 'public'::regnamespace),
+  'nema stare funkcije razduzi: starija shema stvori samo svoju, pa poziv ne može biti dvosmislen');
+select t.ok(not has_function_privilege('authenticated', 'public.razduzi_komad(bigint, text, text)', 'execute'),
   'povrat jednog komada nije dostupan izravno iz aplikacije');
+
+-- Nalazi pregleda PR-a #40: tip i oblik svake stavke, šire praznine u opisu, stanje NULL u starom skupnom povratu.
+insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+values ('ZB-RAS-002', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 1, public.danas() + 4, 'AKTIVNO');
+create temp table r on commit drop as select (select id from public.zaduzenja where oprema_id = 'ZB-RAS-002' and status = 'AKTIVNO') as a;
+grant select on r to authenticated;
+select t.kao('oruzar@test.hr');
+select t.greska($$ select public.zaprimi_povrat('[null]'::jsonb) $$, 'Popis za povrat nije ispravan', 'stavka koja nije objekt se odbija');
+select t.greska($$ select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select a from r)::text, 'ispravno', true))) $$,
+  'Oznaka zaduženja nije ispravna', 'oznaka kao tekst se odbija jasnom porukom');
+select t.greska($$ select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select a from r) + 0.5, 'ispravno', true))) $$,
+  'Oznaka zaduženja nije ispravna', 'decimalna oznaka se odbija jasnom porukom');
+select t.greska($$ select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select a from r), 'ispravno', false, 'opis', '{}'::jsonb))) $$,
+  'Opis mora biti tekst', 'opis koji nije tekst se odbija');
+select t.greska($$ select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select a from r), 'ispravno', false, 'opis', E'\r\u00a0\u200b'))) $$,
+  'Opiši što nije u redu sa ZB-RAS-002', 'opis od CR, NBSP i nevidljivog razmaka ne vrijedi');
+select t.greska($$ select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select a from r), 'ispravno', true),
+    ('{"ispravno": true, "id": ' || (select a from r) || '.0}')::jsonb)) $$,
+  'Isti komad je u povratu dvaput', '12 i 12.0 su isti komad');
+select t.greska($$ select public.zaprimi_povrat((select jsonb_agg(jsonb_build_object('id', g, 'ispravno', true)) from generate_series(1, 500) g)) $$,
+  'Otvoreno zaduženje nije pronađeno', '500 komada prolazi provjeru veličine');
+select t.greska($$ select public.razduzi_vise(array[(select a from r)], null) $$, 'Nepoznato stanje pri povratu', 'bez stanja komad se ne vraća kao ispravan');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+select t.ok((select status = 'AKTIVNO' from public.zaduzenja where id = (select a from r)), 'nakon odbijenih poziva zaduženje je i dalje aktivno');
 
 -- stari skupni povrat i dalje radi (starija aplikacija na mobitelu)
 insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
