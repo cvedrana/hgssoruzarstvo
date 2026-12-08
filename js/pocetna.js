@@ -53,7 +53,7 @@ function heroSpremnost(){
   const pod = s.prob.length ? (s.prob.length === 1 ? "Jedna stvar dijeli stanicu od pune spremnosti." : s.prob.length + " stvari dijele stanicu od pune spremnosti.")
     : s.upoz.length ? "Sve je na mjestu. Uskoro treba riješiti:" : "Sve je na mjestu, pregledano i u roku.";
   const red = (x, u) => `<li class="${u ? "u" : ""}" onclick="${x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"}"><b>${esc(x.n)}</b><span>${esc(x.t)}</span></li>`;
-  return `<div class="hero ${stanje}">${izohipse(11, [[500, 50, 11, 12, 17], [60, 210, 7, 16, 18]])}
+  return `<div class="hero ${stanje}">
     <div class="hm">
       <div class="k">Spremnost za akciju</div>
       <h2><span class="st"></span>${naslov}</h2>
@@ -202,7 +202,7 @@ function posloviOruzara(){
   return P.sort((x, y) => (y.prvo || 0) - (x.prvo || 0) || (y.hitno || 0) - (x.hitno || 0));
 }
 function vPlocaOruzar(){
-  if(!S.items.length && !S.cons.length && !S.rokovi.length) return `<div class="hero">${izohipse(11, [[500, 50, 11, 12, 17]])}
+  if(!S.items.length && !S.cons.length && !S.rokovi.length) return `<div class="hero">
     <div class="hm"><div class="k">Bijela mrlja na karti</div><h2>Inventar je još prazan</h2>
       <p>Kreni s unosom opreme: komad po komad, više jednakih odjednom ili uvozom iz tablice. Članove dodaješ na kartici Članovi.</p></div>
     <div class="ha"><button class="btn" onclick="go('novo')">Unesi opremu</button><button class="btn alt" onclick="go('clanovi')">Dodaj članove</button></div></div>
@@ -216,7 +216,7 @@ function vPlocaOruzar(){
     karN ? chip(brojRijec(karN, "komad", "komada", "komada") + " u karanteni", 1) : "",
     jeProcelnik() && PLAN.some(p => p.status === "CEKA") ? chip(brojRijec(PLAN.filter(p => p.status === "CEKA").length, "zahtjev za nabavu", "zahtjeva za nabavu", "zahtjeva za nabavu"), 1) : "",
     sp.ima ? (sp.prob.length ? chip("Zona 0 nije spremna", 1) : `<span class="hchip ok">Zona 0 je spremna</span>`) : ""].join("");
-  return `<div class="hero ${P.some(p => p.hitno) ? "upoz" : ""}">${izohipse(11, [[500, 50, 11, 12, 17], [60, 210, 7, 16, 18]])}
+  return `<div class="hero ${P.some(p => p.hitno) ? "upoz" : ""}">
       <div class="hm"><div class="k">${esc(danasTekst())}</div>
         <h2>${P.length ? brojRijec(P.length, "posao", "posla", "poslova") + " za tebe" : "Sve je riješeno"}</h2>
         ${P.length ? "" : `<p>Nema zahtjeva, kašnjenja ni isteklih pregleda.</p>`}
@@ -262,7 +262,7 @@ function vPlocaClan(){
     : "Na tvoje ime trenutno nije ništa zaduženo.";
   const poRoku = new Map(); mojaA.forEach(l => { if(!poRoku.has(l.rok)) poRoku.set(l.rok, []); poRoku.get(l.rok).push(l); });
   const mojaRoba = robaOtvoreni().filter(z => z.clan === JA.id);
-  return `<div class="hero ${kasnim ? "nije" : ""}">${izohipse(11, [[500, 50, 11, 12, 17], [60, 210, 7, 16, 18]])}
+  return `<div class="hero ${kasnim ? "nije" : ""}">
     <div class="hm"><div class="k">${esc(danasTekst())}</div>
       <h2>Bok, ${esc((JA.ime || "").split(/\s+/)[0])}</h2>
       <p>${esc(recenica)}</p>

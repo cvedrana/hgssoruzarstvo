@@ -61,9 +61,11 @@ const zoneOpcije = (odabrana, prazna) => (prazna ? `<option value="">${esc(prazn
 const uskiZaslon = () => window.matchMedia("(max-width: 720px)").matches;
 
 /* Izohipse: nekoliko "vrhova" s koncentričnim nepravilnim krivuljama. Svaka četvrta je glavna izohipsa. */
-function izohipse(sjeme, vrhovi){
+/* Izohipse oko vrha (kota Ivanščice u zaglavlju). Okvir slike (viewBox) obuhvaća cijeli crtež, pa se linije
+   nigdje ne režu; slika se smanji da stane (meet) i prisloni uz desni rub, a prema lijevo se blago gubi (CSS). */
+function izohipse(sjeme, vrhovi, poravnanje){
   let a = sjeme; const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
-  let p = "";
+  let p = "", x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for(const [cx, cy, n, r0, dr] of vrhovi){
     const h = [1, 2, 3, 4].map(k => [0.2 / k * (0.5 + rnd()), rnd() * 6.283]);
     for(let i = 0; i < n; i++){
@@ -71,12 +73,15 @@ function izohipse(sjeme, vrhovi){
       for(let t = 0; t <= 72; t++){
         const th = t / 72 * 6.2832; let f = 1;
         h.forEach(([amp, ph], k) => { f += amp * Math.sin((k + 1) * th + ph + i * 0.1); });
-        dd += (t ? "L" : "M") + (cx + R * f * Math.cos(th)).toFixed(1) + " " + (cy + R * f * 0.62 * Math.sin(th)).toFixed(1);
+        const x = cx + R * f * Math.cos(th), y = cy + R * f * 0.62 * Math.sin(th);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        dd += (t ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
       }
       p += `<path${i % 4 === 3 ? ' class="gl"' : ""} d="${dd}Z"/>`;
     }
   }
-  return `<svg class="topo" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}</svg>`;
+  const r = 4, vb = [x0 - r, y0 - r, x1 - x0 + 2 * r, y1 - y0 + 2 * r].map(v => Math.round(v)).join(" ");
+  return `<svg class="topo" viewBox="${vb}" preserveAspectRatio="${poravnanje || "xMaxYMid meet"}" aria-hidden="true">${p}</svg>`;
 }
 
 const ik = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -92,7 +97,7 @@ const IKONE = {
 function zaslon(html){
   el("app").style.display = "none";
   const p = el("prijava"); p.style.display = "flex";
-  p.innerHTML = izohipse(5, [[450, 40, 13, 12, 17], [110, 190, 9, 14, 18]]) + html;
+  p.innerHTML = izohipse(5, [[0, 0, 9, 10, 13]], "xMaxYMax meet") + html;
 }
 const logo = `<div class="prijava-logo">HGSS</div><h1>Oružarstvo Zlatar Bistrica</h1>`;
 function prikaziPostavljanje(){

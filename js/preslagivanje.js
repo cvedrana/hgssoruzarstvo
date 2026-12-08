@@ -112,7 +112,7 @@ function prKoraci(){
 function prZaglavlje(){
   const P = POST.preslagivanje || {}, n = (P.koraci || []).length, st = POST.preslagivanje_stanje || {};
   const g = Object.keys(st).filter(k => Number(k) >= 1 && Number(k) <= n).length;
-  return `<div class="hero prh">${izohipse(5, [[520, 60, 12, 12, 17], [70, 185, 8, 14, 18]])}
+  return `<div class="hero prh">
     <div class="hm"><div class="k">Prijedlog izmjene</div>
       <h2>${esc(P.naslov || "Preslagivanje oružarstva")}</h2>
       <p>${esc(P.uvod || "")}${P.pravilo ? ` <b>${esc(P.pravilo)}</b>` : ""}${P.pravilo_dalje ? " " + esc(P.pravilo_dalje) : ""}</p></div>

@@ -118,6 +118,10 @@
   - Zadužnica, povrat i dan pregleda skeniraju se komad po komad, a kamera ostaje otvorena. Ispod kamere vidi se brojač i zadnje skenirano. Isti kod ne broji se dvaput, a komad koji ne može na zadužnicu ili na pregled javlja zašto.
   - „Gotovo“ vraća u zadužnicu, skupni pregled ili obrazac povrata, s označenim skeniranim komadima.
   - Na iPhoneu Safari nema čitač QR koda, pa se tamo i dalje skenira kamerom telefona.
+- Izohipse (kota Ivanščice) više se ne ponavljaju i nisu odrezane:
+  - Crtež je jednom, u zaglavlju, oko oznake „▲ Ivanščica 1060 m“, s vrhom iza oznake.
+  - Rubovi se blago gube umjesto da ih reže okvir.
+  - Na Početnoj i na Preslagivanju više ga nema, a na prijavi je cijeli.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
