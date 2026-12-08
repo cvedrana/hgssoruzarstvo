@@ -255,7 +255,7 @@ function pripremiUvoz(tekst){
     if(kpl && kpl === id) g2.push("komad ne može biti dio samog sebe");
     const sigTxt = norm(g(r, "sigurnosna", "psa")), psa = sigTxt ? ["da", "d", "1", "true", "x"].includes(sigTxt) : !!KATPSA[kat];
     const dp = datumIzCsv(g(r, "datum proizvodnje")), pu = datumIzCsv(g(r, "prva uporaba")), zp = datumIzCsv(g(r, "zadnji pregled")), nb = datumIzCsv(g(r, "datum nabave"));
-    const sd = datumIzCsv(g(r, "sljedeci servis", "servis do"));
+    const sd = datumIzCsv(g(r, "sljedeci servis", "sljedeci servis do", "servis do"));
     if(dp === undefined || pu === undefined || zp === undefined || nb === undefined || sd === undefined) g2.push("datum nije u obliku 15.1.2021. ili 2021-01-15");
     if(zp && d(zp) > TODAY) g2.push("zadnji pregled je u budućnosti");
     const broj = x => Number(String(x).replace(/\s/g, "").replace(",", ".")) || 0;

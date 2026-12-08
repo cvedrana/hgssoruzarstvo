@@ -32,7 +32,7 @@ function vVrste(){
   S.items.filter(i => i.status !== "RASHODOVANO" && !i.komplet).forEach(i => {
     const v = st[vrstaOd(i)]; if(!v){ bez++; return; }
     v.uk++; if(i.status === "NA STANJU") v.tu++;
-    const p = psaStanje(i); if((p && p.k === "bad") || i.status === "KARANTENA") v.pz++;
+    if(nijeZaUporabu(i)) v.pz++;
   });
   const ukupno = S.items.filter(i => i.status !== "RASHODOVANO" && !i.komplet).length;
   return `<div class="bar">
@@ -85,7 +85,7 @@ const kodKoga = i => { const v = S.vani[i.id]; return v ? "kod: " + v.clan + (v.
 function redGrupe(g, opc){
   const gid = regGrupu(g.k), i = g.i;
   const uKos = g.a.filter(x => KOS.includes(x.id)).length;
-  const lose = g.a.map(psaStanje).filter(p => p && p.k !== "ok").sort((a, b) => a.n - b.n)[0];
+  const lose = g.a.flatMap(x => [psaStanje(x), servisStanje(x)]).filter(p => p && p.k !== "ok").sort((a, b) => a.n - b.n)[0];
   let pill;
   if(g.n === 1) pill = statusPill(i);
   else if(g.dost) pill = `<span class="pill p-ok">${g.dost} od ${g.n} dostupno</span>`;
@@ -170,7 +170,7 @@ function otvoriGrupu(gid){
         </div></div>` : ""}
       <div class="pov"><h4>Komadi</h4><div class="lista">${g.a.map(x => `<button class="red" onclick="openItem(${js(x.id)})">
         <span class="red-m"><span class="red-t mono">${esc(x.id)}</span>${kodKoga(x) ? `<span class="red-s">${esc(kodKoga(x))}</span>` : ""}</span>
-        <span class="red-p">${statusPill(x)}${x.psa && psaStanje(x).k !== "ok" ? psaPill(psaStanje(x)) : ""}</span><span class="chev">&rsaquo;</span></button>`).join("")}</div></div>
+        <span class="red-p">${statusPill(x)}${x.psa && psaStanje(x).k !== "ok" ? psaPill(psaStanje(x)) : ""}${servisStanje(x) && servisStanje(x).k !== "ok" ? servisPill(servisStanje(x)) : ""}</span><span class="chev">&rsaquo;</span></button>`).join("")}</div></div>
       <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button>
         ${jeOruzar() && g.a.some(x => x.psa) ? `<button class="btn alt" onclick="pregledGrupe(${js(gid)})">Upiši pregled za sve</button>` : ""}</div>
     </div>`);

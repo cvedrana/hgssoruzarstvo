@@ -81,7 +81,7 @@ function openItem(id){
     <div class="sheet-h">
       ${qr(qrSadrzaj(i.id))}
       <div><div class="code">${eid}${i.psa ? " · sigurnosna oprema" : ""}</div><h3>${esc(i.naziv)}</h3>
-        <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}${sv && sv.k !== "ok" ? `<span class="pill ${sv.k === "bad" ? "p-bad" : "p-warn"}">${esc(sv.t)}</span>` : ""}</div></div>
+        <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}${sv && sv.k !== "ok" ? servisPill(sv) : ""}</div></div>
       <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button>
     </div>
     <div class="sheet-b">
@@ -132,7 +132,7 @@ async function ucitajPovijest(id){
   const cilj = el("pov_" + id); if(!cilj) return;
   const r = [];
   (dogadaji || []).forEach(x => r.push(x.vrsta === "SERVIS"
-    ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}
+    ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" · ")}
     : {d: x.datum, k: "p-bad", t: "Događaj",
        s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
   (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
@@ -183,11 +183,12 @@ function servisForm(id){
   const slj = i.servisDo && d(i.servisDo) > TODAY ? i.servisDo : "";
   list(`${glava(id, "Upis servisa")}
     <div class="sheet-b">
-      <div class="note">${esc(i.naziv)}${i.status === "NA SERVISU" ? ". Nakon upisa vraća se na mjesto." : ""}</div>
+      <div class="note">${esc(i.naziv)}${i.status === "NA SERVISU" ? (i.psa ? ". Nakon upisa ide na pregled, pa tek onda u uporabu." : ". Nakon upisa vraća se na mjesto.") : ""}</div>
       <div class="frm">
         <div class="f"><label for="s_dat">Datum servisa</label><input type="date" id="s_dat" value="${iso(0)}" max="${iso(0)}"></div>
         <div class="f"><label for="s_do">Sljedeći servis do</label><input type="date" id="s_do" value="${esc(slj)}" min="${iso(1)}">
-          <div class="hint">Prema uputama proizvođača. Prazno ako ga više ne treba.</div></div>
+          <div class="hint">Prema uputama proizvođača.</div></div>
+        <div class="f full"><label class="cb"><input type="checkbox" id="s_bez" onchange="el('s_do').disabled=this.checked"><span>Servis više ne treba</span></label></div>
         <div class="f full"><label for="s_nap">Što je napravljeno <span class="opc">(nije obavezno)</span></label><input type="text" id="s_nap"></div>
       </div>
       <div class="acts">
@@ -196,10 +197,13 @@ function servisForm(id){
     </div>`);
 }
 async function spremiServis(id){
-  const dat = val("s_dat"), slj = val("s_do") || null;
+  const dat = val("s_dat"), bez = el("s_bez") && el("s_bez").checked, slj = bez ? null : (val("s_do") || null);
   if(!dat){ toast("Upiši datum servisa.", "warn"); return; }
-  if(slj && slj <= dat){ toast("Sljedeći servis mora biti nakon ovoga.", "warn"); return; }
-  if(await radnja(() => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: val("s_nap")}), "Servis je upisan.", true)) openItem(id);
+  if(!bez && !slj){ toast("Upiši rok sljedećeg servisa ili označi da servis više ne treba.", "warn"); el("s_do").focus(); return; }
+  if(slj && (slj <= dat || slj <= iso(0))){ toast("Sljedeći servis mora biti nakon današnjeg dana.", "warn"); el("s_do").focus(); return; }
+  const i = byId(id), naPregled = i && i.psa && i.status === "NA SERVISU";
+  if(await radnja(() => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: val("s_nap")}),
+    naPregled ? "Servis je upisan. Prije uporabe upiši pregled." : "Servis je upisan.", true)) openItem(id);
 }
 function logCheck(id){
   const i = byId(id); if(!i) return;

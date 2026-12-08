@@ -19,6 +19,9 @@ shema() {
 "${PSQL[@]}" -d postgres -c "drop database if exists $BAZA" -c "create database $BAZA" >/dev/null 2>&1
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/supabase_sloj.sql >/dev/null
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
+# Prava nakon PRVOG pokretanja: funkcija stvorena iza "revoke execute" ostala bi dostupna svima (anon, public).
+anon_fn=$("${PSQL[@]}" -d "$BAZA" -tAc "select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')")
+if [ -n "$anon_fn" ]; then echo "✗ funkcije koje anonimni mogu pozvati nakon prvog pokretanja: $anon_fn"; exit 1; fi
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti drugi put:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
 echo "✓ shema se pokreće i ponovno"
 

@@ -183,7 +183,10 @@ function servisStanje(it){
   if(n <= PRAG.servis_dana) return {k: "warn", t: "Servis za " + n + " d", n};
   return {k: "ok", t: "Servis do " + fmt(it.servisDo), n};
 }
-const servisAlerts = () => S.items.map(i => ({i, s: servisStanje(i)})).filter(x => x.s && x.s.k !== "ok").sort((a, b) => a.s.n - b.s.n);
+const servisAlerts = () => S.items.filter(i => i.status !== "NA SERVISU").map(i => ({i, s: servisStanje(i)})).filter(x => x.s && x.s.k !== "ok").sort((a, b) => a.s.n - b.s.n);
+const servisPill = s => `<span class="pill ${s.k === "bad" ? "p-bad" : s.k === "warn" ? "p-warn" : "p-ok"}">${esc(s.t)}</span>`;
+/* Komad nije za uporabu: sigurnosna oprema bez valjanog pregleda, istekao servis ili karantena. */
+const nijeZaUporabu = i => { const p = psaStanje(i), s = servisStanje(i); return (p && p.k === "bad") || (s && s.k === "bad") || i.status === "KARANTENA"; };
 const byId = id => IDX.get(id);
 const aktivna = () => S.loans.filter(l => l.status === "AKTIVNO");
 const zahtjevi = () => S.loans.filter(l => l.status === "ZAHTJEV");
@@ -263,9 +266,11 @@ function spremnost(){
   const prob = [], upoz = [];
   for(const i of it){
     if(i.status !== "NA STANJU" && !i.komplet) prob.push({id: i.id, n: i.naziv, t: STATUS_NAZIV[i.status] || i.status});
-    const ps = psaStanje(i);
+    const ps = psaStanje(i), sv = servisStanje(i);
     if(ps && ps.k === "bad") prob.push({id: i.id, n: i.naziv, t: ps.t});
     else if(ps && ps.k === "warn") upoz.push({id: i.id, n: i.naziv, t: ps.t});
+    if(sv && sv.k === "bad") prob.push({id: i.id, n: i.naziv, t: sv.t});
+    else if(sv && sv.k === "warn") upoz.push({id: i.id, n: i.naziv, t: sv.t});
   }
   const ids = new Set(it.map(i => i.id));
   for(const r of S.rokovi){

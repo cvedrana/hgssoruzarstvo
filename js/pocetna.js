@@ -165,7 +165,7 @@ function posloviOruzara(){
     gumbi: `<button class="btn sm" onclick="go('pregledi')">Upiši preglede</button>`});
   const srv = servisAlerts(), srvIst = srv.filter(x => x.s.k === "bad").length;
   if(srv.length) P.push({hitno: srvIst ? 1 : 0, ik: "pregled", vrsta: "Servis",
-    naslov: srvIst ? brojRijec(srvIst, "komadu je istekao", "komada je isteklo", "komada je isteklo") + " servis" : brojRijec(srv.length, "komad", "komada", "komada") + " uskoro na servis",
+    naslov: srvIst ? "Servis je istekao za " + brojRijec(srvIst, "komad", "komada", "komada") : brojRijec(srv.length, "komad", "komada", "komada") + " uskoro na servis",
     opis: "Kad rok servisa prođe, oprema se ne izdaje.", stavke: srv.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
     gumbi: `<button class="btn sm${srvIst ? "" : " alt"}" onclick="go('pregledi')">Pregledi i servis</button>`});
   const z0n = new Set(sp.prob.map(x => x.n)), rok = expAlerts().filter(x => !z0n.has(x.r.naziv) && x.n <= PRAG.rok_dana);
