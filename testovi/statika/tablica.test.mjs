@@ -43,7 +43,7 @@ test('izvoz je radna knjiga koju Excel otvara: datumi i iznosi su brojevi, naslo
   assert.match(list, /<pane ySplit="1"/, 'prvi red je zamrznut');
   assert.match(list, /<autoFilter ref="A1:D3"\/>/, 'filtar na naslovima');
   assert.match(d['xl/workbook.xml'], /<sheet name="Inventar"/);
-  assert.match(d['xl/styles.xml'], /numFmtId="164" formatCode="dd\\\.mm\\\.yyyy\\\."/);
+  assert.match(d['xl/styles.xml'], /numFmtId="164" formatCode="d\\\.m\\\.yyyy\\\."/);
 });
 
 test('tekst iz podataka ostaje tekst: znakovi <, & i navodnici te hrvatska slova', () => {

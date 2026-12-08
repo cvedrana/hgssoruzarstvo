@@ -217,8 +217,20 @@ function spremiPregledGrupe(gid){
 /* ---------- zadužnica u pripremi ---------- */
 const KOS_K = "oruzarstvo_zaduznica_v1";
 let KOS_F = {};
-function kosSpremi(){ try{ sessionStorage.setItem(KOS_K, JSON.stringify(KOS)); }catch(e){} }
-function kosUcitaj(){ try{ const a = JSON.parse(sessionStorage.getItem(KOS_K) || "[]"); KOS = Array.isArray(a) ? a : []; }catch(e){ KOS = []; } }
+/* Zadužnica u pripremi čuva se na kartici preglednika, uz to čija je: drugi korisnik na istom uređaju je ne nasljeđuje. */
+let KOS_ZA = "";
+function kosSpremi(){ try{ sessionStorage.setItem(KOS_K, JSON.stringify({za: JA ? JA.id : KOS_ZA, a: KOS})); }catch(e){} }
+function kosUcitaj(){
+  try{ const s = JSON.parse(sessionStorage.getItem(KOS_K) || "[]");
+    KOS = Array.isArray(s) ? s : Array.isArray(s.a) ? s.a : []; KOS_ZA = Array.isArray(s) ? "" : String(s.za || ""); }
+  catch(e){ KOS = []; KOS_ZA = ""; }
+}
+/* Pri svakoj prijavi: ako je prijavljen netko drugi nego onaj čija je zadužnica i odabir, oni se brišu. */
+function kosZaKorisnika(){
+  if(!JA) return;
+  if(KOS_ZA && KOS_ZA !== JA.id){ KOS = []; KOS_F = {}; ocistiOdabir(); }
+  KOS_ZA = JA.id; kosSpremi();
+}
 function kosDodaj(ids){ ids.forEach(id => { if(!KOS.includes(id)) KOS.push(id); }); kosSpremi(); }
 function kosMakni(ids){ KOS = KOS.filter(x => !ids.includes(x)); kosSpremi(); }
 function kosTraka(){

@@ -25,7 +25,10 @@ function xlsxList(stupci, redovi){
     if(v == null || v === "") return "";
     if(t === "d" || t === "dt"){ const x = xlsxDatum(v, t === "dt"); if(x != null) return `<c r="${ref}" s="${stil[t]}"><v>${x}</v></c>`; }
     if(t === "n" || t === "e"){ const x = typeof v === "number" ? v : Number(String(v).replace(",", ".")); if(isFinite(x)) return `<c r="${ref}" s="${stil[t]}"><v>${x}</v></c>`; }
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    let s = String(v);
+    if(s.length > 32767){ s = s.slice(0, 32767); if(/[\uD800-\uDBFF]$/.test(s)) s = s.slice(0, -1); }   // Excel: najviše 32 767 znakova
+    s = s.replace(/_x([0-9A-Fa-f]{4})_/g, "_x005F_x$1_");   // Excel bi "_x0020_" pročitao kao razmak
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(s)}</t></is></c>`;
   };
   const glava = `<row r="1">${stupci.map((st, k) => `<c r="${xlsxStupac(k)}1" t="inlineStr" s="1"><is><t>${xmlEsc(st.n)}</t></is></c>`).join("")}</row>`;
   const tijelo = redovi.map((r, i) => `<row r="${i + 2}">${stupci.map((st, k) => celija(r[k], st, xlsxStupac(k) + (i + 2))).join("")}</row>`).join("");
@@ -39,7 +42,7 @@ function xlsxList(stupci, redovi){
 }
 const XLSX_STILOVI = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy\\."/><numFmt numFmtId="165" formatCode="dd\\.mm\\.yyyy\\.\\ hh:mm"/><numFmt numFmtId="166" formatCode="#,##0.00\\ &quot;€&quot;"/></numFmts>
+<numFmts count="3"><numFmt numFmtId="164" formatCode="d\\.m\\.yyyy\\."/><numFmt numFmtId="165" formatCode="d\\.m\\.yyyy\\.\\ hh:mm"/><numFmt numFmtId="166" formatCode="#,##0.00\\ &quot;€&quot;"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>

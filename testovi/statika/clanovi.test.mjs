@@ -38,20 +38,54 @@ test('greške pri promjeni lozinke stižu na hrvatskom', async () => {
     [{ status: 400, tijelo: { code: 400, error_code: 'reauthentication_needed', msg: 'Password update requires reauthentication' } }, /odjavi se i ponovno prijavi/, 400],
     [{ status: 403, tijelo: { code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' } }, /Prijava je istekla/, 401],
     [{ status: 429, tijelo: { code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' } }, /Previše pokušaja/, 429],
+    [{ status: 500, tijelo: { code: 500, msg: 'Unable to check password against HIBP' } }, /trenutno ne radi/, 502],
   ];
   for (const [korisnik, poruka, status] of slucajevi) {
-    await assert.rejects(obradi(zahtjev(), okolina({ korisnik }).env), (e) => poruka.test(e.message) && e.status === status, korisnik.tijelo.error_code);
+    await assert.rejects(obradi(zahtjev(), okolina({ korisnik }).env), (e) => poruka.test(e.message) && e.status === status, korisnik.tijelo.error_code || String(korisnik.status));
   }
+  // dvostruka provjera (MFA) nije istek prijave: ne smije voditi na zaslon za prijavu
+  await assert.rejects(obradi(zahtjev(), okolina({ korisnik: { status: 401, tijelo: { code: 401, error_code: 'insufficient_aal', msg: 'AAL2 required' } } }).env),
+    (e) => !/Prijava je istekla/.test(e.message));
 });
 
 test('ako se oznaka ne zapiše ni u drugom pokušaju, poruka kaže da je lozinka ipak promijenjena', async () => {
-  const o = okolina({ brisanje: [500, 500] });
+  const o = okolina({ brisanje: [500, 500] }); o.env.pauza = 0;
   await assert.rejects(obradi(zahtjev(), o.env), /Lozinka je promijenjena/);
   assert.equal(o.pozivi.filter((p) => p === '/rest/v1/rpc/lozinka_promijenjena').length, 2);
-  await obradi(zahtjev(), okolina({ brisanje: [500, 204] }).env);   // drugi pokušaj uspije: nema greške
+  const o2 = okolina({ brisanje: [500, 204] }); o2.env.pauza = 0;
+  await obradi(zahtjev(), o2.env);   // drugi pokušaj uspije: nema greške
 });
 
 test('lozinka mora biti tekst od barem 10 znakova', async () => {
   await assert.rejects(obradi(zahtjev({}), okolina().env), /najmanje 10 znakova/);
   await assert.rejects(obradi(zahtjev('kratka'), okolina().env), /najmanje 10 znakova/);
+});
+
+// Oružar koji sebi mijenja adresu e-pošte smije novoj adresi postaviti lozinku (novi račun, ne onaj s kojim je prijavljen),
+// a lozinku računa s kojim je sad prijavljen ne mijenja kroz obrazac člana.
+function okolinaClana(postojeci) {
+  const pozivi = [];
+  const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
+  const fetch = async (url, opc) => {
+    const u = new URL(url), put = u.pathname;
+    pozivi.push((opc.method || 'GET') + ' ' + put);
+    if (put === '/rest/v1/rpc/je_oruzar') return odg(200, true);
+    if (put === '/rest/v1/rpc/moj_profil') return odg(200, [{ id: 'c1', user_id: 'u1', uloga: 'oruzar' }]);
+    if (put === '/rest/v1/clanovi' && opc.method === 'GET') return odg(200, [{ id: 'c1', uloga: 'oruzar' }]);
+    if (put === '/rest/v1/rpc/korisnik_po_emailu') return odg(200, postojeci);
+    if (put === '/auth/v1/admin/users' && opc.method === 'POST') return odg(200, { id: 'u2' });
+    if (put === '/rest/v1/clanovi' && opc.method === 'PATCH') return odg(200, [{ id: 'c1' }]);
+    if (put.startsWith('/auth/v1/admin/users/')) return odg(200, {});
+    return odg(404, { message: 'nema ' + put });
+  };
+  return { pozivi, env: { BAZA: 'http://supabase.test', KLJUC: 'servisni-kljuc', fetch } };
+}
+const mojRed = (email, promijenjen) => ({ metoda: 'POST', zaglavlja: new Headers({ authorization: 'Bearer zeton', apikey: 'javni' }),
+  tijelo: { clan: { id: 'c1', ime: 'Ivo Oružar', email, uloga: 'oruzar', email_promijenjen: promijenjen }, lozinka: 'nova-adresa-lozinka' } });
+
+test('svojoj novoj adresi oružar smije postaviti lozinku, a lozinku sadašnjeg računa ne', async () => {
+  const o = okolinaClana(null);
+  assert.deepEqual(await obradi(mojRed('nova@test.hr', true), o.env), { id: 'c1' });
+  assert.ok(o.pozivi.includes('POST /auth/v1/admin/users'), 'za novu adresu otvara se račun s lozinkom');
+  await assert.rejects(obradi(mojRed('ivo@test.hr', false), okolinaClana('u1').env), /Promijeni lozinku/);
 });
