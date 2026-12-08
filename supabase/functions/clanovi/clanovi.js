@@ -14,6 +14,22 @@ export class Greska extends Error {
   constructor(poruka, status = 400) { super(poruka); this.status = status; }
 }
 
+/* Supabaseove (GoTrue) greške pri promjeni vlastite lozinke, na hrvatskom. */
+export function porukaLozinke(e) {
+  const k = e.kod || '', razlozi = (e.podaci && e.podaci.weak_password && e.podaci.weak_password.reasons) || [];
+  if (k === 'same_password') return new Greska('Nova lozinka mora biti drukčija od dosadašnje.');
+  if (k === 'weak_password' && razlozi.includes('pwned')) return new Greska('Ta se lozinka pojavila među procurjelim lozinkama. Odaberi drugu.');
+  if (k === 'weak_password' && razlozi.includes('characters')) return new Greska('Lozinka treba imati više vrsta znakova: mala i velika slova, brojke i znakove.');
+  if (k === 'weak_password') return new Greska('Lozinka je preslaba. Odaberi dulju ili manje uobičajenu.');
+  if (k === 'reauthentication_needed') return new Greska('Za promjenu lozinke odjavi se i ponovno prijavi.');
+  if (k === 'current_password_required') return new Greska('Supabase traži i dosadašnju lozinku. Javi oružaru da to isključi u postavkama prijave.');
+  if (e.izvorni === 429 || k === 'over_request_rate_limit') return new Greska('Previše pokušaja. Pokušaj ponovno za minutu.', 429);
+  if (e.izvorni === 401 || e.izvorni === 403 || ['session_not_found', 'bad_jwt', 'user_not_found', 'no_authorization'].includes(k)) {
+    return new Greska('Prijava je istekla. Prijavi se ponovno.', 401);   // aplikacija tada osvježi prijavu ili otvori zaslon za prijavu
+  }
+  return e;
+}
+
 /**
  * @param {{metoda: string, zaglavlja: Headers, tijelo: any}} zahtjev
  * @param {{BAZA: string, KLJUC: string, fetch?: typeof fetch}} okolina  KLJUC je servisni ključ
@@ -41,6 +57,7 @@ export async function obradi(zahtjev, okolina) {
       const p = j && (j.message || j.msg || j.error_description || j.error) || t.slice(0, 200) || ('Greška ' + r.status);
       const g = new Greska(String(p), r.status >= 500 ? 502 : 400);
       g.kod = j && (j.error_code || j.code) || '';
+      g.podaci = j; g.izvorni = r.status;
       throw g;
     }
     return j;
@@ -58,15 +75,16 @@ export async function obradi(zahtjev, okolina) {
     try {
       await poziv('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoPozivatelj);
     } catch (e) {
-      if (e.kod === 'same_password') throw new Greska('Nova lozinka mora biti drukčija od dosadašnje.');
-      if (e.kod === 'weak_password') throw new Greska('Lozinka je preslaba. Uzmi dulju ili manje uobičajenu.');
-      if (e.kod === 'reauthentication_needed') throw new Greska('Za promjenu lozinke odjavi se i ponovno prijavi.');
-      throw e;
+      throw porukaLozinke(e);
     }
-    try {
-      await poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
-    } catch {
-      throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Pri sljedećoj prijavi aplikacija će opet tražiti novu lozinku.', 502);
+    // oznaka se briše samo kad je postavljena; jedan ponovni pokušaj ako baza zakaže
+    if (ja.mora_promijeniti_lozinku) {
+      const obrisi = () => poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
+      try { await obrisi(); } catch {
+        try { await obrisi(); } catch {
+          throw new Greska('Lozinka je promijenjena. Ako aplikacija opet traži novu lozinku, odjavi se i prijavi novom.', 502);
+        }
+      }
     }
     return { id: ja.id };
   }
@@ -90,6 +108,8 @@ export async function obradi(zahtjev, okolina) {
   if (lozinka && cilj && cilj.uloga !== 'clan' && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
     throw new Greska('Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.', 403);
   }
+  // Svoju lozinku svatko mijenja u izborniku (korak 0, svojom prijavom), ne kroz obrazac člana i Admin API.
+  if (lozinka && ja && cilj && ja.id === cilj.id) throw new Greska('Svoju lozinku promijeni u izborniku: Promijeni lozinku.');
 
   // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),
   //    a i postojeći kad mu se mijenja adresa, da se novom može prijaviti.

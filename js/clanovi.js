@@ -51,9 +51,10 @@ function clanForm(id){
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt">
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
-      <div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Pri prvoj prijavi postavit će svoju.
-          Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>
+      ${c && JA && c.id === JA.id ? `<div class="f full"><div class="hint">Svoju lozinku mijenjaš u izborniku: Promijeni lozinku.</div></div>`
+        : `<div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Pri sljedećoj prijavi postavit će svoju.
+          Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>`}
     </div>
     <div class="acts">
       <button class="btn" onclick="spremiClana(${c ? js(c.id) : "null"})">Spremi</button>

@@ -49,6 +49,13 @@
   - U svijetlom izgledu sitni tekst, oznake stanja (trokutići, točke na karti i u povijesti pregleda) i obrub fokusa tamniji su, da se vide na suncu.
   - Izbor izgleda stane i na uski mobitel, a izbornik pri izboru više ne skače na vrh.
   - Na iPhoneu s početnog zaslona sat i baterija vide se i u svijetlom izgledu.
+- Promjena lozinke, drugi krug ispravaka nakon neovisnog pregleda:
+  - Nakon odjave sljedeći član više ne vidi obrazac prethodnog, ni njegovu adresu ni upisanu lozinku.
+  - Promjena lozinke u izborniku ima svoja polja, pa ne smeta obrascu za prvu lozinku.
+  - Istekla prijava više ne daje englesku poruku, nego vodi na prijavu. Preslaba, procurjela ili prečesto mijenjana lozinka imaju jasnu poruku na hrvatskom.
+  - Dvostruki Enter ili dodir ne šalju lozinku dvaput. Traka zadužnice skrivena je dok je otvoren obrazac za prvu lozinku.
+  - Oznaka početne lozinke briše se samo kad je postavljena, a ako baza zakaže, pokušava se još jednom.
+  - Svoju lozinku oružar mijenja u izborniku, ne u obrascu člana. Tako ga promjena ne odjavljuje i ne prihvaća dosadašnju lozinku.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

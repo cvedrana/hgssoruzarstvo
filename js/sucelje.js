@@ -79,6 +79,7 @@ function prikaziPostavljanje(){
 let PRIJAVA_EMAIL = "";
 function prikaziPrijavu(poruka, uspjeh, email){
   PRIJAVA_EMAIL = "";
+  const v = el("view"); if(v) v.innerHTML = "";   // ništa od prethodnog korisnika ne ostaje u prikazu
   zaslon(`<form class="prijava-box" onsubmit="prijaviSe(event)">${logo}
       <p>Upiši e-poštu s kojom si na popisu članova i svoju lozinku.</p>
       ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
@@ -156,38 +157,46 @@ async function odjavaSad(){
 }
 function lozinkaForm(){
   list(`${glava("", "Promjena lozinke")}
-    <div class="sheet-b">
+    <form class="sheet-b" onsubmit="event.preventDefault();spremiLozinku('m')">
       <div class="note">Lozinkom se prijavljuješ na bilo kojem uređaju, bez čekanja poruke e-pošte.</div>
       <div class="frm">
-        <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
-          <div class="hint">Najmanje 10 znakova.</div></div>
-        <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
+        <input type="email" autocomplete="username" value="${esc(JA ? JA.email : "")}" hidden>
+        <div class="f full"><label for="m_loz1">Nova lozinka</label><input type="password" id="m_loz1" autocomplete="new-password">
+          <div class="hint">Najmanje 10 znakova, drukčija od dosadašnje.</div></div>
+        <div class="f full"><label for="m_loz2">Ponovi lozinku</label><input type="password" id="m_loz2" autocomplete="new-password"></div>
       </div>
       <div class="acts">
-        <button class="btn" onclick="spremiLozinku()">Spremi lozinku</button>
-        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
-    </div>`);
+        <button class="btn" type="submit">Spremi lozinku</button>
+        <button class="btn alt" type="button" onclick="closeSheet()">Odustani</button></div>
+    </form>`);
 }
 /* Lozinka se mijenja kroz Edge Function clanovi: ona briše i oznaku da je lozinka početna. */
-async function spremiLozinku(){
-  const a = el("n_loz1").value, b = el("n_loz2").value;
+/* p = "n" (prva prijava) ili "m" (izbornik). Dok se sprema, drugi Enter ili dodir ne šalje ponovno. */
+let LOZ_TECE = false;
+async function spremiLozinku(p){
+  if(LOZ_TECE) return;
+  const a = el(p + "_loz1").value, b = el(p + "_loz2").value;
   if(a.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
   if(a !== b){ toast("Lozinke nisu jednake.", "warn"); return; }
+  const gumb = el(p + "_loz1").form && el(p + "_loz1").form.querySelector("button[type=submit]");
+  LOZ_TECE = true; if(gumb) gumb.disabled = true;
   try{
     await funkcija("clanovi", {akcija: "moja_lozinka", lozinka: a});
     const prva = !!(JA && JA.mora_promijeniti_lozinku);
     if(JA) JA.mora_promijeniti_lozinku = false;
-    closeSheet(); toast("Lozinka je spremljena.", "ok");
+    if(p === "m") closeSheet();
+    toast("Lozinka je spremljena.", "ok");
     if(prva){ render(); otvoriCekano(); }
   }catch(e){ greska(e); }
+  finally{ LOZ_TECE = false; if(gumb) gumb.disabled = false; }
 }
 /* Prva prijava s početnom lozinkom: prije svega ostalog član postavlja svoju. */
 function vPrvaLozinka(){
-  return `<form class="card prva-lozinka" onsubmit="event.preventDefault();spremiLozinku()">
+  return `<form class="card prva-lozinka" data-za="${esc(JA.id)}" onsubmit="event.preventDefault();spremiLozinku('n')">
     <h2>Postavi svoju lozinku</h2>
     <p class="sub">Početna lozinka služi samo za prvu prijavu. Sad postavi svoju, koju znaš samo ti.</p>
     <div class="frm">
-      <div class="f full"><label for="n_email">Račun</label><input type="email" id="n_email" autocomplete="username" value="${esc(JA.email || "")}" readonly></div>
+      <div class="f full"><label for="n_email">E-pošta</label><input type="email" id="n_email" autocomplete="username" value="${esc(JA.email || "")}" readonly></div>
       <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
         <div class="hint">Najmanje 10 znakova, drukčija od početne.</div></div>
       <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
@@ -267,7 +276,7 @@ function render(){
   osvjeziDan();
   document.body.classList.toggle("prva-loz", prvaLozinka());
   if(prvaLozinka()){
-    if(el("n_loz1")) return;   // obrazac je već prikazan: osvježavanje ne briše upisano
+    if(document.querySelector(`#view .prva-lozinka[data-za="${CSS.escape(String(JA.id))}"]`)) return;   // već prikazan istom članu: osvježavanje ne briše upisano
     closeSheet();
     el("nav").innerHTML = ""; el("tabbar").innerHTML = ""; el("probni").innerHTML = "";
     el("view").innerHTML = vPrvaLozinka();

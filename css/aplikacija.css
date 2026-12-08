@@ -87,7 +87,7 @@ header p{margin:2px 0 0;font-size:12px;color:var(--head-muted)}
 .hscan svg{width:15px;height:15px;flex:0 0 auto}
 .hmeni{display:none}
 /* prva prijava s početnom lozinkom: samo obrazac za novu lozinku, bez izbornika i skeniranja */
-body.prva-loz .hbtns, body.prva-loz .hmeni, body.prva-loz .tabbar, body.prva-loz #tabbar{display:none !important}
+body.prva-loz .hbtns, body.prva-loz .hmeni, body.prva-loz .tabbar, body.prva-loz #tabbar, body.prva-loz #kos{display:none !important}
 
 /* izbor izgleda u izborniku */
 .vise .izgled{display:flex;flex-direction:column;gap:8px;padding:10px 4px 6px}

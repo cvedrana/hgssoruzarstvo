@@ -4,7 +4,7 @@
 /* ---------- pokretanje ---------- */
 document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
 document.addEventListener("visibilitychange", () => {
-  if(!document.hidden && JA && !prvaLozinka() && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
+  if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
     osvjezi().catch(() => {});
 });
 // veza se vratila: svježi podaci umjesto spremljenih
