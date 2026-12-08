@@ -3,11 +3,17 @@
 
 /* ---------- pomoćno za sučelje ---------- */
 let TOAST_HR = null;
-function toast(tekst, vrsta, trajanje){
+/* Poruka na dnu; radnja = {t: "Vrati", f: funkcija} dodaje gumb (npr. za poništavanje). */
+function toast(tekst, vrsta, trajanje, radnja){
   if(!TOAST_HR){ TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti"; document.body.appendChild(TOAST_HR); }
   const e = document.createElement("div");
-  e.className = "toast" + (vrsta ? " t-" + vrsta : "");
-  e.textContent = tekst;
+  e.className = "toast" + (vrsta ? " t-" + vrsta : "") + (radnja ? " s-radnjom" : "");
+  const t = document.createElement("span"); t.textContent = tekst; e.appendChild(t);
+  if(radnja){
+    const b = document.createElement("button"); b.type = "button"; b.textContent = radnja.t;
+    b.onclick = () => { e.remove(); radnja.f(); };
+    e.appendChild(b);
+  }
   TOAST_HR.appendChild(e);
   setTimeout(() => e.remove(), trajanje || (vrsta === "bad" ? 7000 : 4200));
 }

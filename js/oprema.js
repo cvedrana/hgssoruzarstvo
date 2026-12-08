@@ -260,8 +260,9 @@ function otvoriZaduznicu(){
             <span class="red-s">${esc((g.n === 1 ? g.i.id + " · " : "") + gdjeTekst(g.i, 1))}</span></span>
           <div class="step"><button onclick="kosKorak(${js(gid)},-1)" aria-label="Jedan manje">&minus;</button><b>${g.n}</b><button onclick="kosKorak(${js(gid)},1)" ${jos ? "" : "disabled"} aria-label="Jedan više">+</button></div></div>`; }).join("")}</div>
       <div class="frm">
-        ${or ? `<div class="f"><label for="k_clan">Kome</label><select id="k_clan">
-          ${CL.filter(c => c.aktivan).map(c => `<option value="${esc(c.id)}" ${(KOS_F.clan || (JA && JA.id)) === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
+        ${or ? `<div class="f"><label for="k_clan">Kome</label><select id="k_clan" onchange="kosGumb()">
+          <option value="">Odaberi člana…</option>
+          ${CL.filter(c => c.aktivan).map(c => `<option value="${esc(c.id)}" ${KOS_F.clan === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
         <div class="f"><label for="k_vrsta">Vrsta zaduženja</label><select id="k_vrsta" onchange="el('k_rokf').style.display=this.value==='trajno'?'none':''">
           <option value="rok">S rokom povrata</option><option value="trajno" ${trajno ? "selected" : ""}>Trajno, osobna oprema</option></select></div>` : ""}
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
@@ -272,10 +273,24 @@ function otvoriZaduznicu(){
       </div>
       ${or ? "" : `<p class="hint">Zadužnica ide oružaru. Opremu preuzimaš kad je odobri.</p>`}
       <div class="acts">
-        <button class="btn" onclick="posaljiZaduznicu()">${or ? "Izdaj" : "Pošalji oružaru"} · ${komada(it.length - nedost.length)}</button>
+        <button class="btn" id="k_izdaj" data-n="${it.length - nedost.length}" onclick="posaljiZaduznicu()"></button>
         <button class="btn alt" onclick="kosPolja();closeSheet()">Dodaj još</button>
-        <button class="btn alt" onclick="KOS=[];KOS_F={};kosSpremi();closeSheet();render()">Isprazni</button></div>
+        <button class="btn alt" onclick="kosIsprazni()">Isprazni</button></div>
     </div>`);
+  kosGumb();
+}
+/* Gumb ponavlja što se radi i kome: "Izdaj · 4 komada · Ana Perić". */
+function kosGumb(){
+  const b = el("k_izdaj"); if(!b) return;
+  const c = el("k_clan") ? CL.find(x => x.id === val("k_clan")) : null;
+  b.textContent = (jeOruzar() ? "Izdaj" : "Pošalji oružaru") + " · " + komada(Number(b.dataset.n) || 0) + (c ? " · " + c.ime : "");
+}
+/* Isprazni se može vratiti: poruka ima gumb Vrati. */
+function kosIsprazni(){
+  const staro = {kos: KOS.slice(), f: Object.assign({}, KOS_F)};
+  kosPolja(); staro.f = Object.assign({}, KOS_F);
+  KOS = []; KOS_F = {}; kosSpremi(); closeSheet(); render();
+  toast("Zadužnica je ispražnjena.", "", 7000, {t: "Vrati", f: () => { KOS = staro.kos; KOS_F = staro.f; kosSpremi(); render(); otvoriZaduznicu(); }});
 }
 async function posaljiZaduznicu(){
   const or = jeOruzar(), ids = KOS.filter(id => { const i = byId(id); return i && !zapreka(i); });
@@ -285,7 +300,7 @@ async function posaljiZaduznicu(){
   const gotovo = () => { KOS = []; KOS_F = {}; kosSpremi(); };
   if(or){
     const clan = val("k_clan"), c = CL.find(x => x.id === clan);
-    if(!clan){ toast("Odaberi člana.", "warn"); return; }
+    if(!clan){ toast("Odaberi kome se izdaje.", "warn"); el("k_clan").focus(); return; }
     return radnja(async () => { await rpc("zaduzi_vise", {p_oprema: ids, p_clan: clan, p_rok: trajno ? null : rok, p_svrha: svrha, p_trajno: trajno}); gotovo(); },
       komada(ids.length) + ": zaduženo na " + (c ? c.ime : "člana") + (trajno ? ", trajno." : ", rok " + fmt(rok) + "."));
   }

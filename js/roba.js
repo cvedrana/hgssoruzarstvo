@@ -136,17 +136,24 @@ function izdajRobuForm(clanId, artId, vel, zahId){
   const a0 = artOd(artId) || arts[0], clanovi = CL.filter(c => c.aktivan);
   list(`${glava("Roba", "Izdaj robu")}
     <div class="sheet-b"><div class="frm">
-      <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog()">
+      <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog();robaGumb()">
+        <option value="">Odaberi člana…</option>
         ${clanovi.map(c => `<option value="${esc(c.id)}" ${c.id === clanId ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
       <div class="f full"><label for="r_art">Artikl</label><select id="r_art" onchange="robaVelPrijedlog()">
         ${arts.map(a => `<option value="${Number(a.id)}" ${a.id === a0.id ? "selected" : ""}>${esc(a.n)}</option>`).join("")}</select></div>
       <div class="f"><label for="r_vel">Veličina</label><select id="r_vel"></select></div>
-      <div class="f"><label for="r_kol">Količina</label><input type="number" id="r_kol" value="1" min="1" max="20" inputmode="numeric"></div>
+      <div class="f"><label for="r_kol">Količina</label><input type="number" id="r_kol" value="1" min="1" max="20" inputmode="numeric" oninput="robaGumb()"></div>
       <div class="f full"><label for="r_nap">Napomena</label><input type="text" id="r_nap" placeholder="npr. zamjena za poderanu"></div>
     </div>
-    <div class="acts"><button class="btn" onclick="spremiIzdavanje(${zahId ? Number(zahId) : "null"})">Izdaj</button>
+    <div class="acts"><button class="btn" id="r_izdaj" onclick="spremiIzdavanje(${zahId ? Number(zahId) : "null"})">Izdaj</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
-  robaVelPrijedlog(vel);
+  robaVelPrijedlog(vel); robaGumb();
+}
+/* Gumb ponavlja izbor: "Izdaj · 1 komad · Ana Perić". */
+function robaGumb(){
+  const b = el("r_izdaj"); if(!b) return;
+  const c = CL.find(x => x.id === val("r_clan")), kol = Math.round(Number(val("r_kol")) || 0);
+  b.textContent = "Izdaj" + (kol > 0 ? " · " + komada(kol) : "") + (c ? " · " + c.ime : "");
 }
 /* Popis veličina s brojem na skladištu; unaprijed je odabrana tražena ili članova veličina. */
 function robaVelPrijedlog(vel){
@@ -158,7 +165,8 @@ function robaVelPrijedlog(vel){
 }
 function spremiIzdavanje(zahId){
   const a = artOd(val("r_art")), v = val("r_vel"), c = val("r_clan"), kol = Math.round(Number(val("r_kol")) || 0);
-  if(!a || !v || !c){ toast("Odaberi člana, artikl i veličinu.", "warn"); return; }
+  if(!c){ toast("Odaberi kome se izdaje.", "warn"); el("r_clan").focus(); return; }
+  if(!a || !v){ toast("Odaberi artikl i veličinu.", "warn"); return; }
   if(kol < 1){ toast("Količina mora biti barem 1.", "warn"); return; }
   if(zalihaOd(a.id, v) < kol){ toast("Na skladištu nema dovoljno veličine " + velNaziv(v) + ". Upiši primku ili odaberi drugu veličinu.", "warn"); return; }
   return radnja(() => rpc("izdaj_robu", {p_clan: c, p_artikl: a.id, p_velicina: v, p_kolicina: kol, p_napomena: val("r_nap"), p_zahtjev: zahId}),

@@ -83,6 +83,10 @@
   - „Odluči“ otvara cijeli zahtjev: količinu, cijenu po komadu i ukupno, zašto se traži, poveznicu na proizvod i tko ga je poslao.
   - Gumb ponavlja što se odobrava („Odobri · 3 komada · 540 €“). Uz odluku se može napisati poruka oružaru.
   - Zahtjevi koji čekaju pročelnika prvi su na njegovoj Početnoj. „Kreni od prvog“ ih otvara redom kako su poslani, jedan za drugim.
+- Bez unaprijed odabranih osoba:
+  - „Kome“ na zadužnici i „Član“ kod izdavanja robe počinju s „Odaberi člana…“. Prije je bio odabran oružar, odnosno prvi član na popisu, pa se lako izdalo krivoj osobi.
+  - Gumb ponavlja izbor: „Izdaj · 4 komada · Ana Perić“.
+  - „Isprazni“ na zadužnici može se vratiti: poruka ima gumb „Vrati“, koji vraća i komade i odabranog člana.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
