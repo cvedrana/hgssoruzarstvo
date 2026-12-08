@@ -177,22 +177,29 @@ async function spremiLozinku(){
     await funkcija("clanovi", {akcija: "moja_lozinka", lozinka: a});
     const prva = !!(JA && JA.mora_promijeniti_lozinku);
     if(JA) JA.mora_promijeniti_lozinku = false;
-    closeSheet(); if(prva) render(); toast("Lozinka je spremljena.", "ok");
+    closeSheet(); toast("Lozinka je spremljena.", "ok");
+    if(prva){ render(); otvoriCekano(); }
   }catch(e){ greska(e); }
 }
 /* Prva prijava s početnom lozinkom: prije svega ostalog član postavlja svoju. */
 function vPrvaLozinka(){
-  return `<div class="card prva-lozinka">
+  return `<form class="card prva-lozinka" onsubmit="event.preventDefault();spremiLozinku()">
     <h2>Postavi svoju lozinku</h2>
     <p class="sub">Početna lozinka služi samo za prvu prijavu. Sad postavi svoju, koju znaš samo ti.</p>
     <div class="frm">
+      <div class="f full"><label for="n_email">Račun</label><input type="email" id="n_email" autocomplete="username" value="${esc(JA.email || "")}" readonly></div>
       <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
-        <div class="hint">Najmanje 10 znakova.</div></div>
+        <div class="hint">Najmanje 10 znakova, drukčija od početne.</div></div>
       <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
     </div>
-    <div class="acts" style="margin-top:12px"><button class="btn" onclick="spremiLozinku()">Spremi lozinku</button>
-      <button class="btn alt" onclick="odjava()">Odjava</button></div>
-  </div>`;
+    <div class="acts" style="margin-top:12px"><button class="btn" type="submit">Spremi lozinku</button>
+      <button class="btn alt" type="button" onclick="odjava()">Odjava</button></div>
+  </form>`;
+}
+/* Odredište iz QR naljepnice ili poveznice čeka dok član ne postavi svoju lozinku. */
+function otvoriCekano(){
+  let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
+  otvoriOdrediste(ceka);
 }
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
@@ -249,17 +256,23 @@ function pokaziAplikaciju(){
   el("app").style.display = "block";
   render();
   obavPokreni();
-  let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
-  otvoriOdrediste(ceka);
+  if(!prvaLozinka()) otvoriCekano();
 }
 
 /* ---------- okvir ---------- */
 let TABS = [];
+/* Prva prijava s početnom lozinkom: dok član ne postavi svoju, aplikacija prikazuje samo taj obrazac. */
+const prvaLozinka = () => !!(JA && JA.mora_promijeniti_lozinku && !BEZ_VEZE);
 function render(){
   osvjeziDan();
-  if(JA && JA.mora_promijeniti_lozinku && !BEZ_VEZE){
+  document.body.classList.toggle("prva-loz", prvaLozinka());
+  if(prvaLozinka()){
+    if(el("n_loz1")) return;   // obrazac je već prikazan: osvježavanje ne briše upisano
+    closeSheet();
     el("nav").innerHTML = ""; el("tabbar").innerHTML = ""; el("probni").innerHTML = "";
-    el("view").innerHTML = vPrvaLozinka(); return;
+    el("view").innerHTML = vPrvaLozinka();
+    const p = el("n_loz1"); if(p) p.focus();
+    return;
   }
   const or = jeOruzar();
   const zahZ = poZaduznici(zahtjevi()), kas = kasne();

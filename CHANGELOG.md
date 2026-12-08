@@ -34,6 +34,12 @@
   - Povrat „za rashod“ i ručna karantena upisuju razlog.
   - Razlog karantene stiže s podacima o opremi, pa se prijave više ne učitavaju zasebno.
   - Glavni gumb na kartici odgovara stanju: Upiši pregled, Pregledaj sadržaj ili Vrati u uporabu.
+- Promjena lozinke, ispravci nakon neovisnog pregleda:
+  - Početna lozinka više ne prolazi kao nova.
+  - Promjena lozinke više ne odjavljuje člana nakon sat vremena: funkcija `clanovi` lozinku mijenja članovom prijavom, a ne Admin API-jem.
+  - Oznaku početne lozinke ne može obrisati ni oružar ni pročelnik, nego samo baza nakon stvarne promjene.
+  - Obrazac za prvu lozinku je pravi obrazac: Enter sprema, upravitelj lozinki ga prepoznaje, a osvježavanje ne briše upisano. Dok je otvoren, nema izbornika ni skeniranja, a poveznica iz QR naljepnice čeka dok se lozinka ne spremi.
+  - Oznaka se uvijek čita iz baze, pa se obrazac ne vraća nakon rada bez signala.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

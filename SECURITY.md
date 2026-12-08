@@ -84,7 +84,8 @@ Kratak pregled, da se lakše procijeni je li nešto propust:
 - **Stranica je statična.** GitHub Pages poslužuje samo HTML, CSS i JavaScript. Aplikacija nema vlastiti poslužitelj ni vanjske biblioteke.
 - **Pravila provodi baza.** Svaka tablica ima RLS. Prava su dodijeljena izrijekom, a Supabaseova zadana prava su oduzeta. Radnje koje mijenjaju više stvari (odobravanje, povrat, pregled, unos) su funkcije u bazi koje prvo provjere tko ih poziva.
 - **Podatke vidi samo aktivni član s popisa članova.** Isključen član odmah gubi pristup. Uloge su član, oružar i pročelnik.
-- **Članove i račune za prijavu dodaje oružar**, kroz Edge Function `clanovi`. Funkcija prvo provjeri je li pozivatelj oružar.
+- **Članove i račune za prijavu dodaje oružar**, kroz Edge Function `clanovi`. Funkcija prvo provjeri je li pozivatelj oružar. Član kroz nju mijenja samo svoju lozinku, i to svojom prijavom.
+- **Početna lozinka** koju postavi oružar vrijedi samo za prvu prijavu. Član tada mora postaviti svoju, drukčiju od početne. Oznaku da je lozinka još početna briše samo baza, nakon stvarne promjene lozinke.
 - **Fotografije uz zadužnice** su u privatnoj mapi u Supabase Storageu. Vide ih samo član koji ih je priložio te oružar i pročelnik. Slika se otvara poveznicom koja vrijedi jedan sat.
 - **Obavijesti na mobitel** šalje Edge Function `obavijesti`. Poziva je samo baza, s tajnom koja nije u repozitoriju. Privatni VAPID ključ je samo u tajnama te funkcije.
 - **Content-Security-Policy** u `index.html` dopušta skripte i stil samo s ove stranice, a mrežne pozive samo prema Supabaseu.

@@ -62,4 +62,19 @@ select t.greska($$ select public.lozinka_promijenjena(public.ja()) $$, 'permissi
 update public.clanovi set mora_promijeniti_lozinku = false where id = public.ja();   -- pravila pristupa to tiho odbiju
 reset role;
 select t.ok((select mora_promijeniti_lozinku from public.clanovi where email = 'clan@test.hr'), 'član ne mijenja oznaku izravno u bazi');
+select set_config('request.jwt.claims', '{}', true);
+update public.clanovi set mora_promijeniti_lozinku = true where email = 'oruzar@test.hr';
+-- Ni oružar ni pročelnik ne brišu oznaku izravno, ni svoju ni tuđu; to radi samo servisna funkcija nakon promjene lozinke.
+select t.kao('oruzar@test.hr');
+select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = false where email = 'oruzar@test.hr' $$,
+  'tek kad član postavi svoju lozinku', 'oružar ne briše svoju oznaku početne lozinke');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+select t.kao('procelnik@test.hr');
+select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr' $$,
+  'tek kad član postavi svoju lozinku', 'ni pročelnik ne briše tuđu oznaku izravno');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+select public.lozinka_promijenjena((select id from public.clanovi where email = 'oruzar@test.hr'));
+select t.ok((select not mora_promijeniti_lozinku from public.clanovi where email = 'oruzar@test.hr'), 'servisna funkcija briše oznaku nakon promjene lozinke');
 update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr';

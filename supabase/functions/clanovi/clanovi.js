@@ -39,20 +39,35 @@ export async function obradi(zahtjev, okolina) {
     let j = null; try { j = t ? JSON.parse(t) : null; } catch { j = null; }
     if (!r.ok) {
       const p = j && (j.message || j.msg || j.error_description || j.error) || t.slice(0, 200) || ('Greška ' + r.status);
-      throw new Greska(String(p), r.status >= 500 ? 502 : 400);
+      const g = new Greska(String(p), r.status >= 500 ? 502 : 400);
+      g.kod = j && (j.error_code || j.code) || '';
+      throw g;
     }
     return j;
   }
 
   // 0. Član mijenja svoju lozinku. Oznaka "mora promijeniti lozinku" briše se tek kad je lozinka stvarno promijenjena.
+  //    Lozinka se mijenja članovim žetonom, kao da je mijenja sam: Supabase tada odbija dosadašnju lozinku
+  //    i ne odjavljuje ovu prijavu. Admin API bi prihvatio i početnu lozinku i odjavio člana sa svih uređaja.
   if ((zahtjev.tijelo || {}).akcija === 'moja_lozinka') {
-    const nova = String(zahtjev.tijelo.lozinka || '');
-    if (nova.length < NAJMANJE) throw new Greska(`Lozinka mora imati najmanje ${NAJMANJE} znakova.`);
+    const nova = zahtjev.tijelo.lozinka;
+    if (typeof nova !== 'string' || nova.length < NAJMANJE) throw new Greska(`Lozinka mora imati najmanje ${NAJMANJE} znakova.`);
     if (new TextEncoder().encode(nova).length > NAJVISE_BAJTOVA) throw new Greska('Lozinka je preduga.');
     const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0];
     if (!ja || !ja.user_id) throw new Greska('Nisi na popisu članova.', 403);
-    await poziv('/auth/v1/admin/users/' + ja.user_id, { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoServis);
-    await poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
+    try {
+      await poziv('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoPozivatelj);
+    } catch (e) {
+      if (e.kod === 'same_password') throw new Greska('Nova lozinka mora biti drukčija od dosadašnje.');
+      if (e.kod === 'weak_password') throw new Greska('Lozinka je preslaba. Uzmi dulju ili manje uobičajenu.');
+      if (e.kod === 'reauthentication_needed') throw new Greska('Za promjenu lozinke odjavi se i ponovno prijavi.');
+      throw e;
+    }
+    try {
+      await poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
+    } catch {
+      throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Pri sljedećoj prijavi aplikacija će opet tražiti novu lozinku.', 502);
+    }
     return { id: ja.id };
   }
 
@@ -93,8 +108,9 @@ export async function obradi(zahtjev, okolina) {
 
   // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.
   const polja = { ime: String(c.ime).trim(), email, uloga: c.uloga || 'clan', aktivan: c.aktivan !== false, spol: c.spol || null };
-  // Lozinku koju oružar postavi drugome član pri prvoj prijavi zamjenjuje svojom.
-  if (lozinka) polja.mora_promijeniti_lozinku = !(ja && cilj && ja.id === cilj.id);
+  // Lozinku koju oružar postavi drugome član pri prvoj prijavi zamjenjuje svojom. Oznaku ovdje samo postavljamo;
+  // briše je baza tek nakon stvarne promjene lozinke (korak 0).
+  if (lozinka && !(ja && cilj && ja.id === cilj.id)) polja.mora_promijeniti_lozinku = true;
   if (korisnik) polja.user_id = korisnik;
   else if (c.id && c.email_promijenjen) polja.user_id = null;
   try {
