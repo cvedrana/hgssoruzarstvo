@@ -42,32 +42,45 @@ function izvList(naslov, podnaslov, tijelo){
 async function napraviIzvjestaj(){
   try{
     if(IZV.vrsta === "zaduzenja") await izvZaduzenja();
-    else if(IZV.vrsta === "inventar") izvInventar();
-    else izvVrijednost();
+    else{
+      // inventar i vrijednost računaju se iz podataka u aplikaciji, pa se prvo osvježe (bez veze ostaju spremljeni)
+      await ucitaj().catch(() => {});
+      if(IZV.vrsta === "inventar") izvInventar(); else izvVrijednost();
+    }
     render();
     const e = el("izv"); if(e) e.scrollIntoView({behavior: "smooth", block: "start"});
   }catch(e){ greska(e); }
 }
 
-/* Tko je što imao u razdoblju: zaduženja koja su počela prije kraja razdoblja i nisu vraćena prije njegova početka. */
+/* Na izvještaju piše od kada su podaci: danas, ili bez veze zadnji spremljeni na uređaju. */
+const izvStanje = () => BEZ_VEZE
+  ? "bez veze, podaci od " + new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit"})
+  : "stanje na dan " + fmt(iso(0));
+
+/* Tko je što imao u razdoblju: zaduženja koja su počela prije kraja razdoblja i nisu vraćena prije njegova početka.
+   Skupine su po članu (ne po imenu upisanom na zaduženju), s njegovim sadašnjim imenom. */
 async function izvZaduzenja(){
   const od = val("iz_od"), doDana = val("iz_do"), clan = val("iz_clan");
   if(!od || !doDana || !datumOk(od) || !datumOk(doDana)) throw new Error("Upiši oba datuma.");
   if(od > doDana) throw new Error("Datum Od mora biti prije datuma Do.");
   Object.assign(IZV, {od, do: doDana, clan});
-  const r = await sve("zaduzenja", "select=oprema_id,clan_id,clan_ime,status,od,rok,vrat,trajno,stanje_povrat&status=in.(AKTIVNO,VRACENO)"
-    + "&od=lte." + doDana + "&or=(vrat.is.null,vrat.gte." + od + ")&order=clan_ime,od,oprema_id" + (clan ? "&clan_id=eq." + encodeURIComponent(clan) : ""));
+  const r = await sve("zaduzenja", "select=id,oprema_id,clan_id,clan_ime,status,od,rok,vrat,trajno,stanje_povrat&status=in.(AKTIVNO,VRACENO)"
+    + "&od=lte." + doDana + "&or=(vrat.is.null,vrat.gte." + od + ")&order=od,oprema_id,id" + (clan ? "&clan_id=eq." + encodeURIComponent(clan) : ""));
   const poClanu = new Map();
-  r.forEach(z => { if(!poClanu.has(z.clan_ime)) poClanu.set(z.clan_ime, []); poClanu.get(z.clan_ime).push(z); });
+  r.forEach(z => {
+    if(!poClanu.has(z.clan_id)) poClanu.set(z.clan_id, {ime: (CL.find(c => c.id === z.clan_id) || {}).ime || z.clan_ime, a: []});
+    poClanu.get(z.clan_id).a.push(z);
+  });
+  const grupe = [...poClanu.values()].sort((x, y) => x.ime.localeCompare(y.ime, "hr"));
   const naziv = id => (byId(id) || {}).naziv || "";
-  const kodClana = r.filter(z => !z.vrat).length;
+  const kodClana = r.filter(z => !z.vrat || z.vrat > doDana).length;   // nije vraćeno do kraja razdoblja
   const tijelo = r.length ? `<table class="izv-t"><thead><tr><th>Oznaka</th><th>Naziv</th><th>Izdano</th><th>Rok</th><th>Vraćeno</th><th>Stanje</th></tr></thead><tbody>
-    ${[...poClanu.entries()].map(([ime, a]) => `<tr class="izv-sk"><td colspan="6">${esc(ime)} · ${komada(a.length)}</td></tr>
+    ${grupe.map(({ime, a}) => `<tr class="izv-sk"><td colspan="6">${esc(ime)} · ${komada(a.length)}</td></tr>
       ${a.map(z => `<tr><td class="mono">${esc(z.oprema_id)}</td><td>${esc(naziv(z.oprema_id))}</td><td>${fmt(z.od)}</td>
         <td>${z.trajno ? "trajno" : fmt(z.rok)}</td><td>${z.vrat ? fmt(z.vrat) : "kod člana"}</td>
         <td>${esc(z.stanje_povrat ? (NALAZ_NAZIV[z.stanje_povrat] || z.stanje_povrat) : "")}</td></tr>`).join("")}`).join("")}
     </tbody></table>
-    <p class="izv-zbroj">Ukupno: ${brojRijec(r.length, "zaduženje", "zaduženja", "zaduženja")}, ${brojRijec(poClanu.size, "član", "člana", "članova")}. Još kod članova: ${komada(kodClana)}.</p>`
+    <p class="izv-zbroj">Ukupno: ${brojRijec(r.length, "zaduženje", "zaduženja", "zaduženja")}, ${brojRijec(grupe.length, "član", "člana", "članova")}. Na kraju razdoblja kod članova: ${komada(kodClana)}.</p>`
     : `<p class="izv-zbroj">U ovom razdoblju nema zaduženja.</p>`;
   const tko = clan ? (CL.find(c => c.id === clan) || {}).ime : "";
   IZV.html = izvList("Zaduženja od " + fmt(od) + " do " + fmt(doDana), tko || "svi članovi", tijelo);
@@ -75,7 +88,8 @@ async function izvZaduzenja(){
 
 /* Sva oprema koja nije rashodovana, po zonama. */
 function izvInventar(){
-  const it = S.items.filter(i => i.status !== "RASHODOVANO").slice().sort((a, b) => (a.zona + a.id).localeCompare(b.zona + b.id, "hr"));
+  const red = z => { const k = ZONE.findIndex(x => x.id === z); return k < 0 ? ZONE.length : k; };   // zone redom kao na karti (Z0, Z1 ... Z10)
+  const it = S.items.filter(i => i.status !== "RASHODOVANO").slice().sort((a, b) => red(a.zona) - red(b.zona) || a.id.localeCompare(b.id, "hr"));
   const poZoni = new Map();
   it.forEach(i => { if(!poZoni.has(i.zona)) poZoni.set(i.zona, []); poZoni.get(i.zona).push(i); });
   const poStanju = {}; it.forEach(i => { const n = STATUS_NAZIV[i.status] || i.status; poStanju[n] = (poStanju[n] || 0) + 1; });
@@ -87,7 +101,7 @@ function izvInventar(){
     </tbody></table>
     <p class="izv-zbroj">Ukupno: ${komada(it.length)}. ${Object.entries(poStanju).map(([n, k]) => n + ": " + k).join(", ")}.</p>`
     : `<p class="izv-zbroj">Inventar je prazan.</p>`;
-  IZV.html = izvList("Inventar opreme", "stanje na dan " + fmt(iso(0)), tijelo);
+  IZV.html = izvList("Inventar opreme", izvStanje(), tijelo);
 }
 
 /* Nabavna i sadašnja vrijednost po kategorijama (ravnomjerni otpis, kao na kartici Vrijednost). */
@@ -102,5 +116,5 @@ function izvVrijednost(){
     </tbody><tfoot><tr><td>Ukupno</td><td class="num">${ziva.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td></tr></tfoot></table>
     <p class="izv-zbroj">Sadašnja vrijednost je procjena: ravnomjerni otpis kroz ${g} godina od datuma nabave, a bez njega od datuma proizvodnje.</p>`
     : `<p class="izv-zbroj">Još nema upisane opreme.</p>`;
-  IZV.html = izvList("Vrijednost opreme", "stanje na dan " + fmt(iso(0)), tijelo);
+  IZV.html = izvList("Vrijednost opreme", izvStanje(), tijelo);
 }

@@ -10,5 +10,12 @@ function primijeniIzgled(){
   if(m) m.content = svijetli ? "#F2F4EF" : "#101713";
 }
 function postaviIzgled(i){ try{ localStorage.setItem("oruzarna_izgled", i); }catch(e){} primijeniIzgled(); }
+/* Gumb u izborniku: mijenja izgled i oznaku na gumbima, bez ponovnog crtanja izbornika. */
+function odaberiIzgled(b, i){
+  postaviIzgled(i);
+  b.parentNode.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+}
 primijeniIzgled();
-matchMedia("(prefers-color-scheme: light)").addEventListener("change", primijeniIzgled);
+const IZGLED_MQ = matchMedia("(prefers-color-scheme: light)");
+if(IZGLED_MQ.addEventListener) IZGLED_MQ.addEventListener("change", primijeniIzgled);
+else if(IZGLED_MQ.addListener) IZGLED_MQ.addListener(primijeniIzgled);   // Safari stariji od 14
