@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sigurnosni propust
+    url: https://github.com/cvedrana/hgssoruzarstvo/security/advisories/new
+    about: Prijavi ga privatno, a ne kao javni issue. Pravila su u SECURITY.md.

@@ -1,0 +1,55 @@
+name: Greška
+description: Nešto u aplikaciji ne radi kako treba.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Ne upisuj lozinke ni osobne podatke članova. Sigurnosni propust prijavi privatno, prema SECURITY.md.
+  - type: textarea
+    id: sto
+    attributes:
+      label: Što se dogodilo?
+      placeholder: Npr. nakon odobravanja zadužnice oprema i dalje piše da je na mjestu.
+    validations:
+      required: true
+  - type: textarea
+    id: ocekivano
+    attributes:
+      label: Što je trebalo biti?
+    validations:
+      required: true
+  - type: textarea
+    id: koraci
+    attributes:
+      label: Kako ponoviti?
+      description: Koraci redom, od otvaranja aplikacije.
+      placeholder: |
+        1. Otvori Zadužnice
+        2. ...
+  - type: dropdown
+    id: uloga
+    attributes:
+      label: Uloga
+      options:
+        - Član
+        - Oružar
+        - Pročelnik
+  - type: dropdown
+    id: uredaj
+    attributes:
+      label: Uređaj
+      options:
+        - Android mobitel
+        - iPhone
+        - Tablet
+        - Računalo
+  - type: input
+    id: preglednik
+    attributes:
+      label: Preglednik
+      placeholder: Npr. Chrome, Safari ili aplikacija s početnog zaslona
+  - type: textarea
+    id: snimka
+    attributes:
+      label: Snimka zaslona
+      description: Ako je imaš, zalijepi je ovdje. Prije toga sakrij tuđe osobne podatke.

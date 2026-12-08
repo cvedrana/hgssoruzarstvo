@@ -27,7 +27,7 @@ Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi 
 
 ## Izmjene
 
-1. Nova grana iz `main`, pull request prema `main`. Grana `main` je zaštićena: izmjene ulaze samo kroz PR koji je odobren i koji je prošao testove.
+1. Nova grana iz `main`, pull request prema `main`. Grana `main` je zaštićena: izmjene ulaze samo kroz PR koji je odobren i koji je prošao testove. PR odobrava Vedrana (`.github/CODEOWNERS`), a opis PR-a prati predložak s popisom za provjeru. Obavezna provjera zove se `testovi`. Ako se taj posao u `.github/workflows/testovi.yml` preimenuje, treba promijeniti i zaštitu grane.
 2. Svaka izmjena pravila ili ponašanja dobiva test: u `testovi/baza/` (SQL, svaka datoteka je jedna transakcija koja se poništi) ili u `testovi/preglednik/` (Playwright). Ispravak greške dobiva test koji bez ispravka pada.
 3. Kad se PR spoji, GitHub Actions ponovno pokrene testove i tek onda objavi stranicu.
 
@@ -44,7 +44,12 @@ Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi 
 
 - Sve što dolazi od korisnika ili iz baze ide u HTML kroz `esc()`. Bez iznimke.
 - U `index.html` je Content-Security-Policy: skripte i stil samo s ove stranice, mreža samo prema Supabaseu. Nova vanjska adresa znači promjenu tog pravila, pa dobro razmisli treba li.
-- U repozitorij nikad ne ide servisni (secret, service_role) ključ, ni podaci s pravog projekta.
+- U repozitorij nikad ne ide servisni (secret, service_role) ključ, ni podaci s pravog projekta. Cijeli popis tajni je u [SECURITY.md](SECURITY.md).
+
+## Greške, prijedlozi i propusti
+
+- Greške i prijedlozi idu u Issues, kroz predloške Greška i Prijedlog.
+- Sigurnosni propust ne prijavljuje se javno, nego prema [SECURITY.md](SECURITY.md).
 
 ## Tekst u aplikaciji
 
