@@ -146,6 +146,7 @@
   - Okvir za prijavu na niskom zaslonu više nije odrezan na vrhu.
   - Veće brojke na pločicama ne lome se ni na uskom mobitelu.
   - Boja aplikacije pri pokretanju jednaka je nebu.
+  - Naljepnice počinju na rubu papira i kad je prikazano upozorenje „Nema veze“ ili „Baza je starija“. Na iPadu list ne zalazi pod traku sa satom.
 - Blagajna i dežurstva:
   - Blagajna: početno stanje, uplate, troškovi i predujmovi članovima. Predujam se obračuna s računima i zaključi se sam kad se gotovina i računi poklope.
   - Ništa se ne briše. Pogrešan upis poništava se stornom, uz razlog. Stanje gotovine nikad ne pada ispod nule.
