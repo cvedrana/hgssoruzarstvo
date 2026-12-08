@@ -159,7 +159,7 @@ async function odjavaSad(){
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
-  PREG_SEL.clear(); PREG_FILT = "red";
+  ocistiOdabir();
   prikaziPrijavu();
 }
 function lozinkaForm(){
@@ -257,7 +257,7 @@ async function start(){
     if(!JA){ prikaziBezPristupa(); return; }
     await ucitaj();
   }catch(e){
-    if(e.odjava){ prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+    if(e.odjava){ ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
     // bez signala: zadnji podaci s ovog uređaja, ako pripadaju istom računu
     const s = e.mreza ? procitajPodatke(korisnikIzSesije()) : null;
     if(s){ JA = s.ja; BEZ_VEZE = s.kad; primijeniPodatke(s.d); pokaziAplikaciju(); return; }

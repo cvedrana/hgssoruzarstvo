@@ -55,7 +55,7 @@
   - Svaki filtar ima svoju poruku kad je prazan, a Početna vodi ravno na hitne preglede.
   - Promjena filtra i odjava brišu označeno, a gumb za upis uvijek je na istom mjestu.
   - Isti popis ne može se poslati dvaput dok se podaci osvježavaju. Ako se popis u međuvremenu promijenio, obrazac se osvježi i ništa se ne sprema.
-  - Za rashod svih označenih gumb je crven („Rashoduj 3 komada“), a upozorenje kaže što se događa sa zaduženim komadom.
+  - Za rashod svih označenih gumb je upozoravajući, zlatni („Rashoduj 3 komada“), a upozorenje kaže što se događa sa zaduženim komadom.
   - Kvačice su veće, za dodir rukavicom, a fokus tipkovnice ostaje na istom mjestu.
 - Karantena, drugi krug ispravaka nakon neovisnog pregleda:
   - Sigurnosna oprema iz kompleta u karanteni ne može se izdvojiti iz njega bez pregleda. Ne može se ni prebaciti u „ostalu opremu“ dok je u karanteni, na pregledu ili na servisu.
@@ -83,10 +83,12 @@
   - „Odluči“ otvara cijeli zahtjev: količinu, cijenu po komadu i ukupno, zašto se traži, poveznicu na proizvod i tko ga je poslao.
   - Gumb ponavlja što se odobrava („Odobri · 3 komada · 540 €“). Uz odluku se može napisati poruka oružaru.
   - Zahtjevi koji čekaju pročelnika prvi su na njegovoj Početnoj. „Kreni od prvog“ ih otvara redom kako su poslani, jedan za drugim.
-- Bez unaprijed odabranih osoba:
-  - „Kome“ na zadužnici i „Član“ kod izdavanja robe počinju s „Odaberi člana…“. Prije je bio odabran oružar, odnosno prvi član na popisu, pa se lako izdalo krivoj osobi.
-  - Gumb ponavlja izbor: „Izdaj · 4 komada · Ana Perić“.
-  - „Isprazni“ na zadužnici može se vratiti: poruka ima gumb „Vrati“, koji vraća i komade i odabranog člana.
+- Skupni pregled, izvještaji i svijetli izgled: ispravci nakon drugog neovisnog pregleda:
+  - Kad baza odbije skupni pregled (npr. komad je u međuvremenu prijavljen), osvježeni obrazac zadržava datum, nalaz i napomenu. Prije se vraćao na „Ispravno“, pa bi komad predviđen za rashod drugim dodirom prošao kao ispravan.
+  - Sadržaj zaduženog kompleta, ili kompleta u akciji ili na servisu, nije „u oružarstvu“: pokazuje gdje je i „Označi sve“ ga preskače.
+  - Istekla prijava, kao i odjava, briše označeno i filtar. Fokus ostaje na gumbu i nakon „Poništi filtar“ i „Odznači sve“.
+  - Izvještaji javljaju kad se podaci nisu osvježili i tada pišu od kada su. Promjena vrste izvještaja dok se učitava više ne prikaže krivi izvještaj. Na mobitelu datumi i oznake ne lome se u više redaka.
+  - U svijetlom izgledu tamnije su i točke na karti i u legendi, strelice preslagivanja, kvačica „u redu“ i promijenjeno mjesto Zone 0. Poveznica pri prelasku mišem opet mijenja boju u oba izgleda. Onemogućeni + i − izgledaju onemogućeno.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
