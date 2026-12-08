@@ -35,6 +35,21 @@ function vPregledi(){
       <td>${sp ? fmt(sp) : "-"}</td>
       <td>${psaPill(s)}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty"><b>Sve je pregledano</b>Nijedan komad nije na redu u idućih ${PRAG.pregled_dana} dana.</div>`}
+  </div>
+  ${vServis()}`;
+}
+/* Servis prema uputama proizvođača: svi komadi s upisanim rokom, najprije oni kojima je rok prošao. */
+function vServis(){
+  const sa = S.items.map(i => ({i, s: servisStanje(i)})).filter(x => x.s).sort((a, b) => a.s.n - b.s.n);
+  return `<div class="card tbl">
+    <h2>Servis</h2>
+    <p class="sub">Oprema kojoj proizvođač propisuje servis, npr. sprave, nosila i AED. Kad rok prođe, oprema se ne izdaje.
+      Rok se upisuje u Uredi, a nakon servisa ${jeOruzar() ? "na kartici komada, gumbom Upiši servis" : "ga upisuje oružar"}.</p>
+    ${sa.length ? `<table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Servis do</th><th>Stanje</th></tr></thead><tbody>
+    ${sa.map(({i, s}) => `<tr class="click" onclick="openItem(${js(i.id)})"><td class="mono">${esc(i.id)}</td>
+      <td><div class="tname">${esc(i.naziv)}</div></td><td class="tsub">${esc(gdjeTekst(i, 1))}</td><td>${fmt(i.servisDo)}</td>
+      <td><span class="pill ${s.k === "bad" ? "p-bad" : s.k === "warn" ? "p-warn" : "p-ok"}">${esc(s.t)}</span></td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty"><b>Nijedan komad nema rok servisa</b>Upiši ga u Uredi, polje Sljedeći servis do.</div>`}
   </div>`;
 }
 

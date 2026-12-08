@@ -7,7 +7,7 @@ const STATUS_NAZIV = {"NA STANJU": "Na mjestu", "ZADUŽENO": "Zaduženo", "U AKC
   "NA PREGLEDU": "Na pregledu", "KARANTENA": "Karantena", "RASHODOVANO": "Rashodovano"};
 const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
 const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod"};
-const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14};
+const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
 const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član"};
 let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
 /* Glagol u prošlom vremenu prema spolu člana: uzeo ili uzela. Dok spol nije upisan, piše uzeo/la. */
@@ -37,7 +37,7 @@ function mapirajOpremu(o){
   return {id: o.id, kat: o.kat, naziv: o.naziv, proiz: o.proizvodac, model: o.model, ser: o.serijski,
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
-    nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao,
+    nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
     rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
     sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
 }
@@ -178,6 +178,15 @@ function psaStanje(it){
   if(r && days(d(r), TODAY) <= 365) return {k: "warn", t: "Rashod za " + Math.max(1, Math.round(days(d(r), TODAY) / 30)) + " mj", n: n - 1000};
   return {k: "ok", t: "Pregled vrijedi", n};
 }
+/* Servis prema uputama proizvođača: kad rok prođe, komad se ne izdaje. */
+function servisStanje(it){
+  if(!it.servisDo || it.status === "RASHODOVANO") return null;
+  const n = days(d(it.servisDo), TODAY);
+  if(n < 0) return {k: "bad", t: "Servis istekao prije " + Math.abs(n) + " d", n};
+  if(n <= PRAG.servis_dana) return {k: "warn", t: "Servis za " + n + " d", n};
+  return {k: "ok", t: "Servis do " + fmt(it.servisDo), n};
+}
+const servisAlerts = () => S.items.map(i => ({i, s: servisStanje(i)})).filter(x => x.s && x.s.k !== "ok").sort((a, b) => a.s.n - b.s.n);
 const byId = id => IDX.get(id);
 const aktivna = () => S.loans.filter(l => l.status === "AKTIVNO");
 const zahtjevi = () => S.loans.filter(l => l.status === "ZAHTJEV");
@@ -205,7 +214,9 @@ function zapreka(i){
   if(i.status !== "NA STANJU") return STATUS_NAZIV[i.status] || i.status;
   const ps = psaStanje(i);
   if(ps && ps.k === "bad") return ps.t;
-  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x); return p && p.k === "bad"; })) return "U kompletu je oprema koja nije za uporabu";
+  const sv = servisStanje(i);
+  if(sv && sv.k === "bad") return "Rok servisa je istekao";
+  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x), s = servisStanje(x); return (p && p.k === "bad") || (s && s.k === "bad"); })) return "U kompletu je oprema koja nije za uporabu";
   return "";
 }
 function statusPrikaz(i){

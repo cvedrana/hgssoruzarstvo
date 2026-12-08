@@ -20,6 +20,7 @@
 - Probni podaci uključuju se samo u bazi. Unos opreme upozorava dok su uključeni, dijalog za brisanje kaže da se briše cijeli inventar, a brisanje se zapisuje u dnevnik.
 - Dvostruki dodir ne šalje istu radnju dvaput, a ista roba se ne izdaje dvaput. Kad radnja uspije, a osvježavanje ne, aplikacija javlja uspjeh.
 - Dnevnik na kartici Članovi: sva povijest, filtri po osobi, vrsti i datumu, „Učitaj još“ i izvoz za Excel. Bilježe se i brisanja i promjene postavki, a uz izmjenu i staro stanje, pa se vidi što se promijenilo.
+- Servis s rokom: uz komad se upisuje „Sljedeći servis do“ (i u uvozu iz tablice). Kad rok prođe, komad se ne izdaje, ni u kompletu. Početna i Pregledi pokazuju što ide na servis, a „Upiši servis“ postavlja novi rok i zapisuje servis u povijest komada. Komad koji je bio na servisu tada se vraća na mjesto.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

@@ -163,6 +163,11 @@ function posloviOruzara(){
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
     opis: "Ne mogu na zadužnicu dok ih ne pregledaš ili rashoduješ.", stavke: sig.map(i => ({t: i.naziv, klik: "openItem(" + js(i.id) + ")"})),
     gumbi: `<button class="btn sm" onclick="go('pregledi')">Upiši preglede</button>`});
+  const srv = servisAlerts(), srvIst = srv.filter(x => x.s.k === "bad").length;
+  if(srv.length) P.push({hitno: srvIst ? 1 : 0, ik: "pregled", vrsta: "Servis",
+    naslov: srvIst ? brojRijec(srvIst, "komadu je istekao", "komada je isteklo", "komada je isteklo") + " servis" : brojRijec(srv.length, "komad", "komada", "komada") + " uskoro na servis",
+    opis: "Kad rok servisa prođe, oprema se ne izdaje.", stavke: srv.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
+    gumbi: `<button class="btn sm${srvIst ? "" : " alt"}" onclick="go('pregledi')">Pregledi i servis</button>`});
   const z0n = new Set(sp.prob.map(x => x.n)), rok = expAlerts().filter(x => !z0n.has(x.r.naziv) && x.n <= PRAG.rok_dana);
   if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),

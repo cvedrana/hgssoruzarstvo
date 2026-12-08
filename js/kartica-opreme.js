@@ -42,7 +42,7 @@ function openItem(id){
   if(!i){
     if(S.cons.find(x => x.id === id) || S.rokovi.find(x => x.id === id)){ closeSheet(); go("nabava"); return; }
     toast("Oznaka " + id + " nije u inventaru.", "bad"); return; }
-  const or = jeOruzar(), ps = psaStanje(i), r = rashod(i), sp = sljPregled(i), eid = esc(i.id);
+  const or = jeOruzar(), ps = psaStanje(i), sv = servisStanje(i), r = rashod(i), sp = sljPregled(i), eid = esc(i.id);
   const loan = aktivna().find(l => l.opr === i.id), kod = S.vani[i.id];
   const zah = poZaduznici(zahtjevi().filter(l => l.opr === i.id && or));
   const mojZ = zahtjevi().find(l => l.opr === i.id && moja(l));
@@ -55,6 +55,7 @@ function openItem(id){
   const prijavi = `<button class="btn alt" onclick="prijaviDogadaj(${js(eid)})">Prijavi oštećenje</button>`;
   if(or){
     if(loan) glavna = `<button class="btn vel" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
+    else if(i.status === "NA SERVISU") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Servis je obavljen</button>`;
     else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus(${js(eid)},'NA STANJU')">Vraćeno s akcije</button>`;
     else if(!zap) glavna = naZad;
     else if(dj.length && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(eid)})">Komplet je potpun</button>`;
@@ -62,6 +63,7 @@ function openItem(id){
     if(i.status !== "RASHODOVANO") druge.push(prijavi);
     if(dj.length && i.status !== "RASHODOVANO" && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(eid)})">Komplet je potpun</button>`;
     if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'U AKCIJI')">Izlazi na akciju</button>`;
+    if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv)) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     ostalo += `<button class="btn alt" onclick="urediForm(${js(eid)})">Uredi</button>`;
     if(["KARANTENA", "NA SERVISU", "NA PREGLEDU"].includes(i.status)) ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(eid)},'NA SERVISU')">Na servis</button>`;
@@ -79,7 +81,7 @@ function openItem(id){
     <div class="sheet-h">
       ${qr(qrSadrzaj(i.id))}
       <div><div class="code">${eid}${i.psa ? " · sigurnosna oprema" : ""}</div><h3>${esc(i.naziv)}</h3>
-        <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}</div></div>
+        <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}${sv && sv.k !== "ok" ? `<span class="pill ${sv.k === "bad" ? "p-bad" : "p-warn"}">${esc(sv.t)}</span>` : ""}</div></div>
       <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button>
     </div>
     <div class="sheet-b">
@@ -108,6 +110,7 @@ function openItem(id){
         ${i.ser ? `<dt>Serijski broj</dt><dd class="mono">${esc(i.ser)}</dd>` : ""}
         ${i.psa && i.norma ? `<dt>Norma</dt><dd>${esc(i.norma)}</dd>` : ""}
         ${i.psa && i.prvaUp ? `<dt>Prva uporaba</dt><dd>${fmt(i.prvaUp)}</dd>` : ""}
+        ${i.servisDo ? `<dt>Sljedeći servis</dt><dd>${fmt(i.servisDo)}</dd>` : ""}
         ${or ? `<dt>Nabavna cijena</dt><dd>${i.vrijednost ? eur(i.vrijednost) + (i.nabava ? ", nabavljeno " + fmt(i.nabava) : "") : "nije upisana"}</dd>
           ${i.vrijednost ? `<dt>Sadašnja vrijednost</dt><dd>${eur(sadVrijednost(i))} <span class="tsub">procjena</span></dd>` : ""}` : ""}
       </dl>
@@ -122,14 +125,16 @@ async function ucitajPovijest(id){
   try{
     [pregledi, dogadaji] = await Promise.all([
       rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
-      rest("dogadaji?select=datum,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20")]);
+      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20")]);
   }catch(e){ return; }
   const i = byId(id), zig = el("zig_" + id);
   if(i && zig) zig.innerHTML = zigovi(i, pregledi || []);
   const cilj = el("pov_" + id); if(!cilj) return;
   const r = [];
-  (dogadaji || []).forEach(x => r.push({d: x.datum, k: "p-bad", t: "Događaj",
-    s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
+  (dogadaji || []).forEach(x => r.push(x.vrsta === "SERVIS"
+    ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}
+    : {d: x.datum, k: "p-bad", t: "Događaj",
+       s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
   (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
     t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
@@ -171,6 +176,30 @@ function posaljiDogadaj(id){
   if(!opis){ toast("Opiši što se dogodilo.", "warn"); return; }
   return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
     id + " je u karanteni. Oružar to vidi na Početnoj.");
+}
+/* Servis je obavljen: datum, rok sljedećeg servisa i napomena. Komad s servisa se vraća na mjesto. */
+function servisForm(id){
+  const i = byId(id); if(!i) return;
+  const slj = i.servisDo && d(i.servisDo) > TODAY ? i.servisDo : "";
+  list(`${glava(id, "Upis servisa")}
+    <div class="sheet-b">
+      <div class="note">${esc(i.naziv)}${i.status === "NA SERVISU" ? ". Nakon upisa vraća se na mjesto." : ""}</div>
+      <div class="frm">
+        <div class="f"><label for="s_dat">Datum servisa</label><input type="date" id="s_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="s_do">Sljedeći servis do</label><input type="date" id="s_do" value="${esc(slj)}" min="${iso(1)}">
+          <div class="hint">Prema uputama proizvođača. Prazno ako ga više ne treba.</div></div>
+        <div class="f full"><label for="s_nap">Što je napravljeno <span class="opc">(nije obavezno)</span></label><input type="text" id="s_nap"></div>
+      </div>
+      <div class="acts">
+        <button class="btn" onclick="spremiServis(${js(id)})">Spremi servis</button>
+        <button class="btn alt" onclick="openItem(${js(id)})">Odustani</button></div>
+    </div>`);
+}
+async function spremiServis(id){
+  const dat = val("s_dat"), slj = val("s_do") || null;
+  if(!dat){ toast("Upiši datum servisa.", "warn"); return; }
+  if(slj && slj <= dat){ toast("Sljedeći servis mora biti nakon ovoga.", "warn"); return; }
+  if(await radnja(() => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: val("s_nap")}), "Servis je upisan.", true)) openItem(id);
 }
 function logCheck(id){
   const i = byId(id); if(!i) return;
