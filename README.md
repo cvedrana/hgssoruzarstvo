@@ -64,7 +64,7 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Jedan komad može biti izdan samo jednoj osobi. Kad se izda, ostali zahtjevi za njega sami se odbijaju.
 - Komad koji je dio kompleta ne zadužuje se zasebno. Kad se komplet preseli, sadržaj ide s njim.
 - Povrat zaprima oružar. Član ga ne može sam upisati.
-- Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
+- Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje. Sigurnosna oprema iz karantene vraća se u uporabu tek ispravnim pregledom.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a ulogu, e-poštu i lozinku oružara samo pročelnik ili taj oružar.

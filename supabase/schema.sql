@@ -673,7 +673,7 @@ begin
     update public.zaduzenja set status = 'ODBIJENO', odlucio = public.moje_ime(),
            odluceno = now(), razlog = 'Oprema povučena nakon pregleda.'
      where oprema_id = o.id and status = 'ZAHTJEV';
-  elsif o.status = 'NA PREGLEDU' then
+  elsif o.status in ('NA PREGLEDU', 'KARANTENA') then
     update public.oprema set status = 'NA STANJU' where id = o.id;   -- ispravan pregled vraća komad u uporabu
   end if;
 end $$;
@@ -711,6 +711,14 @@ begin
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if p_status = 'ZADUŽENO' then raise exception 'Status ZADUŽENO postavlja se zaduživanjem.'; end if;
   if o.status = 'ZADUŽENO' then raise exception 'Oprema je zadužena. Prvo je zaprimi natrag.'; end if;
+  -- Sigurnosna oprema iz karantene vraća se u uporabu tek nakon ispravnog pregleda upisanog poslije zadnje prijave.
+  if o.psa and o.status = 'KARANTENA' and p_status = 'NA STANJU' and not exists (
+       select 1 from public.pregledi p
+        where p.oprema_id = o.id and p.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
+          and p.upisano >= coalesce((select max(d.upisano) from public.dogadaji d
+                                      where d.oprema_id = o.id and d.vrsta = 'DOGADAJ'), '-infinity'::timestamptz)) then
+    raise exception 'Sigurnosna oprema iz karantene vraća se u uporabu tek nakon ispravnog pregleda. Upiši pregled.';
+  end if;
   perform set_config('oruzarna.rpc', '1', true);
   update public.oprema set status = p_status where id = o.id;
   if p_status <> 'NA STANJU' then
