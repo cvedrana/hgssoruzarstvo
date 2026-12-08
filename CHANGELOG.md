@@ -89,6 +89,11 @@
   - Istekla prijava, kao i odjava, briše označeno i filtar. Fokus ostaje na gumbu i nakon „Poništi filtar“ i „Odznači sve“.
   - Izvještaji javljaju kad se podaci nisu osvježili i tada pišu od kada su. Promjena vrste izvještaja dok se učitava više ne prikaže krivi izvještaj. Na mobitelu datumi i oznake ne lome se u više redaka.
   - U svijetlom izgledu tamnije su i točke na karti i u legendi, strelice preslagivanja, kvačica „u redu“ i promijenjeno mjesto Zone 0. Poveznica pri prelasku mišem opet mijenja boju u oba izgleda. Onemogućeni + i − izgledaju onemogućeno.
+- Natrag na Androidu (i u pregledniku) više ne zatvara cijelu aplikaciju:
+  - Zatvara otvorenu karticu komada, zadužnicu ili izbornik.
+  - S druge kartice vraća na Početnu.
+  - Tek s Početne izlazi.
+  - Kartica zatvorena gumbom ne ostavlja suvišan korak, pa jedan Natrag ne „propadne“.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
