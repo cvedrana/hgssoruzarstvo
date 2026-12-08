@@ -165,6 +165,6 @@ http.createServer(async (req, res) => {
     return await datoteka(res, url.pathname);
   } catch (e) {
     console.error(e);
-    json(res, 500, { msg: String(e.message || e) });
+    json(res, 500, { msg: 'Interna greška poslužitelja.' });
   }
 }).listen(PORT, '127.0.0.1', () => console.log(`testni poslužitelj: http://127.0.0.1:${PORT}`));
