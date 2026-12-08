@@ -170,11 +170,12 @@ function otkaziZad(k){
 }
 /* Povrat po komadu: oružar označi što je vraćeno i za svaki komad je li u redu, uz napomenu.
    Što nije u redu traži opis i ide u karantenu, s tim opisom kao razlogom. Trajno zaduženo nije unaprijed označeno. */
-function povratZad(k){
+function povratZad(k, skenirano){
   const g = ZADREG[k]; if(!g) return;
   const a = g.a.filter(x => x.status === "AKTIVNO").sort((x, y) => Number(x.trajno) - Number(y.trajno) || (x.rok || "").localeCompare(y.rok || ""));
   const imaSig = a.some(x => { const it = byId(x.opr); return it && it.psa; });
-  const oznaci = x => a.length === 1 || !x.trajno;
+  // nakon skeniranja označeno je točno ono što je skenirano; inače sve osim trajno zaduženog
+  const oznaci = x => skenirano ? skenirano.has(x.id) : (a.length === 1 || !x.trajno);
   list(`${glava("", "Povrat: " + g.l.clan)}
     <div class="sheet-b">
       <div class="note">Označi što je vraćeno; neoznačeno ostaje zaduženo. Za svaki komad odaberi je li u redu.
@@ -191,6 +192,7 @@ function povratZad(k){
             <input type="text" class="r_opis" maxlength="500" placeholder="Napomena, nije obavezna" aria-label="Napomena za ${esc(x.opr)}"></div>
         </div>`; }).join("")}</div>
       <div class="acts"><button class="btn" onclick="zaprimiZad()">Zaprimi označeno</button>
+        ${a.length > 1 ? `<button class="btn alt" onclick="scanPrompt('povrat', ${js(k)})">Skeniraj vraćeno</button>` : ""}
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }

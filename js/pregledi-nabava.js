@@ -58,6 +58,7 @@ function vPregledi(){
       ${PREG_FILT !== "red" ? `<button class="btn alt sm" id="preg_filtar" onclick="pregFilt('red')">Poništi filtar</button>` : `<button class="btn alt sm" id="preg_filtar" onclick="pregFilt('sve')">Prikaži sve (${sve.length})</button>`}</div>
     ${or && moze.length ? `<div class="bar pregsel">
       <button class="btn sm" id="preg_upisi" ${PREG_SEL.size ? "" : "disabled"} onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>
+      <button class="btn alt sm" onclick="scanPrompt('pregled')">Skeniraj komade</button>
       ${sviOznaceni ? "" : `<button class="btn alt sm" id="preg_oznaci" onclick="pregOznaci()">Označi sve u oružarstvu (${sviMoze.length})</button>`}
       ${PREG_SEL.size ? `<button class="btn alt sm" onclick="pregOdznaci()">Odznači sve</button>` : ""}</div>` : ""}
     ${list.length ? `<table><thead><tr>${or ? `<th class="sel"></th>` : ""}<th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Proizvedeno</th>

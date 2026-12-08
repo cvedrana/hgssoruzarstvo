@@ -290,6 +290,7 @@ function otvoriZaduznicu(){
       <div class="acts">
         <button class="btn" id="k_izdaj" data-n="${it.length - nedost.length}" onclick="posaljiZaduznicu()"></button>
         <button class="btn alt" onclick="kosPolja();closeSheet()">Dodaj još</button>
+        <button class="btn alt" onclick="kosPolja();scanPrompt('kos')">Skeniraj još</button>
         <button class="btn alt" onclick="kosIsprazni()">Isprazni</button></div>
     </div>`);
   kosGumb();
