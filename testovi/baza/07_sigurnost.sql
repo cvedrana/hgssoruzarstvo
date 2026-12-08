@@ -87,3 +87,43 @@ select t.greska($$ insert into public.nabava_plan (naziv, poveznica) values ('Ne
 insert into public.nabava_plan (naziv, poveznica) values ('Petzl Grigri', 'https://www.petzl.com/');
 reset role;
 select t.ok(exists (select 1 from public.nabava_plan where poveznica = 'https://www.petzl.com/'), 'obična web adresa prolazi');
+
+-- Nalazi neovisnog pregleda (8. 12.): zaobilaženja koja su ostala nakon prvog ispravka.
+-- 1. Preimenovanjem ključeva oružar je mogao ipak uključiti probne podatke.
+select set_config('request.jwt.claims', '{}', true);
+update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
+select t.kao('oruzar@test.hr');
+insert into public.postavke (kljuc, vrijednost) values ('pomocna', 'true'::jsonb);
+select t.greska($$ update public.postavke set kljuc = 'probni_podaci_stari' where kljuc = 'probni_podaci' $$,
+  'ključ postavke', 'oružar ne preimenuje postavke (zaobilaženje zaštite probnih podataka)');
+reset role;
+
+-- 2. Nepovezan red pročelnika nitko ne povezuje sa svojim računom, osim prve prijave kroz moj_profil().
+select set_config('request.jwt.claims', '{}', true);
+insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000009', 'Treći Pročelnik', 'p3@test.hr', 'procelnik', true);
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000001', 'role', 'authenticated')::text, true);
+select t.greska($$ update public.clanovi set user_id = '00000000-0000-4000-8000-000000000001' where email = 'p3@test.hr' $$,
+  'samo pročelnik', 'oružar ne povezuje nepovezan red pročelnika sa svojim računom');
+select set_config('request.jwt.claims', '{}', true);
+
+-- 3. Spuštanjem drugog oružara u člana zaobilazila se zaštita njegove e-pošte i lozinke.
+select set_config('request.jwt.claims', '{}', true);
+insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000010', 'Četvrti Oružar', 'o4@test.hr', 'oruzar', true);
+select t.kao('oruzar@test.hr');
+select t.greska($$ update public.clanovi set uloga = 'clan' where email = 'o4@test.hr' $$,
+  'samo pročelnik ili on sam', 'oružar ne spušta drugog oružara u člana');
+reset role;
+
+-- 5. Izdavanje zamjenskog artikla zatvara zahtjev.
+select set_config('request.jwt.claims', '{}', true);
+insert into public.roba_artikli (id, naziv, mjera, velicine, kroj) overriding system value values (2, 'HGSS majica kratki rukav, ženski kroj', 'majica', array['S','M'], 'Z');
+insert into public.roba_zaliha (artikl, velicina, kolicina) values (2, 'M', 3);
+select t.kao('clan2@test.hr');
+select public.zatrazi_robu(1, 'M', 'Zamjena');
+reset role;
+select t.kao('oruzar@test.hr');
+select public.izdaj_robu(t.id('clan2@test.hr'), 2, 'M', 1, 'Muške nema',
+  (select id from public.roba_zahtjevi where clan = t.id('clan2@test.hr') and status = 'CEKA'));
+reset role;
+select t.ok((select count(*) = 0 from public.roba_zahtjevi where clan = t.id('clan2@test.hr') and status = 'CEKA'),
+  'izdavanje zamjenskog artikla zatvara zahtjev');

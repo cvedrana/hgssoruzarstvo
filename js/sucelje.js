@@ -307,7 +307,7 @@ function pogledClana(){
   toast(KAO_CLAN ? "Gledaš aplikaciju kao član. Vrati pogled oružara u izborniku." : "Vraćen je pogled oružara.", "ok");
 }
 function obrisiProbne(){
-  potvrdi("Brisanje probnih podataka", "Briše se sve iz inventara: oprema, zadužnice, pregledi, potrošno, rokovi i roba na skladištu. To uključuje i pravu opremu ako je već upisana. Ostaju zone, mjesta na karti, popis artikala robe i pravi članovi. Ovo se ne može poništiti.",
+  potvrdi("Brisanje probnih podataka", "Briše se sve iz inventara: oprema, zadužnice, pregledi, potrošno, rokovi, roba na skladištu i njihov dnevnik. To uključuje i pravu opremu ako je već upisana. Ostaju zone, mjesta na karti, popis artikala robe i pravi članovi. Ovo se ne može poništiti.",
     "Obriši probne podatke", () => { KOS = []; kosSpremi(); radnja(() => rpc("obrisi_probne_podatke"), "Probni podaci su obrisani. Inventar je prazan i spreman za pravi unos."); }, true);
 }
 /* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */
