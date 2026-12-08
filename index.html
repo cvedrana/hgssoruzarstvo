@@ -2,6 +2,9 @@
 <html lang="hr">
 <head>
 <meta charset="utf-8">
+<!-- Odakle se smije učitavati: samo ova stranica i Supabase. GitHub Pages ne dopušta zaglavlja, pa je pravilo ovdje.
+     'unsafe-inline' treba dok su skripta i onclick u ovoj datoteci; vanjske skripte i slanje podataka drugamo su i dalje blokirani. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; font-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Oružarstvo Zlatar Bistrica</title>
 <meta name="theme-color" content="#101713">
@@ -1104,12 +1107,13 @@ function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e
 function porukaPrijave(t, status){
   const kod = t && (t.error_code || t.code), tekst = t && (t.msg || t.message || t.error_description || t.error) || "";
   if(kod === "invalid_credentials" || /invalid login/i.test(tekst)) return "E-pošta ili lozinka nisu točni.";
-  if(kod === "weak_password") return "Lozinka je preslaba. Neka ima barem 8 znakova.";
+  if(kod === "weak_password") return "Lozinka je preslaba. Neka ima barem 10 znakova.";
   if(kod === "same_password") return "Nova lozinka je ista kao stara.";
   if(kod === "email_not_confirmed") return "Adresa e-pošte još nije potvrđena. Javi oružaru.";
   if(kod === "email_address_not_authorized") return "Na ovu adresu još ne možemo slati poruke. Prijavi se lozinkom ili je zatraži od oružara.";
   if(kod === "over_email_send_rate_limit" || status === 429) return "Previše poruka u kratkom vremenu. Pričekaj nekoliko minuta pa pokušaj ponovno.";
   if(kod === "otp_expired" || /expired|invalid/i.test(tekst)) return "Kod ili poveznica više ne vrijedi. Zatraži novu.";
+  if(kod === "otp_disabled" && /signups? not allowed/i.test(tekst)) return "Ova adresa nije na popisu članova. Javi oružaru.";
   if(kod === "signup_disabled" || kod === "otp_disabled") return "Prijava e-poštom nije uključena. Javi oružaru.";
   if(kod === "validation_failed" || /valid email/i.test(tekst)) return "Adresa e-pošte nije ispravna.";
   return tekst || ("Prijava nije uspjela (" + status + ").");
@@ -1170,6 +1174,18 @@ async function rest(put, opc, ponovi){
   return t;
 }
 const rpc = (ime, arg) => rest("rpc/" + ime, {method: "POST", body: arg || {}});
+/* Poziv Edge Functiona (supabase/functions), s prijavom korisnika. */
+async function funkcija(ime, tijelo, ponovi){
+  const tk = await token();
+  let r;
+  try{ r = await fetch(BAZA + "/functions/v1/" + ime, {method: "POST",
+    headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, body: JSON.stringify(tijelo || {})}); }
+  catch(e){ throw mreznaGreska(); }
+  if(r.status === 401 && ponovi !== false){ await osvjeziSes(); return funkcija(ime, tijelo, false); }
+  let t = null; try{ const x = await r.text(); t = x ? JSON.parse(x) : null; }catch(e){}
+  if(!r.ok){ const g = new Error(t && t.message ? t.message : porukaBaze(t, r.status)); g.status = r.status; throw g; }
+  return t;
+}
 const upisi = (tablica, redovi) => rest(tablica, {method: "POST", body: redovi, headers: {"Prefer": "return=minimal"}});
 const izmijeni = (tablica, stupac, id, polja) =>
   rest(tablica + "?" + stupac + "=eq." + encodeURIComponent(id), {method: "PATCH", body: polja, headers: {"Prefer": "return=minimal"}});
@@ -1690,7 +1706,7 @@ async function traziPoveznicu(){
   if(!email){ prikaziPrijavu("Prvo upiši adresu e-pošte."); return; }
   if(g){ g.disabled = true; g.textContent = "Šaljem..."; }
   try{
-    await authPoziv("otp?redirect_to=" + encodeURIComponent(ADRESA), {email, create_user: true});
+    await authPoziv("otp?redirect_to=" + encodeURIComponent(ADRESA), {email, create_user: false});
     prikaziKod(email);
   }catch(e){ prikaziPrijavu(e.message, "", email); }
 }
@@ -1727,7 +1743,7 @@ function lozinkaForm(){
       <div class="note">Lozinkom se prijavljuješ na bilo kojem uređaju, bez čekanja poruke e-pošte.</div>
       <div class="frm">
         <div class="f full"><label for="n_loz1">Nova lozinka</label><input type="password" id="n_loz1" autocomplete="new-password">
-          <div class="hint">Najmanje 8 znakova.</div></div>
+          <div class="hint">Najmanje 10 znakova.</div></div>
         <div class="f full"><label for="n_loz2">Ponovi lozinku</label><input type="password" id="n_loz2" autocomplete="new-password"></div>
       </div>
       <div class="acts">
@@ -1737,7 +1753,7 @@ function lozinkaForm(){
 }
 async function spremiLozinku(){
   const a = el("n_loz1").value, b = el("n_loz2").value;
-  if(a.length < 8){ toast("Lozinka mora imati najmanje 8 znakova.", "warn"); return; }
+  if(a.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
   if(a !== b){ toast("Lozinke nisu jednake.", "warn"); return; }
   try{
     await authPoziv("user", {password: a}, await token(), "PUT");
@@ -3712,7 +3728,7 @@ function clanForm(id){
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
       <div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 8 znakova."} Javi je članu. Poslije je može promijeniti u izborniku.
+        <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Poslije je može promijeniti u izborniku.
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>
     </div>
     <div class="acts">
@@ -3723,19 +3739,14 @@ function spremiClana(id){
   const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da", spol: val("c_spol") || null};
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
   if(!p.ime || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ toast("Upiši ime i ispravnu adresu e-pošte.", "warn"); return; }
-  if(loz && loz.length < 8){ toast("Lozinka mora imati najmanje 8 znakova.", "warn"); return; }
+  if(loz && loz.length < 10){ toast("Lozinka mora imati najmanje 10 znakova.", "warn"); return; }
   const stari = id ? CL.find(x => x.id === id) : null;
   if(stari && stari.email !== p.email) p.user_id = null;
   if(!id && CL.some(c => c.email === p.email)){ toast("Član s tom adresom već postoji.", "warn"); return; }
   return radnja(async () => {
-    let cid = id;
-    if(id) await izmijeni("clanovi", "id", id, p);
-    else{
-      await upisi("clanovi", p);
-      const r = await rest("clanovi?select=id&email=eq." + encodeURIComponent(p.email));
-      cid = r && r[0] ? r[0].id : null;
-    }
-    if(loz && cid) await rpc("postavi_lozinku", {p_clan: cid, p_lozinka: loz});
+    /* S lozinkom: Edge Function otvara račun preko Admin API-ja i upisuje člana; ako upis ne uspije, račun se briše. */
+    if(loz || !id) return funkcija("clanovi", {clan: Object.assign({id, email_promijenjen: !!(stari && stari.email !== p.email)}, p), lozinka: loz});
+    await izmijeni("clanovi", "id", id, p);
   }, id ? "Spremljeno." + (loz ? " Lozinka je postavljena." : "")
         : p.ime + " je na popisu." + (loz ? " Javi " + (p.spol === "Z" ? "joj" : p.spol === "M" ? "mu" : "mu/joj") + " lozinku." : " Prijavljuje se poveznicom iz e-pošte."));
 }

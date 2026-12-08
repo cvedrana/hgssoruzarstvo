@@ -838,39 +838,14 @@ begin
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
 end $$;
 
--- Oružar postavlja članu lozinku, a ako član još nema račun za prijavu, i račun.
--- Služi dok slanje e-pošte nije postavljeno ili kad član ne može do svoje pošte.
--- Član lozinku poslije mijenja sam. Funkcija piše u Supabase tablice auth.users i auth.identities.
-create or replace function public.postavi_lozinku(p_clan uuid, p_lozinka text)
-returns void language plpgsql security definer set search_path = public, extensions as $$
-declare c public.clanovi; v_id uuid; v_hash text; v_inst uuid;
-begin
-  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
-  if p_lozinka is null or length(p_lozinka) < 8 then
-    raise exception 'Lozinka mora imati najmanje 8 znakova.';
-  end if;
-  select * into c from public.clanovi where id = p_clan;
-  if not found then raise exception 'Član nije pronađen.'; end if;
-  v_hash := extensions.crypt(p_lozinka, extensions.gen_salt('bf', 10));
-  select id into v_id from auth.users where lower(email) = c.email limit 1;
-  if v_id is null then
-    v_id := gen_random_uuid();
-    select coalesce((select instance_id from auth.users limit 1), '00000000-0000-0000-0000-000000000000'::uuid) into v_inst;
-    insert into auth.users(instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-                           confirmation_token, recovery_token, email_change_token_new, email_change,
-                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-    values (v_inst, v_id, 'authenticated', 'authenticated', c.email, v_hash, now(), '', '', '', '',
-            '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
-    insert into auth.identities(provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-    values (v_id::text, v_id,
-            jsonb_build_object('sub', v_id::text, 'email', c.email, 'email_verified', true, 'phone_verified', false),
-            'email', now(), now(), now());
-  else
-    update auth.users
-       set encrypted_password = v_hash, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
-     where id = v_id;
-  end if;
-end $$;
+-- Lozinku članu postavlja Edge Function "clanovi" preko Supabaseovog Admin API-ja (supabase/functions/clanovi).
+-- Stara funkcija postavi_lozinku pisala je izravno u auth.users i auth.identities, što se kvari kad Supabase promijeni te tablice.
+drop function if exists public.postavi_lozinku(uuid, text);
+
+-- Edge Function traži račun za prijavu po adresi e-pošte. Smije je zvati samo servisna uloga.
+create or replace function public.korisnik_po_emailu(p_email text) returns uuid
+language sql stable security definer set search_path = public as
+$$ select id from auth.users where lower(email) = lower(trim(p_email)) order by created_at limit 1 $$;
 
 -- ---------- zahtjevi za nabavu ----------
 -- Tijek: CEKA (poslao oružar) -> ODOBRENO ili ODBIJENO (pročelnik) -> NARUCENO -> STIGLO; ODUSTALO u bilo kojem trenutku prije STIGLO.
@@ -1452,7 +1427,6 @@ grant execute on function
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text),
   public.potvrdi_komplet(text, text), public.vani(), public.obrisi_probne_podatke(),
-  public.postavi_lozinku(uuid, text),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
@@ -1464,7 +1438,7 @@ to authenticated;
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
   public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti()
 from authenticated, anon, public;
-grant execute on function public.uzmi_obavijesti() to service_role;
+grant execute on function public.uzmi_obavijesti(), public.korisnik_po_emailu(text) to service_role;
 
 -- ---------- početne postavke: zone i kategorije (inventar ostaje prazan) ----------
 -- Mjesta i tlocrt za kartu upisuju se zasebno, jer ovise o prostoru stanice.

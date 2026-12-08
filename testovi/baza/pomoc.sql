@@ -71,3 +71,16 @@ $$;
 revoke execute on function t.prijava(text, text), t.korisnik(uuid), t.nova_lozinka(uuid, text) from public, anon, authenticated;
 grant usage on schema t to service_role;
 grant execute on function t.prijava(text, text), t.korisnik(uuid), t.nova_lozinka(uuid, text) to service_role;
+
+-- Za testni Admin API (/auth/v1/admin/users) u testovi/preglednik/posluzitelj.mjs
+create or replace function t.admin_novi(p_email text, p_lozinka text) returns uuid
+language sql security definer set search_path = public, extensions as $$
+  insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+  values (gen_random_uuid(), 'authenticated', 'authenticated', lower(trim(p_email)),
+          extensions.crypt(p_lozinka, extensions.gen_salt('bf', 4)), now(), now(), now())
+  returning id
+$$;
+create or replace function t.admin_brisi(p_id uuid) returns void
+language sql security definer as $$ delete from auth.users where id = p_id $$;
+revoke execute on function t.admin_novi(text, text), t.admin_brisi(uuid) from public, anon, authenticated;
+grant execute on function t.admin_novi(text, text), t.admin_brisi(uuid) to service_role;

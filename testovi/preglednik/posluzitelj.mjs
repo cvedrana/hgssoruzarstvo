@@ -8,6 +8,7 @@ import http from 'node:http';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { obradi as clanovi, Greska } from '../../supabase/functions/clanovi/clanovi.js';
 
 const KORIJEN = normalize(join(import.meta.dirname, '..', '..'));
 const PORT = Number(process.env.TEST_PORT || 4173);
@@ -69,6 +70,13 @@ async function auth(req, res, put, url) {
     return k ? json(res, 200, sesija(k)) : json(res, 400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
   }
   const tvrdnje = procitaj((req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (put.startsWith('admin/users')) {
+    if (!tvrdnje || tvrdnje.role !== 'service_role') return json(res, 403, { msg: 'Admin API traži servisni ključ.' });
+    const id = put.split('/')[2];
+    if (req.method === 'POST') return json(res, 200, { id: await servisRpc('admin_novi', { p_email: ulaz.email, p_lozinka: ulaz.password || crypto.randomUUID() }) });
+    if (req.method === 'PUT') { if (ulaz.password) await servisRpc('nova_lozinka', { p_id: id, p_lozinka: ulaz.password }); return json(res, 200, { id }); }
+    if (req.method === 'DELETE') { await servisRpc('admin_brisi', { p_id: id }); return json(res, 200, {}); }
+  }
   if (put === 'user') {
     if (!tvrdnje) return json(res, 401, { msg: 'Unauthorized' });
     if (req.method === 'PUT' && ulaz.password) await servisRpc('nova_lozinka', { p_id: tvrdnje.sub, p_lozinka: ulaz.password });
@@ -130,6 +138,13 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/auth/v1/')) return await auth(req, res, url.pathname.slice(9), url);
     if (url.pathname.startsWith('/rest/v1/')) return await rest(req, res, url.pathname.slice(9), url);
     if (url.pathname.startsWith('/storage/v1/')) return await storage(req, res, url.pathname.slice(12));
+    if (url.pathname === '/functions/v1/clanovi') {
+      try {
+        const b = await tijelo(req);
+        return json(res, 200, await clanovi({ metoda: req.method, zaglavlja: new Headers(req.headers), tijelo: b.length ? JSON.parse(b) : {} },
+          { BAZA: `http://127.0.0.1:${PORT}`, KLJUC: SERVIS() }));
+      } catch (e) { return json(res, e instanceof Greska ? e.status : 500, { message: e.message }); }
+    }
     if (url.pathname.startsWith('/functions/v1/')) return json(res, 200, {});
     return await datoteka(res, url.pathname);
   } catch (e) {

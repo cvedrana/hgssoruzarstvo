@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test';
+import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
+
+test.describe.configure({ mode: 'serial' });
+const toast = (page, tekst) => expect(page.locator('.toast').filter({ hasText: tekst })).toBeVisible();
+
+test('oružar dodaje članicu s početnom lozinkom (Edge Function, Admin API)', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Članovi');
+  await page.getByRole('button', { name: 'Dodaj člana' }).click();
+  await page.locator('#c_ime').fill('Nova Članica');
+  await page.locator('#c_email').fill('nova@test.hr');
+  await page.locator('#c_spol').selectOption('Z');
+  await page.locator('#c_loz').fill('kratka');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await toast(page, 'najmanje 10 znakova');
+  await page.locator('#c_loz').fill('pocetna-lozinka-123');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await toast(page, 'Nova Članica je na popisu. Javi joj lozinku.');
+  expect(greske).toEqual([]);
+});
+
+test('nova članica se prijavljuje lozinkom koju je dobila', async ({ page }) => {
+  await prijavi(page, 'nova@test.hr', 'pocetna-lozinka-123');
+  await expect(page.locator('#hja')).toContainText('Nova Članica');
+});
+
+test('član bez prava ne može pozvati funkciju za članove', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  const odg = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem('oruzarna_sesija_v1'));
+    const r = await fetch('/functions/v1/clanovi', { method: 'POST', headers: { Authorization: 'Bearer ' + s.access_token, apikey: 'x', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clan: { ime: 'Uljez', email: 'uljez@test.hr', uloga: 'oruzar' }, lozinka: 'neka-duga-lozinka' }) });
+    return { status: r.status, tijelo: await r.json() };
+  });
+  expect(odg.status).toBe(403);
+  expect(odg.tijelo.message).toContain('samo oružar');
+});
+
+test('ako upis člana ne uspije, novi račun za prijavu se briše', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  const odg = await page.evaluate(async () => {
+    const s = JSON.parse(localStorage.getItem('oruzarna_sesija_v1'));
+    const r = await fetch('/functions/v1/clanovi', { method: 'POST', headers: { Authorization: 'Bearer ' + s.access_token, apikey: 'x', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clan: { ime: 'Kriva Uloga', email: 'kriva@test.hr', uloga: 'kralj' }, lozinka: 'neka-duga-lozinka' }) });
+    return r.status;
+  });
+  expect(odg).toBe(400);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await page.locator('#p_email').fill('kriva@test.hr');
+  await page.locator('#p_loz').fill('neka-duga-lozinka');
+  await page.locator('#p_gumb').click();
+  await expect(page.locator('#prijava')).toContainText(/nisu točni/);
+});
