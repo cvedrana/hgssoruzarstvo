@@ -990,6 +990,21 @@ svg.zig{display:block;width:100%;height:auto}
   #view tbody tr.s-warn,#view tbody tr.s-bad{border-left:1px solid var(--line);border-color:color-mix(in srgb, var(--gold) 45%, var(--line))}
   #view td[data-l]::before{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:400}
 }
+/* Dodir rukavicom (mobitel i tablet): sve što se dodiruje ima barem 44 × 44 px (WCAG 2.5.5).
+   Računalo s mišem ostaje zbijenije. Provjerava testovi/preglednik/dodir.spec.mjs. */
+@media (pointer: coarse), (max-width: 720px){
+  .btn, .btn.sm{min-height:44px}
+  .btn.sm{padding-top:10px;padding-bottom:10px}
+  .posao-s .it, .zad-s .it{min-height:44px;display:inline-flex;align-items:center;padding:8px 12px}
+  .posao-s, .zad-s{gap:8px}
+  .seg button{min-height:44px;min-width:44px;padding:10px 14px}
+  .plus{width:44px;height:44px}
+  .sheet-h .x{width:44px;height:44px}
+  .hmeni{width:44px;height:44px}
+  .chip{min-height:44px}
+  input[type="checkbox"], input[type="radio"]{width:24px;height:24px}
+}
+
 @media print{
   @page{size:A4 portrait;margin:15.1mm 7mm}
   :root{color-scheme:light}

@@ -20,6 +20,7 @@
 - Probni podaci uključuju se samo u bazi. Unos opreme upozorava dok su uključeni, dijalog za brisanje kaže da se briše cijeli inventar, a brisanje se zapisuje u dnevnik.
 - Dvostruki dodir ne šalje istu radnju dvaput, a ista roba se ne izdaje dvaput. Kad radnja uspije, a osvježavanje ne, aplikacija javlja uspjeh.
 - Dnevnik na kartici Članovi: sva povijest, filtri po osobi, vrsti i datumu, „Učitaj još“ i izvoz za Excel. Bilježe se i brisanja i promjene postavki, a uz izmjenu i staro stanje, pa se vidi što se promijenilo.
+- Gumbi za rukavice: na mobitelu i tabletu sve što se dodiruje ima barem 44 × 44 piksela (mali gumbi, stavke na karticama poslova, prekidač Po vrsti / Popis / Karta, inicijali u zaglavlju, „+“ i „×“).
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
