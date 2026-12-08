@@ -22,6 +22,7 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 - **Potrošni materijal i rokovi**, npr. lijekovi i baterije.
 - **Karta stanice** u mjerilu, **naljepnice s QR kodom** za opremu i police, skeniranje.
 - **Obavijesti na mobitel**, rad bez signala i ikona na početnom zaslonu.
+- **Tamni izgled**, a za jako sunce svijetli, s jačim kontrastom. Bira se u izborniku.
 - **Vrijednost opreme i dnevnik** svih promjena, za oružara i pročelnika.
 
 ## Tko što smije
