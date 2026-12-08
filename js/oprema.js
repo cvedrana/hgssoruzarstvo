@@ -201,7 +201,7 @@ const skupinaZaPregled = g => g.a.filter(x => zaSkupniPregled(x) && uOruzarstvu(
 function spremiPregledGrupe(gid){
   const g = grupaPoKljucu(GRK[gid]);
   const dat = val("c_dat"), tko = val("c_tko"), nap = val("c_nap"), a = g ? skupinaZaPregled(g) : [];
-  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  if(!dat || dat > iso(0)){ greskaPolja("c_dat", dat ? "Datum pregleda ne može biti u budućnosti." : "Upiši datum pregleda."); return; }
   // dok je obrazac bio otvoren, skupina se možda promijenila: tada se obrazac osvježi i ništa ne sprema
   if(a.map(x => x.id).join() !== PG.ids.join()){
     toast("Skupina se u međuvremenu promijenila. Provjeri popis pa spremi.", "warn");
@@ -316,11 +316,11 @@ async function posaljiZaduznicu(){
   const or = jeOruzar(), ids = KOS.filter(id => { const i = byId(id); return i && !zapreka(i); });
   if(!ids.length){ toast("Na zadužnici nema dostupne opreme.", "warn"); return; }
   const trajno = or && val("k_vrsta") === "trajno", rok = val("k_rok"), svrha = val("k_svrha");
-  if(!trajno && (!rok || rok < iso(0))){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
+  if(!trajno && (!rok || rok < iso(0))){ greskaPolja("k_rok", "Rok povrata mora biti danas ili kasnije."); return; }
   const gotovo = () => { KOS = []; KOS_F = {}; kosSpremi(); };
   if(or){
     const clan = val("k_clan"), c = CL.find(x => x.id === clan);
-    if(!clan){ toast("Odaberi kome se izdaje.", "warn"); el("k_clan").focus(); return; }
+    if(!clan){ greskaPolja("k_clan", "Odaberi kome se izdaje."); return; }
     return radnja(async () => { await rpc("zaduzi_vise", {p_oprema: ids, p_clan: clan, p_rok: trajno ? null : rok, p_svrha: svrha, p_trajno: trajno}); gotovo(); },
       komada(ids.length) + ": zaduženo na " + (c ? c.ime : "člana") + (trajno ? ", trajno." : ", rok " + fmt(rok) + "."));
   }

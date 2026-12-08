@@ -182,7 +182,7 @@ function prijaviDogadaj(id){
 }
 function posaljiDogadaj(id){
   const opis = val("g_opis");
-  if(!opis){ toast("Opiši što se dogodilo.", "warn"); return; }
+  if(!opis){ greskaPolja("g_opis", "Opiši što se dogodilo."); return; }
   return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
     id + " je u karanteni. Oružar to vidi na Početnoj.");
 }
@@ -207,9 +207,9 @@ function servisForm(id){
 }
 async function spremiServis(id){
   const dat = val("s_dat"), bez = el("s_bez") && el("s_bez").checked, slj = bez ? null : (val("s_do") || null);
-  if(!dat){ toast("Upiši datum servisa.", "warn"); return; }
-  if(!bez && !slj){ toast("Upiši rok sljedećeg servisa ili označi da servis više ne treba.", "warn"); el("s_do").focus(); return; }
-  if(slj && (slj <= dat || slj <= iso(0))){ toast("Sljedeći servis mora biti nakon današnjeg dana.", "warn"); el("s_do").focus(); return; }
+  if(!dat){ greskaPolja("s_dat", "Upiši datum servisa."); return; }
+  if(!bez && !slj){ greskaPolja("s_do", "Upiši rok sljedećeg servisa ili označi da servis više ne treba."); return; }
+  if(slj && (slj <= dat || slj <= iso(0))){ greskaPolja("s_do", "Sljedeći servis mora biti nakon današnjeg dana."); return; }
   const i = byId(id), naPregled = i && i.psa && i.status === "NA SERVISU";
   if(await radnja(() => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: val("s_nap")}),
     naPregled ? "Servis je upisan. Prije uporabe upiši pregled." : "Servis je upisan.", true)) openItem(id);
@@ -241,7 +241,7 @@ const BLOK = {"KARANTENA": "u karanteni", "NA PREGLEDU": "na pregledu"};   // sa
 const blokOd = i => i && i.psa && BLOK[i.status] ? i.pregledOd : null;
 function doCheck(id){
   const nalaz = val("c_nalaz"), dat = val("c_dat"), i = byId(id), od = blokOd(i);
-  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  if(!dat || dat > iso(0)){ greskaPolja("c_dat", dat ? "Datum pregleda ne može biti u budućnosti." : "Upiši datum pregleda."); return; }
   const blok = i && i.psa && BLOK[i.status] && /^ISPRAVNO/.test(nalaz);
   const poruka = !blok ? "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + "."
     : od && dat < od ? "Pregled je upisan u povijest. Komad ostaje " + BLOK[i.status] + " jer je pregled stariji od " + fmt(od)
@@ -250,8 +250,11 @@ function doCheck(id){
     p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}), poruka);
 }
 function setStatus(id, st){
-  const i = byId(id);
-  return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".");
+  const i = byId(id), prije = i && i.status;
+  // "Na servis" greškom: komad koji nije sigurnosna oprema vraća se jednim dodirom (sigurnosna oprema sa servisa izlazi pregledom)
+  const vrati = i && !i.psa && prije === "NA STANJU" && st === "NA SERVISU"
+    ? () => radnja(() => rpc("postavi_status", {p_oprema: id, p_status: prije}), i.naziv + ": vraćeno na stanje.") : null;
+  return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".", false, vrati);
 }
 /* Komad koji nije sigurnosna oprema vraća se iz karantene uz potvrdu; sigurnosna oprema samo ispravnim pregledom. */
 function vratiIzKarantene(id){

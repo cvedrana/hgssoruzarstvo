@@ -22,7 +22,8 @@ test('oružar zaprima povrat po komadu: jedan u redu s napomenom, drugi nije u r
     await uze.getByRole('button', { name: 'Nije u redu' }).click();
     await expect(uze.locator('.r_opis')).toBeFocused();
     await sheet.getByRole('button', { name: 'Zaprimi označeno' }).click();
-    await expect(poruka(page)).toContainText('Opiši što nije u redu.');
+    await expect(uze.locator('.polje-gr')).toHaveText('Opiši što nije u redu.');   // poruka uz polje
+    await expect(uze.locator('.r_opis')).toBeFocused();
     await uze.locator('.r_opis').fill('Plašt prerezan na 20 m');
     await sheet.getByRole('button', { name: 'Zaprimi označeno' }).click();
     await expect(poruka(page)).toContainText('Povrat je zaprimljen: 2 komada. Komad koji nije u redu je u karanteni.');

@@ -165,10 +165,10 @@ function robaVelPrijedlog(vel){
 }
 function spremiIzdavanje(zahId){
   const a = artOd(val("r_art")), v = val("r_vel"), c = val("r_clan"), kol = Math.round(Number(val("r_kol")) || 0);
-  if(!c){ toast("Odaberi kome se izdaje.", "warn"); el("r_clan").focus(); return; }
-  if(!a || !v){ toast("Odaberi artikl i veličinu.", "warn"); return; }
-  if(kol < 1){ toast("Količina mora biti barem 1.", "warn"); return; }
-  if(zalihaOd(a.id, v) < kol){ toast("Na skladištu nema dovoljno veličine " + velNaziv(v) + ". Upiši primku ili odaberi drugu veličinu.", "warn"); return; }
+  if(!c){ greskaPolja("r_clan", "Odaberi kome se izdaje."); return; }
+  if(!a || !v){ greskaPolja(a ? "r_vel" : "r_art", "Odaberi artikl i veličinu."); return; }
+  if(kol < 1){ greskaPolja("r_kol", "Količina mora biti barem 1."); return; }
+  if(zalihaOd(a.id, v) < kol){ greskaPolja("r_kol", "Na skladištu nema dovoljno veličine " + velNaziv(v) + ". Upiši primku ili odaberi drugu veličinu."); return; }
   return radnja(() => rpc("izdaj_robu", {p_clan: c, p_artikl: a.id, p_velicina: v, p_kolicina: kol, p_napomena: val("r_nap"), p_zahtjev: zahId}),
     a.n + ", " + velNaziv(v) + ": izdano, " + imeClana(c) + ".");
 }
@@ -214,7 +214,7 @@ function primkaForm(artId){
 }
 function spremiPrimku(artId){
   const kol = Math.round(Number(val("p_kol")) || 0), v = val("p_vel");
-  if(!kol){ toast("Upiši koliko je komada.", "warn"); return; }
+  if(!kol){ greskaPolja("p_kol", "Upiši koliko je komada."); return; }
   return radnja(() => rpc("primi_robu", {p_artikl: artId, p_velicina: v, p_kolicina: kol}),
     (kol > 0 ? "Na skladište je dodano " : "Sa skladišta je oduzeto ") + Math.abs(kol) + ", veličina " + velNaziv(v) + ".");
 }
@@ -244,8 +244,8 @@ function artiklMjera(){
 }
 function spremiArtikl(id){
   const naziv = val("a_naziv"), vel = [...new Set(val("a_vel").split(/[,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean))];
-  if(!naziv){ toast("Upiši naziv artikla.", "warn"); return; }
-  if(!vel.length){ toast("Upiši barem jednu veličinu.", "warn"); return; }
+  if(!naziv){ greskaPolja("a_naziv", "Upiši naziv artikla."); return; }
+  if(!vel.length){ greskaPolja("a_vel", "Upiši barem jednu veličinu."); return; }
   const polja = {naziv, mjera: val("a_mjera"), velicine: vel, min_kol: Math.max(0, Math.round(Number(val("a_min")) || 0)),
     kroj: val("a_kroj") || null, mjesto_id: val("a_mj") || null, polica: val("a_pol")};
   if(id) polja.aktivan = !!(el("a_akt") && el("a_akt").checked);
@@ -291,6 +291,6 @@ function robaVelZahtjev(){
 }
 function posaljiZahtjevRobe(){
   const a = artOd(val("r_art")), v = val("r_vel");
-  if(!a || !v){ toast("Odaberi što trebaš i veličinu.", "warn"); return; }
+  if(!a || !v){ greskaPolja(a ? "r_vel" : "r_art", "Odaberi što trebaš i veličinu."); return; }
   return radnja(() => rpc("zatrazi_robu", {p_artikl: a.id, p_velicina: v, p_razlog: val("r_razlog")}), "Zahtjev je poslan oružaru.");
 }

@@ -156,7 +156,7 @@ function greska(e){
    inače pošalje istu radnju dvaput. Ako je radnja uspjela, a osvježavanje nije, javlja se uspjeh,
    da je korisnik ne ponovi. Nakon greške podaci se ipak osvježe, da drugi oružar ne radi na starom stanju. */
 let RADNJA_TECE = false;
-async function radnja(posao, poruka, ostaviList){
+async function radnja(posao, poruka, ostaviList, ponisti){
   if(RADNJA_TECE){ toast("Pričekaj, prethodna radnja još traje.", "warn", 1800); return false; }
   RADNJA_TECE = true;
   const d = window.event && window.event.target, gumb = d && d.closest ? d.closest("button") : null;
@@ -167,7 +167,7 @@ async function radnja(posao, poruka, ostaviList){
   pusti();
   if(!ostaviList) closeSheet();
   try{ await osvjezi(); }catch(e){ /* radnja je spremljena; podaci se osvježe pri sljedećem otvaranju */ }
-  if(poruka) toast(poruka, "ok");
+  if(poruka) toast(poruka, "ok", ponisti ? 8000 : 0, ponisti ? {t: "Poništi", f: ponisti} : null);
   return true;
 }
 

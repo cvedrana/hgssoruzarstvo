@@ -14,7 +14,7 @@ test('oružar dodaje članicu s početnom lozinkom (Edge Function, Admin API)', 
   await page.locator('#c_spol').selectOption('Z');
   await page.locator('#c_loz').fill('kratka');
   await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
-  await toast(page, 'najmanje 10 znakova');
+  await expect(page.locator('#c_loz_gr')).toContainText('najmanje 10 znakova');   // poruka uz polje
   await page.locator('#c_loz').fill('pocetna-lozinka-123');
   await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
   await toast(page, 'Nova Članica je na popisu. Javi joj lozinku.');

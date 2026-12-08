@@ -144,13 +144,13 @@ function vNovo(){
 }
 async function addItem(sljedeci){
   const p = procitajOpremu(), prva = val("f_id").toUpperCase(), n = Math.max(1, Math.min(50, Number(val("f_n")) || 1));
-  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
-  if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(prva)){ toast("Oznaka smije sadržavati samo velika slova, brojke i crticu.", "warn"); return; }
+  if(!p.naziv){ greskaPolja("f_naziv", "Upiši naziv opreme."); return; }
+  if(!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(prva)){ greskaPolja("f_id", "Oznaka ima 3 do 32 znaka: velika slova, brojke i crtica."); return; }
   const m = prva.match(/^(.*?)(\d+)$/);
-  if(n > 1 && !m){ toast("Za više komada oznaka mora završavati brojem.", "warn"); return; }
+  if(n > 1 && !m){ greskaPolja("f_id", "Za više komada oznaka mora završavati brojem."); return; }
   const ids = n === 1 ? [prva] : Array.from({length: n}, (_, k) => m[1] + String(Number(m[2]) + k).padStart(m[2].length, "0"));
   const zauzeta = ids.find(id => IDX.has(id));
-  if(zauzeta){ toast("Oznaka " + zauzeta + " već postoji.", "warn"); return; }
+  if(zauzeta){ greskaPolja("f_id", "Oznaka " + zauzeta + " već postoji."); return; }
   const pregled = p.psa ? val("f_pregled") : "", pregledao = val("f_pregledao") || (JA ? JA.ime : "");
   try{
     /* Jedna radnja u bazi: oprema, prvi pregled i zatvaranje nabave upišu se zajedno ili nikako. */
@@ -174,7 +174,7 @@ function urediForm(id){
 }
 async function spremiOpremu(id){
   const p = procitajOpremu();
-  if(!p.naziv){ toast("Upiši naziv opreme.", "warn"); return; }
+  if(!p.naziv){ greskaPolja("f_naziv", "Upiši naziv opreme."); return; }
   if(await radnja(() => izmijeni("oprema", "id", id, p), id + " je spremljen.", true)) openItem(id);
 }
 

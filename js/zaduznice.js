@@ -136,7 +136,7 @@ function odobriZad(k){
 function odluciZad(k){
   const g = ZADREG[k]; if(!g) return;
   const rok = val("l_rok");
-  if(!rok || rok < iso(0)){ toast("Rok povrata mora biti danas ili kasnije.", "warn"); return; }
+  if(!rok || rok < iso(0)){ greskaPolja("l_rok", "Rok povrata mora biti danas ili kasnije."); return; }
   const da = [...document.querySelectorAll(".o_cb")].filter(c => c.checked).map(c => Number(c.value));
   if(!da.length){ toast("Nijedan komad nije označen. Ako ne izdaješ ništa, odbij zadužnicu.", "warn"); return; }
   const izuzmi = g.a.map(x => x.id).filter(id => !da.includes(id));
@@ -211,7 +211,7 @@ function zaprimiZad(){
   const st = [...document.querySelectorAll(".pov-st")].filter(s => s.querySelector(".r_cb").checked);
   if(!st.length){ toast("Označi barem jedan komad.", "warn"); return; }
   const bez = st.find(s => s.dataset.ispravno === "ne" && !s.querySelector(".r_opis").value.trim());
-  if(bez){ toast("Opiši što nije u redu.", "warn"); bez.querySelector(".r_opis").focus(); return; }
+  if(bez){ greskaPolja(bez.querySelector(".r_opis"), "Opiši što nije u redu."); return; }
   const stavke = st.map(s => ({id: Number(s.dataset.id), ispravno: s.dataset.ispravno !== "ne", opis: s.querySelector(".r_opis").value.trim()}));
   const los = stavke.filter(x => !x.ispravno).length;
   return radnja(() => rpc("zaprimi_povrat", {p_stavke: stavke}), "Povrat je zaprimljen: " + komada(stavke.length) + "."
