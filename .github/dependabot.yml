@@ -1,0 +1,18 @@
+# Dependabot jednom tjedno provjerava akcije u GitHub Actions, a jednom mjesečno alate za testove.
+# Aplikacija sama nema ovisnosti.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      akcije:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      alati-za-testove:
+        patterns: ["*"]

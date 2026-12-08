@@ -1,0 +1,36 @@
+name: Prijedlog
+description: Nova mogućnost ili bolji način rada.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: sto
+    attributes:
+      label: Što treba?
+    validations:
+      required: true
+  - type: textarea
+    id: zasto
+    attributes:
+      label: Kome i zašto?
+      description: Tko će to koristiti i u kojoj situaciji, npr. oružar na inventuri ili član na akciji.
+    validations:
+      required: true
+  - type: textarea
+    id: kako
+    attributes:
+      label: Kako bi moglo izgledati?
+      description: Skica, primjer ili poveznica, ako postoji.
+  - type: dropdown
+    id: podrucje
+    attributes:
+      label: Područje
+      options:
+        - Oprema
+        - Zadužnice
+        - Pregledi
+        - Roba
+        - Nabava i rokovi
+        - Karta i naljepnice
+        - Obavijesti
+        - Članovi i prijava
+        - Drugo

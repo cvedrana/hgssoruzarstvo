@@ -1,8 +1,27 @@
 # Oružarstvo Zlatar Bistrica
 
-Aplikacija za vođenje oružarstva HGSS stanice Zlatar Bistrica: inventar, zadužnice, pregledi sigurnosne opreme, kompleti za akciju, potrošni materijal, rokovi, karta stanice i naljepnice s QR kodom.
+[![Testovi](https://github.com/cvedrana/hgssoruzarstvo/actions/workflows/testovi.yml/badge.svg?branch=main)](https://github.com/cvedrana/hgssoruzarstvo/actions/workflows/testovi.yml)
 
-Aplikacija je statična stranica (GitHub Pages). Podaci, prijava i pravila žive u Supabase projektu, pa svi članovi rade nad istim podacima.
+Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po komad, zadužnice, preglede sigurnosne opreme, komplete za akciju, robu, nabavu, potrošni materijal i rokove. Ima kartu stanice, naljepnice s QR kodom i obavijesti na mobitel.
+
+**Aplikacija:** https://cvedrana.github.io/hgssoruzarstvo/ (prijava samo za članove stanice)
+
+[Postavljanje](POSTAVLJANJE.md) · [Kako raditi na kodu](CONTRIBUTING.md) · [Promjene](CHANGELOG.md) · [Sigurnost](SECURITY.md)
+
+> **English.** Equipment-store app of the Croatian Mountain Rescue Service (HGSS) station Zlatar Bistrica: equipment tracked piece by piece, loans, safety-gear inspections, kits, clothing by size, procurement, a station map, QR labels and push notifications. A static site on GitHub Pages backed by Supabase (Postgres with row-level security, Auth, Storage, Edge Functions), with no build step and no runtime dependencies. The app and its documentation are in Croatian.
+
+## Što aplikacija radi
+
+- **Oprema** komad po komad, s oznakom `ZB-KKK-NNN`. Vidi se po kategoriji, zoni, mjestu na karti i vrsti spašavanja. Pretraga radi i s hrvatskim riječima.
+- **Zadužnice.** Član složi popis i pošalje ga, a oružar ga odobri. Uz zadužnicu idu fotografije. Kad oružar nije na stanici, član može sam javiti povrat. Za opremu koja kasni stiže podsjetnik.
+- **Sigurnosna oprema** s datumom proizvodnje, godišnjim pregledom i rokom rashoda. Bez valjanog pregleda ne izdaje se.
+- **Kompleti i Zona 0.** Sadržaj kompleta seli se s kompletom. Početna pokazuje je li oprema za akciju spremna.
+- **Roba:** odjeća i obuća po kroju i veličini, zahtjevi članova, izdavanje i skladište po policama.
+- **Nabava:** oružar šalje zahtjev, pročelnik ga odobrava, a kad oprema stigne, upisuje se u inventar.
+- **Potrošni materijal i rokovi**, npr. lijekovi i baterije.
+- **Karta stanice** u mjerilu, **naljepnice s QR kodom** za opremu i police, skeniranje.
+- **Obavijesti na mobitel**, rad bez signala i ikona na početnom zaslonu.
+- **Vrijednost opreme i dnevnik** svih promjena, za oružara i pročelnika.
 
 ## Tko što smije
 
@@ -28,31 +47,11 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - **Sigurnosna oprema.** Užad, pojasevi, karabineri, sprave, trake i kacige. Za nju se prati datum proizvodnje, godišnji pregled i rok rashoda. Bez važećeg pregleda ne može se izdati.
 - **Komplet.** Torba ili akija sa svojim sadržajem. Sadržaj živi tamo gdje i komplet, a zadužuje se samo cijeli komplet.
 - **Zona i mjesto.** Zona kaže kamo oprema pripada. Mjesto je regal, zid ili ormar na karti stanice. Polica, kuka ili ladica upisuje se uz komad.
-- **Zona 0.** Oprema za akciju. Ne posuđuje se, a ploča oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
+- **Zona 0.** Oprema za akciju. Ne posuđuje se, a Početna oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
 - **Vrsta spašavanja.** Tehničko, prva pomoć, transport, speleo, voda, zima i druge. Kategorija daje zadanu vrstu, a komad je može promijeniti. Oprema se po njoj prikazuje u pločicama.
 - **Roba.** Odjeća i obuća koju član dobiva trajno. Vodi se po veličini i količini, bez naljepnice na svakom komadu. Član ima upisane veličine i šalje zahtjeve, oružar izdaje i vodi skladište.
 - **Zahtjev za nabavu.** Oružar šalje zahtjev za opremu koju treba kupiti, pročelnik ga odobrava ili odbija s obrazloženjem. Odobreno se naruči, a kad stigne, upisuje se u inventar s već upisanim podacima. Odobren zahtjev se više ne mijenja.
 - **Preslagivanje.** Prijedlog za razgovor u stanici: karta danas i prijedlog, fotografije regala i koraci redom. Oružar označava napravljene korake. Poveznica `#t=preslagivanje` otvara karticu nakon prijave.
-
-## Što je u repozitoriju
-
-| Datoteka | Opis |
-|---|---|
-| `index.html` | Kostur stranice. Učitava stil i skripte, bez vanjskih biblioteka. |
-| `css/aplikacija.css` | Sav izgled. |
-| `js/` | Aplikacija po cjelinama (prijava, oprema, karta, zadužnice, roba...). Obične skripte, učitavaju se redom iz `index.html`. |
-| `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
-| `config.js` | Adresa Supabase projekta, javni ključ i javni ključ za obavijesti. Jedino mjesto koje treba urediti. |
-| `sw.js`, `manifest.webmanifest`, `ikone/` | Obavijesti na mobitel, rad bez signala i ikona za početni zaslon. |
-| `supabase/functions/obavijesti/` | Edge Function koja šalje obavijesti (Web Push, bez vanjskih biblioteka). |
-| `supabase/functions/clanovi/` | Edge Function kojom oružar dodaje članove i postavlja lozinke. |
-| `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
-| `testovi/` | Testovi baze i testovi u pregledniku. Pokreću se na svakom pull requestu. |
-| `POSTAVLJANJE.md` | Postavljanje korak po korak. |
-| `CONTRIBUTING.md` | Kako raditi na kodu: lokalno pokretanje, testovi, pravila za izmjene. |
-| `CHANGELOG.md` | Popis promjena. |
-
-Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
 
 ## Pravila koja provodi baza
 
@@ -67,9 +66,28 @@ Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice n
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
 - Svaki unos i izmjena zapisuju se u dnevnik s imenom i vremenom.
 
+## Kako je složena
+
+Aplikacija je statična stranica, bez builda i bez vanjskih biblioteka. Podaci, prijava i pravila žive u Supabaseu, pa svi članovi rade nad istim podacima.
+
+```mermaid
+flowchart LR
+  A["GitHub Actions<br>testovi"] -- "objava kad testovi prođu" --> P["GitHub Pages<br>stranica aplikacije"]
+  P -- "HTML, CSS, JS" --> U["Mobitel, tablet<br>ili računalo"]
+  U -- "podaci i fotografije" --> S["Supabase<br>prijava, baza s pravilima,<br>fotografije"]
+  U -- "oružar dodaje članove" --> C["Edge Function<br>clanovi"]
+  C -- "Admin API" --> S
+  S -- "zadužnica, povrat, roba,<br>nabava, podsjetnik" --> O["Edge Function<br>obavijesti"]
+  O -- "Web Push" --> U
+```
+
+- `supabase/schema.sql` je cijela baza: tablice, prava pristupa (RLS) i pravila. Smije se pokrenuti ponovno.
+- Testovi se pokreću na svakom pull requestu. Stranica se objavljuje tek kad testovi na grani `main` prođu.
+- Ključ u `config.js` javan je namjerno. Podatke štite pravila u bazi.
+
 ## Prijava
 
-Član se prijavljuje e-poštom i lozinkom (najmanje 10 znakova). Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi `POSTAVLJANJE.md`). Adresa koja nije na popisu članova ne može otvoriti račun.
+Član se prijavljuje e-poštom i lozinkom (najmanje 10 znakova). Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi [POSTAVLJANJE.md](POSTAVLJANJE.md)). Tko nije na popisu članova, ne može se prijaviti poveznicom i ne vidi nikakve podatke.
 
 ## Bez signala
 
@@ -89,9 +107,32 @@ QR na naljepnici je poveznica na karticu opreme (`.../#o=ZB-UZE-001`) ili na pop
 
 Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio QR koda.
 
+## Što je u repozitoriju
+
+| Datoteka | Opis |
+|---|---|
+| `index.html` | Kostur stranice. Učitava stil i skripte, bez vanjskih biblioteka. |
+| `css/aplikacija.css` | Sav izgled. |
+| `js/` | Aplikacija po cjelinama (prijava, oprema, karta, zadužnice, roba...). Obične skripte, učitavaju se redom iz `index.html`. |
+| `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
+| `config.js` | Adresa Supabase projekta, javni ključ i javni ključ za obavijesti. Jedino mjesto koje treba urediti. |
+| `sw.js`, `manifest.webmanifest`, `ikone/` | Obavijesti na mobitel, rad bez signala i ikona za početni zaslon. |
+| `supabase/functions/obavijesti/` | Edge Function koja šalje obavijesti (Web Push, bez vanjskih biblioteka). |
+| `supabase/functions/clanovi/` | Edge Function kojom oružar dodaje članove i postavlja lozinke. |
+| `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
+| `testovi/` | Testovi baze i testovi u pregledniku. Pokreću se na svakom pull requestu. |
+| `.github/` | GitHub Actions (testovi i objava), predlošci za prijavu greške i pull request, Dependabot i CODEOWNERS. |
+| `POSTAVLJANJE.md` | Postavljanje korak po korak. |
+| `CONTRIBUTING.md` | Kako raditi na kodu: lokalno pokretanje, testovi, pravila za izmjene. |
+| `CHANGELOG.md` | Popis promjena. |
+| `SECURITY.md` | Kako prijaviti sigurnosni propust. |
+
+Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice nisu u repozitoriju. Čuvaju se u bazi, iza prijave.
+
 ## Što još nije napravljeno
 
-- Obavijest oružaru e-poštom kad stigne zadužnica. Zadužnice se vide na ploči i u brojaču na kartici.
+- Obavezna promjena početne lozinke pri prvoj prijavi.
+- Obavijesti e-poštom. Obavijesti zasad stižu na mobitel, a zadužnice se vide i na Početnoj.
 - Izmjene bez mreže. Bez signala aplikacija samo prikazuje zadnje učitane podatke.
 - Uređivanje karte iz aplikacije. Mjesta i tlocrt mijenjaju se u Supabase Table Editoru (tablice `mjesta` i `postavke`).
 - Inventura po zoni i fotografije opreme.
