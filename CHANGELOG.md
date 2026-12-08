@@ -94,6 +94,11 @@
   - S druge kartice vraća na Početnu.
   - Tek s Početne izlazi.
   - Kartica zatvorena gumbom ne ostavlja suvišan korak, pa jedan Natrag ne „propadne“.
+- Povrat po komadu:
+  - Pri zaprimanju povrata za svaki komad se bira „U redu“ ili „Nije u redu“, uz napomenu.
+  - Za komad koji nije u redu opis je obavezan. Takav komad ide u karantenu, a opis postaje razlog karantene i ostaje u povijesti zadužnice.
+  - Članova napomena uz javljeni povrat vidi se u obrascu.
+  - Sve se zaprima zajedno ili ništa.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

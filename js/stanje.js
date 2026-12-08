@@ -6,7 +6,8 @@ const STATUSI = ["NA STANJU", "ZADUŽENO", "U AKCIJI", "NA SERVISU", "NA PREGLED
 const STATUS_NAZIV = {"NA STANJU": "Na mjestu", "ZADUŽENO": "Zaduženo", "U AKCIJI": "U akciji", "NA SERVISU": "Na servisu",
   "NA PREGLEDU": "Na pregledu", "KARANTENA": "Karantena", "RASHODOVANO": "Rashodovano"};
 const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
-const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod"};
+const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod",
+  "OŠTEĆENO": "Nije u redu", "PRIJAVLJEN DOGAĐAJ": "Prijavljeno oštećenje"};   // zadnja dva samo kod povrata
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
 const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član"};
 let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
@@ -45,7 +46,7 @@ function mapirajOpremu(o){
 }
 const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
   svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
-  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, z: z.zaduznica || "", trajno: !!z.trajno,
+  razlog: z.razlog, vrat: z.vrat, zaprimio: z.zaprimio, stanje: z.stanje_povrat, opis: z.povrat_opis || "", z: z.zaduznica || "", trajno: !!z.trajno,
   javljen: z.javljen_povrat || null, pnap: z.povrat_napomena || ""});
 
 /* Rad bez signala: zadnje učitani podaci čuvaju se na uređaju (samo za prijavljenog člana, brišu se pri odjavi).
