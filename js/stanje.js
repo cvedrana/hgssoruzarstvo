@@ -164,6 +164,8 @@ async function radnja(posao, poruka, ostaviList){
    Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
 const rashod = it => it.rokRashoda || null;
 const sljPregled = it => it.sljPregl || null;
+/* Skupni pregled: sigurnosna oprema osim one u karanteni, koja se pregledava zasebno, na svojoj kartici. */
+const zaSkupniPregled = it => it.psa && it.status !== "KARANTENA";
 function psaStanje(it){
   if(!it.psa) return null;
   const r = rashod(it);

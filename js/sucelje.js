@@ -348,6 +348,7 @@ function ukrasi(){
         else if(/^(Stanje|Status)$/.test(l)) td.classList.add("c-stat");
         else { td.dataset.l = l; if(txt === "-" || txt === "") td.classList.add("c-prazno"); }
       });
+      if(tr.querySelector(".c-chk") && tr.querySelector(".c-stat")) tr.classList.add("chk-l");
       if(tr.querySelector(".pill.p-bad")) tr.classList.add("s-bad");
       else if(tr.querySelector(".pill.p-warn")) tr.classList.add("s-warn");
     });

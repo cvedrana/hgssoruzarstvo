@@ -2,11 +2,24 @@
 /* Pregledi sigurnosne opreme, nabava, potrošno i rokovi. */
 
 /* ---------- pregledi sigurnosne opreme ---------- */
-let PREG_SVE = false;
-function vPregledi(){
+/* Filtar popisa: "red" (hitno i uskoro), "hitno", "uskoro" ili "sve". Pločice na vrhu su filtri. */
+let PREG_FILT = "red";
+const PREG_SEL = new Set();   // komadi označeni za skupni pregled
+const PREG_UVJET = {sve: () => true, hitno: x => x.s.k === "bad", uskoro: x => x.s.k === "warn", red: x => x.s.k !== "ok"};
+function pregPopis(){
   const sve = S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)})).sort((a, b) => a.s.n - b.s.n);
-  const bad = sve.filter(x => x.s.k === "bad").length, warn = sve.filter(x => x.s.k === "warn").length;
-  const list = PREG_SVE ? sve : sve.filter(x => x.s.k !== "ok");
+  return {sve, list: sve.filter(PREG_UVJET[PREG_FILT] || PREG_UVJET.red)};
+}
+const pregFilt = f => { PREG_FILT = PREG_FILT === f ? "red" : f; render(); };
+function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); render(); }
+function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i)) PREG_SEL.add(x.i.id); }); render(); }
+function pregOdznaci(){ PREG_SEL.clear(); render(); }
+function vPregledi(){
+  const {sve, list} = pregPopis(), or = jeOruzar();
+  const bad = sve.filter(PREG_UVJET.hitno).length, warn = sve.filter(PREG_UVJET.uskoro).length;
+  const ima = new Set(sve.filter(x => zaSkupniPregled(x.i)).map(x => x.i.id));
+  for(const id of PREG_SEL) if(!ima.has(id)) PREG_SEL.delete(id);   // rashodovano, u karanteni ili više nije sigurnosna oprema
+  const moze = list.filter(x => zaSkupniPregled(x.i)), sviOznaceni = moze.every(x => PREG_SEL.has(x.i.id));
   const kar = quarantine();
   return `
   ${kar.length ? `<div class="card tbl"><h2>Karantena</h2>
@@ -18,20 +31,27 @@ function vPregledi(){
     Svaki komad pregledava se barem jednom godišnje. Tekstil i plastika rashoduju se najkasnije deset godina od datuma proizvodnje,
     bez obzira na to koliko su korišteni. Metal nema rok, ali ima godišnji pregled.</div>
   <div class="kpis">
-    <div class="kpi"><div class="lab">Sigurnosna oprema</div><div class="val">${sve.length}</div><div class="foot">komada u uporabi</div></div>
-    <div class="kpi ${bad ? "r" : "g"}"><div class="lab">Hitno</div><div class="val">${bad}</div>
-      <div class="foot">pregled istekao ili nedostaje</div></div>
-    <div class="kpi ${warn ? "a" : "g"}"><div class="lab">Uskoro</div><div class="val">${warn}</div>
-      <div class="foot">pregled u idućih ${PRAG.pregled_dana} dana</div></div>
+    <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><div class="lab">Sigurnosna oprema</div><div class="val">${sve.length}</div><div class="foot">komada u uporabi</div></button>
+    <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><div class="lab">Hitno</div><div class="val">${bad}</div>
+      <div class="foot">pregled istekao ili nedostaje</div></button>
+    <button class="kpi kpi-filt ${warn ? "a" : "g"} ${PREG_FILT === "uskoro" ? "on" : ""}" aria-pressed="${PREG_FILT === "uskoro"}" onclick="pregFilt('uskoro')"><div class="lab">Uskoro</div><div class="val">${warn}</div>
+      <div class="foot">pregled u idućih ${PRAG.pregled_dana} dana</div></button>
   </div>
   <div class="card tbl">
-    <div class="ch"><div><h2>${PREG_SVE ? "Sva sigurnosna oprema" : "Na redu za pregled"}</h2>
-      <p class="sub">Poredano po hitnosti. Dodir na redak otvara karticu${jeOruzar() ? ", u njoj se upisuje pregled. Za više jednakih komada pregled se upisuje odjednom, s popisa opreme" : ""}.</p></div>
-      <button class="btn alt sm" onclick="PREG_SVE=!PREG_SVE;render()">${PREG_SVE ? "Samo ono što je na redu" : "Prikaži sve (" + sve.length + ")"}</button></div>
-    ${list.length ? `<table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Proizvedeno</th>
+    <div class="ch"><div><h2>${{sve: "Sva sigurnosna oprema", hitno: "Hitno", uskoro: "Uskoro na pregled"}[PREG_FILT] || "Na redu za pregled"}</h2>
+      <p class="sub">Poredano po hitnosti. Dodir na redak otvara karticu${or ? ". Za skupni pregled označi komade kvačicom pa upiši pregled za sve odjednom. Komad u karanteni pregledava se na svojoj kartici" : ""}.</p></div>
+      ${PREG_FILT !== "red" ? `<button class="btn alt sm" onclick="pregFilt('red')">Poništi filtar</button>` : `<button class="btn alt sm" onclick="pregFilt('sve')">Prikaži sve (${sve.length})</button>`}</div>
+    ${or && moze.length ? `<div class="bar pregsel">
+      ${PREG_SEL.size ? `<button class="btn sm" onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>` : ""}
+      ${sviOznaceni ? "" : `<button class="btn alt sm" onclick="pregOznaci()">Označi sve na popisu (${moze.length})</button>`}
+      ${PREG_SEL.size ? `<button class="btn alt sm" onclick="pregOdznaci()">Poništi označeno</button>` : ""}</div>` : ""}
+    ${list.length ? `<table><thead><tr>${or ? `<th class="sel"></th>` : ""}<th>Oznaka</th><th>Naziv</th><th>Gdje</th><th>Proizvedeno</th>
       <th>Rok rashoda</th><th>Zadnji pregled</th><th>Sljedeći</th><th>Stanje</th></tr></thead><tbody>
     ${list.map(({i, s}) => { const r = rashod(i), sp = sljPregled(i);
       return `<tr class="click" onclick="openItem(${js(i.id)})">
+      ${or ? `<td class="sel" onclick="event.stopPropagation()">${zaSkupniPregled(i)
+        ? `<input type="checkbox" aria-label="Označi ${esc(i.id)}" ${PREG_SEL.has(i.id) ? "checked" : ""} onclick="pregSel(${js(i.id)}, this.checked)">`
+        : `<input type="checkbox" disabled aria-label="${esc(i.id)} je u karanteni, pregledava se na svojoj kartici" title="U karanteni: pregledaj ga na njegovoj kartici">`}</td>` : ""}
       <td class="mono">${esc(i.id)}</td>
       <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
       <td class="tsub">${esc(gdjeTekst(i, 1))}</td>
@@ -57,6 +77,33 @@ function vServis(){
       <td><span class="pill ${s.k === "bad" ? "p-bad" : s.k === "warn" ? "p-warn" : "p-ok"}">${esc(s.t)}</span></td></tr>`).join("")}</tbody></table>`
       : `<div class="empty"><b>Nijedan komad nema rok servisa</b>Upiši ga u Uredi, polje Sljedeći servis do.</div>`}
   </div>`;
+}
+
+/* Skupni pregled odabranih komada: isti datum, nalaz i napomena, upisano sve ili ništa. */
+function skupniPregledForm(){
+  const a = [...PREG_SEL].map(byId).filter(Boolean);
+  if(!a.length) return;
+  list(`${glava("Pregledi", "Skupni pregled, " + komada(a.length))}
+    <div class="sheet-b">
+      <div class="note">${a.slice(0, 12).map(i => esc(i.id + " " + i.naziv)).join("<br>")}${a.length > 12 ? "<br>i još " + (a.length - 12) : ""}</div>
+      <div class="frm">
+        <div class="f"><label for="sp_dat">Datum pregleda</label><input type="date" id="sp_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="sp_tko">Pregled obavio</label><input type="text" id="sp_tko" value="${esc(JA ? JA.ime : "")}"></div>
+        <div class="f full"><label for="sp_nalaz">Nalaz za sve označene</label><select id="sp_nalaz" onchange="el('sp_upoz').style.display = /^ZA /.test(this.value) ? '' : 'none'">
+          ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
+          <div class="hint">Komad koji nije kao ostali odznači i upiši mu pregled zasebno, na njegovoj kartici.</div></div>
+        <div class="f full note d" id="sp_upoz" style="display:none">Svi označeni komadi povlače se iz uporabe, a njihove zadužnice se zatvaraju.</div>
+        <div class="f full"><label for="sp_nap">Napomena <span class="opc">(nije obavezna)</span></label><input type="text" id="sp_nap"></div>
+      </div>
+      <div class="acts"><button class="btn" onclick="spremiSkupniPregled()">Spremi pregled za ${komada(a.length)}</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+async function spremiSkupniPregled(){
+  const ids = [...PREG_SEL], dat = val("sp_dat");
+  if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  if(await radnja(() => rpc("upisi_preglede", {p_oprema: ids, p_datum: dat, p_pregledao: val("sp_tko"), p_nalaz: val("sp_nalaz"), p_napomena: val("sp_nap")}),
+    "Pregled je upisan za " + komada(ids.length) + ".")){ PREG_SEL.clear(); render(); }
 }
 
 /* ---------- nabava i rokovi ---------- */

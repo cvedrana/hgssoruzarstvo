@@ -678,6 +678,33 @@ begin
   end if;
 end $$;
 
+-- Skupni pregled: isti nalaz za više komada, upisan sav ili nikako (npr. dan pregleda karabinera).
+create or replace function public.upisi_preglede(p_oprema text[], p_datum date, p_pregledao text,
+    p_nalaz text default 'ISPRAVNO', p_napomena text default '')
+returns int language plpgsql security definer set search_path = public as $$
+declare v text; n int := 0; v_kar text;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if coalesce(cardinality(p_oprema), 0) = 0 or array_position(p_oprema, null) is not null then
+    raise exception 'Odaberi barem jedan komad.';
+  end if;
+  if cardinality(p_oprema) > 500 then raise exception 'Najviše 500 komada odjednom.'; end if;
+  if (select count(distinct x) from unnest(p_oprema) x) <> cardinality(p_oprema) then
+    raise exception 'Isti komad je odabran dvaput.';
+  end if;
+  -- Komad u karanteni vraća se u uporabu samo pregledom na svojoj kartici, nikad usput u skupnom upisu.
+  perform 1 from public.oprema where id = any(p_oprema) for update;
+  select string_agg(id, ', ' order by id) into v_kar from public.oprema where id = any(p_oprema) and status = 'KARANTENA';
+  if v_kar is not null then
+    raise exception 'U karanteni: %. Takav komad pregledaj zasebno, na njegovoj kartici.', v_kar;
+  end if;
+  foreach v in array p_oprema loop
+    perform public.upisi_pregled(v, p_datum, p_pregledao, p_nalaz, p_napomena);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 -- Svaki član može prijaviti značajan događaj. Oprema odmah ide u karantenu.
 create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p_opis text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -1597,7 +1624,7 @@ grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
-  public.upisi_pregled(text, date, text, text, text, date, int),
+  public.upisi_pregled(text, date, text, text, text, date, int), public.upisi_preglede(text[], date, text, text, text),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
@@ -1676,7 +1703,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261212'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261213'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
