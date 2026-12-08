@@ -61,3 +61,28 @@ test('povrat: skenirano vraćeno označeno je u obrascu povrata', async ({ page 
     sql(`delete from public.zaduzenja where id in (${z})`);
   }
 });
+
+test('skener zatvoren i odmah ponovno otvoren: radi nova kamera, a stara se gasi (pregled PR-a #49)', async ({ page }) => {
+  // prva kamera se pali sporo, druga brzo; obje su pravi MediaStream (iz platna), pa se vidi koja je ugašena
+  await page.addInitScript(() => {
+    let n = 0; window.kamere = [];
+    window.BarcodeDetector = class { async detect() { return []; } };
+    navigator.mediaDevices.getUserMedia = () => {
+      const k = n++, c = document.createElement('canvas'); c.width = c.height = 8;
+      const s = c.captureStream(); window.kamere.push(s);
+      return new Promise((r) => setTimeout(() => r(s), k === 0 ? 900 : 100));
+    };
+  });
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => scanPrompt('otvori'));   // skener sam pali kameru
+  await page.waitForTimeout(60);
+  await page.evaluate(() => { closeSheet(); scanPrompt('otvori'); });
+  await expect.poll(() => page.evaluate(() => kamere.map((s) => s.getTracks()[0].readyState).join()), { timeout: 4000 }).toBe('ended,live');
+  expect(await page.evaluate(() => SK.stream === kamere[1])).toBe(true);   // skener čita s kamere koja se vidi
+  // drugi dodir na "Skeniraj kamerom" dok kamera radi ne pali još jednu
+  await page.evaluate(() => pokreniKameru());
+  await expect.poll(() => page.evaluate(() => kamere.map((s) => s.getTracks()[0].readyState).join())).toBe('ended,live,ended');
+  expect(await page.evaluate(() => SK.stream === kamere[1])).toBe(true);
+  await page.evaluate(() => closeSheet());
+  expect(await page.evaluate(() => kamere[1].getTracks()[0].readyState)).toBe('ended');   // i gasi se kad se zatvori
+});

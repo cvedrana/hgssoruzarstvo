@@ -836,8 +836,10 @@ drop function if exists public.razduzi(bigint, text);
 -- povrata nije mijenjao (nije izdan ni tražen, pregledan, prijavljen ni premješten u drugo stanje). Povrat se vraća
 -- kao da ga nije bilo: zaduženje je opet aktivno, komad zadužen, a prijava oštećenja iz povrata se briše.
 -- Član koji je javio povrat i dalje ima svoju napomenu. Dnevnik bilježi i povrat i poništavanje.
+-- plan_cache_mode: nakon pet poziva u istoj vezi plpgsql prelazi na opći plan, a on dnevnik pretražuje cijeli
+-- (pregled PR-a #50: 60 komada 5,3 s umjesto 65 ms kad je dnevnik velik)
 create or replace function public.ponisti_povrat(p_ids bigint[])
-returns int language plpgsql security definer set search_path = public as $$
+returns int language plpgsql security definer set search_path = public set plan_cache_mode = force_custom_plan as $$
 declare v_id bigint; z public.zaduzenja; o public.oprema; n int := 0;
 begin
   if not public.je_oruzar() then raise exception 'Povrat poništava oružar.'; end if;
@@ -854,7 +856,7 @@ begin
     select * into o from public.oprema where id = z.oprema_id for update;
     -- sigurnosna oprema (i komplet s njom) koja nije u redu izlazi iz karantene ili sa servisa samo pregledom
     if z.stanje_povrat in ('OŠTEĆENO', 'ZA SERVIS', 'ZA RASHOD')
-       and (o.psa or exists (select 1 from public.oprema c where c.komplet = o.id and c.psa)) then
+       and (o.psa or exists (select 1 from public.oprema c where c.komplet = o.id and c.psa and c.status <> 'RASHODOVANO')) then
       raise exception '% je sigurnosna oprema vraćena kao neispravna. Iz karantene izlazi pregledom, pa se povrat ne poništava.', o.id;
     end if;
     -- komad (i sadržaj kompleta) od povrata se nije mijenjao: dnevnik nema ništa novije o njemu, a ni o njegovom sadržaju
@@ -2249,7 +2251,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261225'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261226'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

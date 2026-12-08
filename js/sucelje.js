@@ -2,7 +2,7 @@
 /* Pomoćno za sučelje, prijava i okvir (izbornik, crtanje kartica). */
 
 /* ---------- pomoćno za sučelje ---------- */
-let TOAST_HR = null;
+let TOAST_HR = null, TOAST_HITNO = null;
 /* Poruka na dnu; radnja = {t: "Poništi", f: funkcija} dodaje gumb. Čitač zaslona poruke čita sam (aria-live).
    Poruka s gumbom ne nestaje dok je na njoj pokazivač ili fokus. Vraća element poruke. */
 function toastHr(){
@@ -10,15 +10,21 @@ function toastHr(){
     TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti";
     TOAST_HR.setAttribute("role", "status"); TOAST_HR.setAttribute("aria-live", "polite");
     document.body.appendChild(TOAST_HR);
+    // greška se čita odmah i samo jednom: tekst ide u zasebno, nevidljivo područje, a ne kao alert unutar područja poruka
+    TOAST_HITNO = document.createElement("div"); TOAST_HITNO.className = "za-citac"; TOAST_HITNO.setAttribute("role", "alert");
+    document.body.appendChild(TOAST_HITNO);
   }
   return TOAST_HR;
 }
 function toast(tekst, vrsta, trajanje, radnja){
   toastHr();
   const e = document.createElement("div");
-  if(vrsta === "bad") e.setAttribute("role", "alert");   // greška se čita odmah
   e.className = "toast" + (vrsta ? " t-" + vrsta : "") + (radnja ? " s-radnjom" : "");
   const t = document.createElement("span"); t.textContent = tekst; e.appendChild(t);
+  if(vrsta === "bad"){
+    t.setAttribute("aria-hidden", "true");
+    const n = document.createElement("div"); n.textContent = tekst; TOAST_HITNO.replaceChildren(n);   // nov čvor: čita se i ista poruka
+  }
   if(radnja){
     const b = document.createElement("button"); b.type = "button"; b.textContent = radnja.t;
     b.onclick = () => {
@@ -134,6 +140,7 @@ let GRESKA_N = 0;
 function greskaPolja(polje, poruka){
   const p = typeof polje === "string" ? el(polje) : polje;
   if(!p){ toast(poruka, "warn"); return; }
+  makniGresku(p);   // ista greška dvaput: jedna poruka i jedan par slušatelja
   const f = p.closest(".f, .pov-st") || p.parentNode;
   let g = f.querySelector(".polje-gr");
   if(!g){
@@ -146,15 +153,21 @@ function greskaPolja(polje, poruka){
   p.setAttribute("aria-invalid", "true");
   p.setAttribute("aria-describedby", [...prije, g.id].join(" "));
   const obrazac = p.closest(".frm, .pov-st, form") || f;
+  // poruka nestaje kad se polje ispravi, a i kad kvačica ili izbor u istom obrascu riješi grešku (npr. "servis više ne
+  // treba", druga veličina). Tekst upisan u drugo polje ne rješava je, a ni "change" samog polja, koji nakon Entera
+  // stiže tek kad polje izgubi fokus (promjena polja vidi se već kao "input").
+  const drugo = ev => { const t = ev.target; if(t !== p && t.matches && t.matches("select, input[type=checkbox], input[type=radio]")) makni(); };
   const makni = () => {
     g.remove(); p.removeAttribute("aria-invalid");
     if(prije.length) p.setAttribute("aria-describedby", prije.join(" ")); else p.removeAttribute("aria-describedby");
-    p.removeEventListener("input", makni); obrazac.removeEventListener("change", makni);
+    p.removeEventListener("input", makni); obrazac.removeEventListener("change", drugo); delete p._makniGresku;
   };
-  // poruka nestaje kad se polje ispravi, ali i kad se promijeni drugo polje u obrascu (npr. kvačica "servis više ne treba")
-  p.addEventListener("input", makni); obrazac.addEventListener("change", makni);
+  p._makniGresku = makni;
+  p.addEventListener("input", makni); obrazac.addEventListener("change", drugo);
   p.focus();
 }
+/* Briše grešku uz polje (i oznake za čitač zaslona) kad je kod riješi drukčije, npr. "U redu" u retku povrata. */
+function makniGresku(p){ if(p && p._makniGresku) p._makniGresku(); }
 function statusPill(i){ const [c, t] = statusPrikaz(i); return `<span class="pill ${c}">${esc(t)}</span>`; }
 const psaPill = ps => ps ? `<span class="pill ${ps.k === "ok" ? "p-ok" : ps.k === "warn" ? "p-warn" : "p-bad"}">${esc(ps.t)}</span>` : "";
 const zchip = id => { const z = zonaOd(id); return `<span class="zchip${z && !z.posudiva ? " z0" : ""}">${esc(id)}</span>`; };

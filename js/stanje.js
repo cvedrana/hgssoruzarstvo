@@ -170,6 +170,7 @@ function greska(e){
    inače pošalje istu radnju dvaput. Ako je radnja uspjela, a osvježavanje nije, javlja se uspjeh,
    da je korisnik ne ponovi. Nakon greške podaci se ipak osvježe, da drugi oružar ne radi na starom stanju. */
 let RADNJA_TECE = false;
+const BEZ_PONISTI = {};   // posao to vrati kad se radnja ipak ne može poništiti
 async function radnja(posao, poruka, ostaviList, ponisti){
   if(RADNJA_TECE){ toast("Pričekaj, prethodna radnja još traje.", "warn", 1800); return false; }
   RADNJA_TECE = true;
@@ -181,8 +182,10 @@ async function radnja(posao, poruka, ostaviList, ponisti){
     if(navigator.onLine !== false){ try{ await ucitaj(); }catch(e){} render(); }
     if(BEZ_VEZE){ pusti(); toast("Nema veze, pa se ništa ne sprema. Upisano ostaje u obrascu. Spremi kad se veza vrati.", "warn", 6000); return false; }
   }
-  try{ await posao(); }
+  let rez;
+  try{ rez = await posao(); }
   catch(e){ pusti(); greska(e); osvjezi().catch(() => {}); return false; }
+  if(rez === BEZ_PONISTI) ponisti = null;
   pusti();
   if(!ostaviList) closeSheet();
   try{ await osvjezi(); }catch(e){ /* radnja je spremljena; podaci se osvježe pri sljedećem otvaranju */ }

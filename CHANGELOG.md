@@ -215,6 +215,14 @@
   - Kratki prekid Supabasea (bez veze, 502, 503, 504, 429) ne odjavljuje i ne prikazuje grešku umjesto aplikacije: aplikacija radi sa spremljenim podacima i nastavi kad se Supabase vrati. Odjavljuje samo kad Supabase stvarno odbije prijavu.
   - Osvježavanje prijave odustaje nakon 12 sekundi, pa na slabom signalu ne zaključa sve ostale zahtjeve.
   - Odjava odjavljuje samo ovaj uređaj, ne i člana na mobitelu ili drugom računalu. Druge kartice istog preglednika odjave se odmah.
+- Ispravci nakon neovisnog pregleda PR-ova #49 i #50:
+  - Na mobitelu poruka s gumbom Poništi više ne stoji na × otvorenog lista, pa dodir na × ne poništava prethodnu radnju.
+  - Greška uz polje ostaje dok se polje ne ispravi. Tekst upisan u drugo polje i odlazak iz polja je više ne brišu, a kvačica ili izbor koji je rješava (npr. „servis više ne treba“) i dalje da.
+  - Čitač zaslona grešku čuje odmah i samo jednom. „U redu“ u retku povrata briše i oznake greške za čitač zaslona.
+  - „Na servis“ ne nudi Poništi ni kad je zahtjev za komad stigao nakon zadnjeg učitavanja (servis je odbio zahtjev i članu poslao obavijest, a to se ne vraća).
+  - Skener zatvoren i odmah ponovno otvoren čita s kamere koja se vidi, a stara se gasi. Drugi dodir na „Skeniraj kamerom“ ne pali još jednu kameru.
+  - Povrat kompleta čija je jedina sigurnosna oprema rashodovana može se poništiti. Poništavanje povrata ostaje brzo i kad je dnevnik velik.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.

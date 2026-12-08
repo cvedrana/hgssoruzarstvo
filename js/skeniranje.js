@@ -110,25 +110,27 @@ function nizGotovo(){
 async function pokreniKameru(){
   const g = el("sk_gumb"), kam = el("sk_kam"), v = el("sk_v");
   if(!v) return;
-  let det;
+  // kamera je u lokalnoj varijabli dok se pali: skener zatvoren i odmah ponovno otvoren pokreće drugu, a SK.stream
+  // smije pripasti samo onoj koja još ima svoj prikaz
+  let det, tok;
   try{
     det = new BarcodeDetector({formats: ["qr_code"]});
-    SK.stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+    tok = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
   }catch(e){
-    SK.stream = null;
     toast(e && e.name === "NotAllowedError"
       ? "Pristup kameri nije dopušten. Dopusti kameru u pregledniku ili upiši oznaku ručno."
       : "Kamera nije dostupna na ovom uređaju. Upiši oznaku ručno.", "warn");
     return;
   }
-  // list je zatvoren (Natrag, Esc) dok se kamera palila: ugasi je odmah, da ne snima i ne otvara komade
-  if(el("sk_v") !== v || !el("ov").classList.contains("on")){ SK.stream.getTracks().forEach(t => t.stop()); SK.stream = null; return; }
-  v.srcObject = SK.stream;
+  // list je zatvoren (Natrag, Esc) ili je kamera za isti prikaz već upaljena: ugasi ovu odmah, da ne snima i ne otvara komade
+  if(el("sk_v") !== v || !el("ov").classList.contains("on") || SK.stream){ tok.getTracks().forEach(t => t.stop()); return; }
+  SK.stream = tok;
+  v.srcObject = tok;
   try{ await v.play(); }catch(e){}
   kam.style.display = "block"; if(g) g.style.display = "none";
   let zadnje = 0, pauzaDo = 0;
   const korak = async t => {
-    if(!SK.stream) return;
+    if(SK.stream !== tok) return;
     if(t - zadnje > 180 && t > pauzaDo && v.readyState >= 2){
       zadnje = t;
       try{
@@ -141,7 +143,7 @@ async function pokreniKameru(){
         }
       }catch(e){}
     }
-    if(SK.stream) SK.raf = requestAnimationFrame(korak);
+    if(SK.stream === tok) SK.raf = requestAnimationFrame(korak);
   };
   SK.raf = requestAnimationFrame(korak);
 }

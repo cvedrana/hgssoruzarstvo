@@ -102,3 +102,24 @@ select t.kao('oruzar@test.hr');
 select t.greska($$ select public.ponisti_povrat(array[(select a from p)]) $$, '10 minuta', 'poništava se samo 10 minuta nakon povrata');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok(not has_function_privilege('anon', 'public.ponisti_povrat(bigint[])', 'execute'), 'bez prijave se ne poništava');
+
+-- 5. komplet čija je jedina sigurnosna oprema rashodovana: rashodovani komad više nije dio kompleta (aplikacija ga ne broji
+--    ni u sadržaj), pa se povrat kompleta koji nije u redu poništava kao obična oprema (pregled PR-a #50)
+select set_config('oruzarna.rpc', '1', true);
+update public.oprema set status = 'RASHODOVANO' where id = 'ZB-KAR-002';
+insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+values ('ZB-KPL-002', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 1, public.danas() + 4, 'AKTIVNO');
+update public.oprema set status = 'ZADUŽENO' where id = 'ZB-KPL-002';
+select set_config('oruzarna.rpc', '', true);
+create temp table p2 on commit drop as
+  select (select id from public.zaduzenja where oprema_id = 'ZB-KPL-002' and status = 'AKTIVNO') as k;
+grant select on p2 to authenticated;
+select t.kao('oruzar@test.hr');
+select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id', (select k from p2), 'ispravno', false, 'opis', 'Torba poderana')));
+select t.ok(public.ponisti_povrat(array[(select k from p2)]) = 1,
+  'komplet čija je jedina sigurnosna oprema rashodovana poništava se kao obična oprema');
+reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- 6. poništavanje ne prelazi na opći plan, pa dnevnik ne pretražuje cijeli (pregled PR-a #50)
+select t.ok((select proconfig from pg_proc where oid = 'public.ponisti_povrat(bigint[])'::regprocedure)
+            @> array['plan_cache_mode=force_custom_plan'], 'poništavanje povrata uvijek koristi plan s indeksom');
