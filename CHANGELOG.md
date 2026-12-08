@@ -127,6 +127,14 @@
   - Nema više izohipsi ni oznake „▲ Ivanščica 1060 m“.
   - Isti obris je na dnu zaslona za prijavu.
   - Brojke na pločicama su veće.
+- Ispravci nakon neovisnog pregleda PR-ova #30–#34:
+  - Natrag više ne zatvara aplikaciju kad se kartica otvori preko izbornika Više.
+  - Natrag ne zapinje ni nakon obavijesti, odjave, ponovnog učitavanja ili poveznice. Na računalu Naprijed ne mijenja zaslon.
+  - Nakon odjave sljedeći korisnik kreće s Početne.
+  - U nizu odluka o nabavi odlučeni zahtjev ne otvara se ponovno, ni kad se popis ne osvježi. Fokus prelazi na sljedeći zahtjev.
+  - Izvještaj Zaduženja više ne prepisuje drugi izvještaj odabran dok se čekalo.
+  - Poruka „Zadužnica je ispražnjena“ ima gumb „Poništi“ i fokus je na njemu. Čitač zaslona čuje poruku, a ona ne nestaje dok je na njoj pokazivač ili fokus. Poništi zadržava i ono što je u međuvremenu dodano.
+  - Kod povrata se vide sve napomene člana, a polje za opis kaže da je obavezno.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

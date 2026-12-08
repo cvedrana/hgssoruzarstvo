@@ -138,7 +138,7 @@ async function rucnoOsvjezi(){
   try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
 }
 function greska(e){
-  if(e && e.odjava){ JA = null; closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+  if(e && e.odjava){ JA = null; TAB = "ploca"; closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
 /* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka.

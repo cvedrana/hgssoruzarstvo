@@ -306,7 +306,11 @@ function kosIsprazni(){
   const staro = {kos: KOS.slice(), f: Object.assign({}, KOS_F)};
   kosPolja(); staro.f = Object.assign({}, KOS_F);
   KOS = []; KOS_F = {}; kosSpremi(); closeSheet(); render();
-  toast("Zadužnica je ispražnjena.", "", 7000, {t: "Vrati", f: () => { KOS = staro.kos; KOS_F = staro.f; kosSpremi(); render(); otvoriZaduznicu(); }});
+  // Poništi vraća ispražnjeno, a zadržava i ono što je u međuvremenu dodano
+  const t = toast("Zadužnica je ispražnjena.", "", 7000, {t: "Poništi", f: () => {
+    KOS = [...staro.kos, ...KOS.filter(id => !staro.kos.includes(id))]; KOS_F = Object.assign({}, KOS_F, staro.f);
+    kosSpremi(); render(); otvoriZaduznicu(); }});
+  const b = t.querySelector("button"); if(b) b.focus();   // fokus ne pada na dno stranice
 }
 async function posaljiZaduznicu(){
   const or = jeOruzar(), ids = KOS.filter(id => { const i = byId(id); return i && !zapreka(i); });

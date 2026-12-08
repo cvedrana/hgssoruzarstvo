@@ -15,12 +15,12 @@ window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;
   const c = p.get("t") ? "t:" + p.get("t") : p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
-  try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
-  if(prvaLozinka()){ try{ localStorage.setItem(OTV_K, c); }catch(e){} return; }
-  otvoriOdrediste(c);
+  if(prvaLozinka()){ povNakon(() => { try{ localStorage.setItem(OTV_K, c); }catch(e){} }); return; }
+  povNakon(() => otvoriOdrediste(c));
 });
 
 kosUcitaj();
+povSkladi();   // nakon ponovnog učitavanja: koraci iz prošlog učitavanja vraćaju se, aplikacija kreće s Početne
 ucitajSes();
 const PORUKA_ADRESE = procitajAdresu();
 if(PORUKA_ADRESE && POSTAVLJENO) prikaziPrijavu(PORUKA_ADRESE); else start();

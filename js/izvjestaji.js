@@ -52,6 +52,7 @@ async function napraviIzvjestaj(){
       if(IZV.vrsta !== vrsta) return;   // u međuvremenu je odabran drugi izvještaj
       if(vrsta === "inventar") izvInventar(); else izvVrijednost();
     }
+    if(IZV.vrsta !== vrsta) return;
     render();
     const e = el("izv"); if(e) e.scrollIntoView({behavior: "smooth", block: "start"});
   }catch(e){ greska(e); }
@@ -71,6 +72,7 @@ async function izvZaduzenja(){
   Object.assign(IZV, {od, do: doDana, clan});
   const r = await sve("zaduzenja", "select=id,oprema_id,clan_id,clan_ime,status,od,rok,vrat,trajno,stanje_povrat&status=in.(AKTIVNO,VRACENO)"
     + "&od=lte." + doDana + "&or=(vrat.is.null,vrat.gte." + od + ")&order=od,oprema_id,id" + (clan ? "&clan_id=eq." + encodeURIComponent(clan) : ""));
+  if(IZV.vrsta !== "zaduzenja") return;   // u međuvremenu je odabran drugi izvještaj
   const poClanu = new Map();
   r.forEach(z => {
     if(!poClanu.has(z.clan_id)) poClanu.set(z.clan_id, {ime: (CL.find(c => c.id === z.clan_id) || {}).ime || z.clan_ime, a: []});

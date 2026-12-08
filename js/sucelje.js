@@ -3,9 +3,14 @@
 
 /* ---------- pomoćno za sučelje ---------- */
 let TOAST_HR = null;
-/* Poruka na dnu; radnja = {t: "Vrati", f: funkcija} dodaje gumb (npr. za poništavanje). */
+/* Poruka na dnu; radnja = {t: "Poništi", f: funkcija} dodaje gumb. Čitač zaslona poruke čita sam (aria-live).
+   Poruka s gumbom ne nestaje dok je na njoj pokazivač ili fokus. Vraća element poruke. */
 function toast(tekst, vrsta, trajanje, radnja){
-  if(!TOAST_HR){ TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti"; document.body.appendChild(TOAST_HR); }
+  if(!TOAST_HR){
+    TOAST_HR = document.createElement("div"); TOAST_HR.className = "toasti";
+    TOAST_HR.setAttribute("role", "status"); TOAST_HR.setAttribute("aria-live", "polite");
+    document.body.appendChild(TOAST_HR);
+  }
   const e = document.createElement("div");
   e.className = "toast" + (vrsta ? " t-" + vrsta : "") + (radnja ? " s-radnjom" : "");
   const t = document.createElement("span"); t.textContent = tekst; e.appendChild(t);
@@ -15,31 +20,66 @@ function toast(tekst, vrsta, trajanje, radnja){
     e.appendChild(b);
   }
   TOAST_HR.appendChild(e);
-  setTimeout(() => e.remove(), trajanje || (vrsta === "bad" ? 7000 : 4200));
+  const traje = trajanje || (vrsta === "bad" ? 7000 : 4200);
+  let sat = setTimeout(() => e.remove(), traje);
+  if(radnja){
+    const stani = () => clearTimeout(sat), kreni = () => { clearTimeout(sat); sat = setTimeout(() => e.remove(), traje); };
+    e.addEventListener("mouseenter", stani); e.addEventListener("mouseleave", kreni);
+    e.addEventListener("focusin", stani); e.addEventListener("focusout", kreni);
+  }
+  return e;
 }
-/* Natrag (Android i preglednik): zatvara otvorenu karticu, s druge kartice vraća na Početnu, a tek s Početne izlazi.
-   Otvoren list i kartica koja nije Početna imaju svoj unos u povijesti. Kad ih zatvori sama aplikacija (gumb, Esc),
-   povijest se vrati korak natrag, a popstate koji zbog toga stigne prepoznaje se i preskače.
-   Stanja: 0 nema unosa, 1 unos postoji, 2 aplikacija ga je vratila i čeka popstate,
-   3 (list) novi list otvoren dok se čeka, 4 (kartica) vrati i karticu kad stigne popstate lista, 5 (kartica) ponovno dodaj. */
-const POV = {list: 0, tab: 0};
-const povDodaj = s => { try{ history.pushState({oruzarna: s}, ""); return 1; }catch(e){ return 0; } };
+/* Natrag (Android i preglednik): zatvara otvoreni list, s druge kartice vraća na Početnu, a tek s Početne izlazi.
+   Aplikacija u povijesti drži onoliko svojih koraka koliko je razina otvoreno: kartica koja nije Početna (1)
+   i otvoreni list (1). Svaki korak nosi svoju dubinu (history.state.oruzarna), pa se povijest nakon svake promjene
+   uskladi sa zaslonom: višak se vrati jednim skokom natrag, a manjak se doda. Dok aplikacija čeka svoj skok natrag,
+   ništa ne dodaje (inače Chrome skok primijeni na krivi korak i aplikacija se zatvori). Natrag i Naprijed korisnika
+   prepoznaju se po dubini koraka na koji je stigao. */
+const POV = {ceka: false, nakon: null};
+const povDubina = () => { const s = history.state; return s && typeof s.oruzarna === "number" ? s.oruzarna : 0; };
+const povZeljena = () => JA ? (TAB !== "ploca" ? 1 : 0) + (el("ov").classList.contains("on") ? 1 : 0) : 0;
+function povSkladi(){
+  if(POV.ceka) return;
+  let d = povDubina();
+  const z = povZeljena();
+  try{
+    if(z < d){ POV.ceka = true; history.go(z - d); return; }
+    while(d < z) history.pushState({oruzarna: ++d}, "");
+  }catch(e){ POV.ceka = false; }
+}
+/* Poveznica unutar aplikacije (#o=…, #m=…, #t=…) doda svoj korak u povijest. Aplikacija ga prvo vrati, pa onda otvori
+   odredište, da Natrag poslije ne stoji na mjestu. */
+function povNakon(f){
+  POV.nakon = f;
+  if(POV.ceka) return;
+  POV.ceka = true;
+  try{ history.back(); }catch(e){ POV.ceka = false; POV.nakon = null; f(); }
+}
 window.addEventListener("popstate", () => {
-  if(POV.list === 2){ POV.list = 0; if(POV.tab === 4){ POV.tab = 2; history.back(); } return; }
-  if(POV.list === 3){ POV.list = povDodaj("list"); return; }
-  if(POV.list === 1){ POV.list = 0; ugasiKameru(); el("ov").classList.remove("on"); return; }   // Natrag zatvara list
-  if(POV.tab === 2 || POV.tab === 5){ const opet = POV.tab === 5; POV.tab = opet ? povDodaj("tab") : 0; return; }
-  if(POV.tab === 1){ POV.tab = 0; TAB = "ploca"; render(); window.scrollTo(0, 0); }               // Natrag vraća na Početnu
+  if(POV.ceka){
+    POV.ceka = false;
+    const f = POV.nakon; POV.nakon = null;
+    if(f) f();
+    povSkladi();
+    return;
+  }
+  if(/(^#|&)(o|m|t)=/.test(location.hash)) return;   // poveznica: njome se bavi hashchange
+  if(!JA){ povSkladi(); return; }                    // prijava: nema što zatvarati
+  const d = povDubina();
+  let vise = povZeljena() - d;                        // koliko je razina korisnik zatvorio
+  if(vise > 0 && el("ov").classList.contains("on")){ ugasiKameru(); el("ov").classList.remove("on"); vise--; }   // Natrag zatvara list
+  if(vise > 0 && TAB !== "ploca"){ TAB = "ploca"; render(); window.scrollTo(0, 0); }                             // Natrag vraća na Početnu
+  povSkladi();                                         // Naprijed ili nesklad: povijest se vrati na stanje zaslona
 });
 function list(html){
   ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
   const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
   popuniSlikeZad();
-  if(POV.list === 0) POV.list = povDodaj("list"); else if(POV.list === 2) POV.list = 3;
+  povSkladi();
 }
 function closeSheet(){
   ugasiKameru(); el("ov").classList.remove("on");
-  if(POV.list === 1){ POV.list = 2; history.back(); } else if(POV.list === 3) POV.list = 2;
+  povSkladi();
 }
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
   <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
@@ -158,6 +198,7 @@ async function odjavaSad(){
   spremiSes(null);
   if(tk){ try{ await authPoziv("logout", {}, tk); }catch(e){} }
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
+  TAB = "ploca"; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
   zaboraviPodatke(); BEZ_VEZE = 0;
   KOS = []; kosSpremi();
   ocistiOdabir();
@@ -336,12 +377,10 @@ function render(){
   popuniFotografije();
   popuniSlikeZad();
   kosTraka();
+  povSkladi();
 }
 function go(t){
-  TAB = t; render(); window.scrollTo(0, 0);
-  if(t !== "ploca"){ if(POV.tab === 0) POV.tab = povDodaj("tab"); else if(POV.tab === 2) POV.tab = 5; }
-  else if(POV.tab === 1){ if(POV.list === 0){ POV.tab = 2; history.back(); } else POV.tab = 4; }
-  else if(POV.tab === 5) POV.tab = 2;
+  TAB = t; render(); window.scrollTo(0, 0);   // render() usklađuje i povijest
 }
 function otvoriVise(){
   const glavne = uskiZaslon() ? ["ploca", "oprema", "zaduznice"] : TABS.map(t => t[0]);
