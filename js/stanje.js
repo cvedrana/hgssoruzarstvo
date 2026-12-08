@@ -91,7 +91,9 @@ async function dohvatiPodatke(){
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  // oznaka početne lozinke uvijek iz baze, ne iz podataka spremljenih na uređaju
+  if(ja && "mora_promijeniti_lozinku" in ja) JA.mora_promijeniti_lozinku = !!ja.mora_promijeniti_lozinku;
   return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, vel: (ja && ja.velicine) || {}};
 }
 function primijeniPodatke(d){

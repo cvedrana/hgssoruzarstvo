@@ -80,7 +80,11 @@ async function auth(req, res, put, url) {
   }
   if (put === 'user') {
     if (!tvrdnje) return json(res, 401, { msg: 'Unauthorized' });
-    if (req.method === 'PUT' && ulaz.password) await servisRpc('nova_lozinka', { p_id: tvrdnje.sub, p_lozinka: ulaz.password });
+    if (req.method === 'PUT' && ulaz.password) {
+      const [ista] = await servisRpc('prijava', { p_email: tvrdnje.email || '', p_lozinka: ulaz.password });
+      if (ista) return json(res, 422, { code: 422, error_code: 'same_password', msg: 'New password should be different from the old password.' });
+      await servisRpc('nova_lozinka', { p_id: tvrdnje.sub, p_lozinka: ulaz.password });
+    }
     return json(res, 200, { id: tvrdnje.sub, email: tvrdnje.email });
   }
   if (put === 'logout') return json(res, 204);

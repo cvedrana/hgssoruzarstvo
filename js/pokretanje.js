@@ -4,7 +4,7 @@
 /* ---------- pokretanje ---------- */
 document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
 document.addEventListener("visibilitychange", () => {
-  if(!document.hidden && JA && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
+  if(!document.hidden && JA && !prvaLozinka() && Date.now() - ZADNJE_UCITANO > 60000 && !el("ov").classList.contains("on"))
     osvjezi().catch(() => {});
 });
 // veza se vratila: svježi podaci umjesto spremljenih
@@ -16,6 +16,7 @@ window.addEventListener("hashchange", () => {
   if(!JA || !(p.get("o") || p.get("m") || p.get("t"))) return;
   const c = p.get("t") ? "t:" + p.get("t") : p.get("m") ? "m:" + p.get("m") : "o:" + ocistiKod(p.get("o"));
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+  if(prvaLozinka()){ try{ localStorage.setItem(OTV_K, c); }catch(e){} return; }
   otvoriOdrediste(c);
 });
 

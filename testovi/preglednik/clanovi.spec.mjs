@@ -26,9 +26,21 @@ test('nova članica se prijavljuje početnom lozinkom i odmah postavlja svoju', 
   await prijavi(page, 'nova@test.hr', 'pocetna-lozinka-123');
   await expect(page.locator('#view')).toContainText('Postavi svoju lozinku');
   await expect(page.locator('#tabbar button')).toHaveCount(0);
-  await page.locator('#n_loz1').fill('moja-nova-lozinka-1');
-  await page.locator('#n_loz2').fill('moja-nova-lozinka-1');
+  await expect(page.locator('#hmeni')).toBeHidden();
+  await expect(page.locator('#n_email')).toHaveValue('nova@test.hr');
+  await expect(page.locator('#n_loz1')).toBeFocused();
+  // početna lozinka ne vrijedi kao nova
+  await page.locator('#n_loz1').fill('pocetna-lozinka-123');
+  await page.locator('#n_loz2').fill('pocetna-lozinka-123');
   await page.getByRole('button', { name: 'Spremi lozinku' }).click();
+  await toast(page, 'Nova lozinka mora biti drukčija od dosadašnje.');
+  // osvježavanje u pozadini (npr. povratak iz upravitelja lozinki) ne briše upisano
+  await page.locator('#n_loz1').fill('moja-nova-lozinka-1');
+  await page.evaluate(() => osvjezi());
+  await expect(page.locator('#n_loz1')).toHaveValue('moja-nova-lozinka-1');
+  // Enter u polju sprema
+  await page.locator('#n_loz2').fill('moja-nova-lozinka-1');
+  await page.locator('#n_loz2').press('Enter');
   await toast(page, 'Lozinka je spremljena.');
   await expect(page.locator('#hja')).toContainText('Nova Članica');
   expect(greske).toEqual([]);
