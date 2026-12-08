@@ -249,7 +249,7 @@ function render(){
     ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.concat(javljeni()).map(l => l.z || l.id)).size : kas.filter(moja).length],
     ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : [])];
   // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
-  if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length],
+  if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length + servisAlerts().length],
     ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
     ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0]);
   if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
@@ -307,7 +307,7 @@ function pogledClana(){
   toast(KAO_CLAN ? "Gledaš aplikaciju kao član. Vrati pogled oružara u izborniku." : "Vraćen je pogled oružara.", "ok");
 }
 function obrisiProbne(){
-  potvrdi("Brisanje probnih podataka", "Briše se sve iz inventara: oprema, zadužnice, pregledi, potrošno, rokovi i roba na skladištu. To uključuje i pravu opremu ako je već upisana. Ostaju zone, mjesta na karti, popis artikala robe i pravi članovi. Ovo se ne može poništiti.",
+  potvrdi("Brisanje probnih podataka", "Briše se sve iz inventara: oprema, zadužnice, pregledi, potrošno, rokovi, roba na skladištu i njihov dnevnik. To uključuje i pravu opremu ako je već upisana. Ostaju zone, mjesta na karti, popis artikala robe i pravi članovi. Ovo se ne može poništiti.",
     "Obriši probne podatke", () => { KOS = []; kosSpremi(); radnja(() => rpc("obrisi_probne_podatke"), "Probni podaci su obrisani. Inventar je prazan i spreman za pravi unos."); }, true);
 }
 /* Oznake stupaca za prikaz kartica na mobitelu i boja ruba po hitnosti. */

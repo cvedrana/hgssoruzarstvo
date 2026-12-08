@@ -154,6 +154,8 @@ alter table public.oprema add column if not exists mjesto_id text references pub
 alter table public.oprema add column if not exists komplet   text references public.oprema(id);
 alter table public.oprema add column if not exists nabava    date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
+-- Sljedeći servis prema uputama proizvođača (sprave, nosila, AED, kompresor). Kad prođe, oprema se ne izdaje.
+alter table public.oprema add column if not exists servis_do date;
 
 -- Zahtjevi za nabavu: oružar šalje, pročelnik odobrava ili odbija. Odobreno se naruči,
 -- a kad stigne, oružar ga upisuje u inventar kao novu opremu.
@@ -209,6 +211,8 @@ create table if not exists public.dogadaji (
   upisano   timestamptz not null default now()
 );
 create index if not exists dogadaji_oprema on public.dogadaji(oprema_id);
+-- Događaj je oštećenje ili problem (komad ide u karantenu), a servis zapis da je servis obavljen.
+alter table public.dogadaji add column if not exists vrsta text not null default 'DOGADAJ' check (vrsta in ('DOGADAJ','SERVIS'));
 
 create table if not exists public.zaduzenja (
   id            bigint generated always as identity primary key,
@@ -311,9 +315,11 @@ begin
     select lower(u.email) into v_email from auth.users u
      where u.id = auth.uid() and u.email_confirmed_at is not null;
     if v_email is not null then
+      perform set_config('oruzarna.prva_prijava', '1', true);
       update public.clanovi set user_id = auth.uid()
        where email = v_email and user_id is null
        returning * into v;
+      perform set_config('oruzarna.prva_prijava', '', true);
     end if;
   end if;
   if v.id is not null and v.aktivan then
@@ -359,10 +365,16 @@ begin
   end if;
   r := public.psa_razlog(o);
   if r is not null then raise exception '% nije za uporabu: %.', o.id, lower(r); end if;
+  if o.servis_do is not null and o.servis_do < public.danas() then
+    raise exception '% nije za uporabu: rok servisa istekao je %.', o.id, to_char(o.servis_do, 'FMDD. FMMM. YYYY.');
+  end if;
   for dio in select * from public.oprema where komplet = o.id and status <> 'RASHODOVANO' loop
     r := public.psa_razlog(dio);
     if r is not null then
       raise exception 'U kompletu % je % koji nije za uporabu: %.', o.id, dio.id, lower(r);
+    end if;
+    if dio.servis_do is not null and dio.servis_do < public.danas() then
+      raise exception 'U kompletu % je % kojemu je istekao rok servisa.', o.id, dio.id;
     end if;
   end loop;
   return o;
@@ -384,8 +396,9 @@ begin
     if new.uloga = 'procelnik' then raise exception 'Ulogu pročelnika može dati samo pročelnik.'; end if;
     return new;
   end if;
-  -- prva prijava: moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
-  if old.user_id is null and new.user_id = auth.uid() and new.email = old.email
+  -- prva prijava: samo moj_profil() povezuje račun s redom člana po potvrđenoj e-pošti
+  if coalesce(current_setting('oruzarna.prva_prijava', true), '') = '1'
+     and old.user_id is null and new.user_id = auth.uid() and new.email = old.email
      and new.uloga = old.uloga and new.aktivan = old.aktivan then
     return new;
   end if;
@@ -395,6 +408,9 @@ begin
   if old.uloga = 'procelnik' and (new.email is distinct from old.email or new.user_id is distinct from old.user_id
                                   or new.aktivan is distinct from old.aktivan) then
     raise exception 'Račun pročelnika može mijenjati samo pročelnik.';
+  end if;
+  if old.uloga = 'oruzar' and old.id is distinct from v_ja and new.uloga is distinct from old.uloga then
+    raise exception 'Ulogu oružaru mijenja samo pročelnik ili on sam.';
   end if;
   if old.uloga = 'oruzar' and old.id is distinct from v_ja
      and (new.email is distinct from old.email or new.user_id is distinct from old.user_id) then
@@ -484,7 +500,8 @@ declare n jsonb := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
 begin
   if tg_op = 'UPDATE' and n = s then return null; end if;
   insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo, staro)
-  values (public.ja(), public.moje_ime(), tg_table_name, tg_op, coalesce(j->>'id', j->>'kljuc'), n, s);
+  values (public.ja(), public.moje_ime(), tg_table_name, tg_op,
+          coalesce(j->>'id', j->>'kljuc', nullif(concat_ws(' / ', j->>'artikl', j->>'velicina'), '')), n, s);
   return null;
 end $$;
 do $$
@@ -853,6 +870,9 @@ $$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
 create or replace function public.postavke_prije() returns trigger
 language plpgsql as $$
 begin
+  if auth.uid() is not null and tg_op = 'UPDATE' and new.kljuc is distinct from old.kljuc then
+    raise exception 'Ključ postavke se ne mijenja.';
+  end if;
   if new.kljuc = 'probni_podaci' and new.vrijednost = 'true'::jsonb and auth.uid() is not null
      and (tg_op = 'INSERT' or old.vrijednost is distinct from new.vrijednost) then
     raise exception 'Probni podaci uključuju se samo u bazi, ne iz aplikacije.';
@@ -886,8 +906,11 @@ begin
   delete from public.oprema;
   delete from public.clanovi where email like '%@primjer.test';
   delete from auth.users where email like '%@primjer.test';
-  delete from public.dnevnik where tablica not in ('zone', 'kategorije', 'mjesta');
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
+  delete from public.dnevnik
+   where tablica not in ('zone', 'kategorije', 'mjesta', 'vrste', 'roba_artikli', 'postavke', 'clanovi')
+      or (tablica = 'postavke' and redak = 'probni_podaci')
+      or (tablica = 'clanovi' and coalesce(novo, staro)->>'email' like '%@primjer.test');
   insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
   values (public.ja(), public.moje_ime(), 'postavke', 'UPDATE', 'Obrisani probni podaci',
           jsonb_build_object('kljuc', 'probni_podaci', 'vrijednost', false));
@@ -1017,7 +1040,7 @@ begin
   -- Zahtjev se zatvara prvi: ako je već riješen (npr. dvostruki dodir), ništa se ne izdaje.
   if p_zahtjev is not null then
     update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
-     where id = p_zahtjev and clan = p_clan and artikl = p_artikl and status in ('CEKA','NARUCENO');
+     where id = p_zahtjev and status in ('CEKA','NARUCENO');
     if not found then raise exception 'Taj zahtjev je već riješen.'; end if;
   end if;
   update public.roba_zaliha set kolicina = kolicina - p_kolicina
@@ -1081,14 +1104,14 @@ begin
   -- prvo kompleti i samostalni komadi, zatim sadržaj kompleta
   for n in 0..1 loop
     insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
-                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta)
+                               psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do)
     select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
            r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
            coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
-           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, '')
+           coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do
       from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
            zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
-           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text)
+           prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date)
      where (nullif(r.komplet, '') is not null) = (n = 1);
   end loop;
 
@@ -1521,12 +1544,36 @@ grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
+-- Servis je obavljen: novi rok sljedećeg servisa i zapis u povijest komada.
+-- Komad koji je bio na servisu vraća se na mjesto.
+create or replace function public.upisi_servis(p_oprema text, p_datum date, p_servis_do date, p_napomena text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare o public.oprema;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  select * into o from public.oprema where id = p_oprema for update;
+  if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
+  if o.status = 'RASHODOVANO' then raise exception '% je rashodovan.', o.id; end if;
+  if p_datum is null or p_datum > public.danas() then raise exception 'Datum servisa ne može biti prazan ni u budućnosti.'; end if;
+  if p_servis_do is not null and p_servis_do <= p_datum then raise exception 'Sljedeći servis mora biti nakon ovoga.'; end if;
+  update public.oprema set servis_do = p_servis_do where id = o.id;
+  insert into public.dogadaji (oprema_id, datum, vrsta, opis, odluka, prijavio)
+  values (o.id, p_datum, 'SERVIS', coalesce(nullif(trim(p_napomena), ''), 'Servis obavljen.'),
+          case when p_servis_do is null then 'Sljedeći servis nije zadan.'
+               else 'Sljedeći servis do ' || to_char(p_servis_do, 'FMDD. FMMM. YYYY.') || '.' end,
+          coalesce(public.moje_ime(), ''));
+  if o.status = 'NA SERVISU' then
+    perform set_config('oruzarna.rpc', '1', true);
+    update public.oprema set status = 'NA STANJU' where id = o.id;
+  end if;
+end $$;
+
 grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
   public.upisi_pregled(text, date, text, text, text, date, int),
-  public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text),
+  public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
@@ -1604,7 +1651,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261210'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261211'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

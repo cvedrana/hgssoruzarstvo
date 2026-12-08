@@ -49,9 +49,9 @@ function prKartaSvg(U){
   let s = `<defs><marker id="prah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>`;
   s += tlocrtOsnova(t);
   U.forEach(u => {
-    const zona = pr ? u.zp : u.zd, id = esc(u.id);
+    const zona = pr ? u.zp : u.zd;
     const cls = ["mj", u.vrsta === "vozila" ? "voz" : "", prZ0(zona) ? "z0" : "", pr && u.zd !== u.zp ? "chg" : "", PRES.sel === u.id ? "sel" : ""].filter(Boolean).join(" ");
-    s += `<g class="${cls}" tabindex="0" role="button" aria-label="${esc(u.n)}" onclick="prOdaberi(${js(id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();prOdaberi(${js(id)})}">`;
+    s += `<g class="${cls}" tabindex="0" role="button" aria-label="${esc(u.n)}" onclick="prOdaberi(${js(u.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();prOdaberi(${js(u.id)})}">`;
     (u.oblik || []).forEach(r => { s += `<rect class="s" x="${brojN(r[0])}" y="${brojN(r[1])}" width="${brojN(r[2])}" height="${brojN(r[3])}" rx="6"/>`; });
     ((pr && u.natpisP) || u.natpis || []).forEach(n => { const x = brojN(n.x), y = brojN(n.y), rot = brojN(n.rot);
       s += `<text x="${x}" y="${y}" dominant-baseline="central"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ""}>${esc(n.t)}</text>`; });

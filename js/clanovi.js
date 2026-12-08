@@ -17,19 +17,19 @@ function vClanovi(){
   </div>
   <div class="card tbl">
     <h2>Dnevnik</h2>
-    <p class="sub">Svaki unos, izmjena i brisanje: tko, kada i što. Brisanja i postavke bilježe se od 9. 12. 2026.</p>
+    <p class="sub">Svaki unos, izmjena i brisanje: tko, kada i što. Brisanja i postavke bilježe se od 8. 12. 2026.</p>
     <div class="frm">
       <div class="f"><label for="dn_tko">Tko</label><select id="dn_tko"><option value="">Svi</option>
-        ${CL.slice().sort((a, b) => a.ime.localeCompare(b.ime, "hr")).map(c => `<option value="${esc(c.id)}">${esc(c.ime)}</option>`).join("")}
-        <option value="-">Sustav</option></select></div>
+        ${CL.slice().sort((a, b) => a.ime.localeCompare(b.ime, "hr")).map(c => `<option value="${esc(c.id)}" ${DN.vrijednosti.tko === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}
+        <option value="-" ${DN.vrijednosti.tko === "-" ? "selected" : ""}>Sustav</option></select></div>
       <div class="f"><label for="dn_sto">Što</label><select id="dn_sto"><option value="">Sve</option>
-        ${Object.entries(DN_VRSTE).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("")}</select></div>
-      <div class="f"><label for="dn_od">Od</label><input type="date" id="dn_od"></div>
-      <div class="f"><label for="dn_do">Do</label><input type="date" id="dn_do"></div>
+        ${Object.entries(DN_VRSTE).map(([k, n]) => `<option value="${esc(k)}" ${DN.vrijednosti.sto === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+      <div class="f"><label for="dn_od">Od</label><input type="date" id="dn_od" value="${esc(DN.vrijednosti.od || "")}"></div>
+      <div class="f"><label for="dn_do">Do</label><input type="date" id="dn_do" value="${esc(DN.vrijednosti.do || "")}"></div>
     </div>
     <div class="acts" style="margin-top:12px"><button class="btn alt" onclick="prikaziDnevnik()">Prikaži dnevnik</button>
       <button class="btn alt" onclick="preuzmiDnevnik()">Preuzmi za Excel</button></div>
-    <div id="dn"></div>
+    <div id="dn">${DN.html}</div>
   </div>`;
 }
 function clanForm(id){
@@ -69,7 +69,7 @@ function spremiClana(id){
   if(!id && CL.some(c => c.email === p.email)){ toast("Član s tom adresom već postoji.", "warn"); return; }
   return radnja(async () => {
     /* S lozinkom: Edge Function otvara račun preko Admin API-ja i upisuje člana; ako upis ne uspije, račun se briše. */
-    if(loz || !id) return funkcija("clanovi", {clan: Object.assign({id, email_promijenjen: !!(stari && stari.email !== p.email)}, p), lozinka: loz});
+    if(loz || !id || (stari && stari.email !== p.email)) return funkcija("clanovi", {clan: Object.assign({id, email_promijenjen: !!(stari && stari.email !== p.email)}, p), lozinka: loz});
     await izmijeni("clanovi", "id", id, p);
   }, id ? "Spremljeno." + (loz ? " Lozinka je postavljena." : "")
         : p.ime + " je na popisu." + (loz ? " Javi " + (p.spol === "Z" ? "joj" : p.spol === "M" ? "mu" : "mu/joj") + " lozinku." : " Prijavljuje se poveznicom iz e-pošte."));
@@ -81,22 +81,33 @@ const DN_VRSTE = {oprema: "oprema", zaduzenja: "zaduženje", pregledi: "pregled"
   nabava_plan: "nabava", postavke: "postavka", zaduznice_slike: "fotografija uz zadužnicu"};
 const DN_RADNJE = {INSERT: "novo", UPDATE: "izmjena", DELETE: "brisanje"};
 const DN_KORAK = 100;
-let DN_REDOVI = [], DN_FILT = "";
+/* Stanje prikaza ostaje i kad se kartica ponovno nacrta (npr. nakon povratka u aplikaciju). */
+let DN = {redovi: [], filt: "", vrijednosti: {}, html: "", zahtjev: 0, kraj: true};
+const datumOk = s => !s || /^\d{4}-\d{2}-\d{2}$/.test(s);
 /* Upit prema filtrima. Datumi su dani po lokalnom vremenu, pa se pretvaraju u trenutke. */
 function dnFiltri(){
-  const q = [], tko = val("dn_tko"), sto = val("dn_sto"), od = val("dn_od"), doDana = val("dn_do");
-  if(tko === "-") q.push("tko=is.null"); else if(tko) q.push("tko=eq." + encodeURIComponent(tko));
-  if(sto) q.push("tablica=eq." + encodeURIComponent(sto));
-  if(od) q.push("kad=gte." + encodeURIComponent(new Date(od + "T00:00:00").toISOString()));
-  if(doDana){ const d = new Date(doDana + "T00:00:00"); d.setDate(d.getDate() + 1); q.push("kad=lt." + encodeURIComponent(d.toISOString())); }
-  return q.join("&");
+  const v = {tko: val("dn_tko"), sto: val("dn_sto"), od: val("dn_od"), do: val("dn_do")};
+  if(!datumOk(v.od) || !datumOk(v.do)) throw new Error("Datum nije ispravan. Upiši dan, mjesec i godinu.");
+  const q = [];
+  if(v.tko === "-") q.push("tko=is.null"); else if(v.tko) q.push("tko=eq." + encodeURIComponent(v.tko));
+  if(v.sto) q.push("tablica=eq." + encodeURIComponent(v.sto));
+  if(v.od) q.push("kad=gte." + encodeURIComponent(new Date(v.od + "T00:00:00").toISOString()));
+  if(v.do){ const x = new Date(v.do + "T00:00:00"); x.setDate(x.getDate() + 1); q.push("kad=lt." + encodeURIComponent(x.toISOString())); }
+  return {q: q.join("&"), v};
 }
-const dnUpit = (f, od, n) => "dnevnik?select=id,kad,tko_ime,tablica,radnja,redak,novo,staro&order=id.desc&limit=" + n + "&offset=" + od + (f ? "&" + f : "");
+/* Stranice po ključu (zapisi stariji od zadnjeg prikazanog), da novi zapisi ne pomaknu sljedeću stranicu. */
+const dnUpit = (f, prije, n) => "dnevnik?select=id,kad,tko_ime,tablica,radnja,redak,novo,staro&order=id.desc&limit=" + n
+  + (prije ? "&id=lt." + Number(prije) : "") + (f ? "&" + f : "");
 function dnStavka(x){
   const o = x.novo || x.staro || {};
-  return x.tablica === "zaduzenja" ? [o.oprema_id, o.clan_ime, String(o.status || "").toLowerCase()].filter(Boolean).join(" · ")
-    : x.tablica === "clanovi" ? o.ime : (x.tablica === "pregledi" || x.tablica === "dogadaji") ? o.oprema_id
-    : (x.redak || o.kod || o.naziv || "");
+  if(x.tablica === "zaduzenja") return [o.oprema_id, o.clan_ime, String(o.status || "").toLowerCase()].filter(Boolean).join(" · ");
+  if(x.tablica === "clanovi") return o.ime;
+  if(x.tablica === "pregledi" || x.tablica === "dogadaji") return o.oprema_id;
+  if(/^roba_(zaliha|izdano|zahtjevi)$/.test(x.tablica)){ const a = artOd(o.artikl);
+    return [a ? a.n : "artikl " + o.artikl, o.velicina ? velNaziv(o.velicina) : ""].filter(Boolean).join(", "); }
+  if(x.tablica === "roba_artikli" || x.tablica === "nabava_plan") return o.naziv;
+  if(x.tablica === "zaduznice_slike") return "fotografija, " + String(o.vrsta || "").toLowerCase();
+  return x.redak || o.kod || o.naziv || "";
 }
 /* Što se promijenilo, npr. "status: AKTIVNO → VRACENO". Velika polja (tlocrt, fotografije) se preskaču. */
 function dnPromjene(x){
@@ -107,29 +118,36 @@ function dnPromjene(x){
 }
 const dnKada = x => new Date(x.kad).toLocaleString("hr-HR", {dateStyle: "short", timeStyle: "short"});
 const dnSto = x => (DN_RADNJE[x.radnja] || x.radnja) + ": " + (DN_VRSTE[x.tablica] || x.tablica);
+function dnTablica(){
+  if(!DN.redovi.length) return `<div class="empty">Za ove filtre u dnevniku nema ništa.</div>`;
+  return `<p class="hint">Prikazano: ${DN.redovi.length}.</p>
+    <table><thead><tr><th>Kada</th><th>Tko</th><th>Što</th><th>Stavka</th></tr></thead><tbody>
+    ${DN.redovi.map(x => { const p = dnPromjene(x);
+      return `<tr><td>${esc(dnKada(x))}</td><td class="tname">${esc(x.tko_ime || "sustav")}</td><td>${esc(dnSto(x))}</td>
+      <td class="tsub">${esc(dnStavka(x) || "-")}${p ? `<br><span class="hint">${esc(p)}</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
+    ${DN.kraj ? "" : `<div class="acts" style="margin-top:12px"><button class="btn alt" onclick="this.disabled=true;prikaziDnevnik(true)">Učitaj još</button></div>`}`;
+}
 async function prikaziDnevnik(jos){
-  const dn = el("dn");
-  if(!jos){ DN_REDOVI = []; DN_FILT = dnFiltri(); dn.innerHTML = `<div class="empty">Učitavam...</div>`; }
+  const br = ++DN.zahtjev;
   try{
-    const r = await rest(dnUpit(DN_FILT, DN_REDOVI.length, DN_KORAK)) || [];
-    DN_REDOVI = DN_REDOVI.concat(r);
-    dn.innerHTML = DN_REDOVI.length ? `<p class="hint">Prikazano: ${DN_REDOVI.length}.</p>
-      <table><thead><tr><th>Kada</th><th>Tko</th><th>Što</th><th>Stavka</th></tr></thead><tbody>
-      ${DN_REDOVI.map(x => { const p = dnPromjene(x);
-        return `<tr><td>${esc(dnKada(x))}</td><td class="tname">${esc(x.tko_ime || "sustav")}</td><td>${esc(dnSto(x))}</td>
-        <td class="tsub">${esc(dnStavka(x) || "-")}${p ? `<br><span class="hint">${esc(p)}</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
-      ${r.length === DN_KORAK ? `<div class="acts" style="margin-top:12px"><button class="btn alt" onclick="prikaziDnevnik(true)">Učitaj još</button></div>` : ""}`
-      : `<div class="empty">Za ove filtre u dnevniku nema ništa.</div>`;
-    ukrasi();
-  }catch(e){ if(!jos) dn.innerHTML = ""; greska(e); }
+    if(!jos){ const f = dnFiltri(); Object.assign(DN, {redovi: [], filt: f.q, vrijednosti: f.v, kraj: true, html: ""});
+      if(el("dn")) el("dn").innerHTML = `<div class="empty">Učitavam...</div>`; }
+    const zadnji = jos && DN.redovi.length ? DN.redovi[DN.redovi.length - 1].id : 0;
+    const r = await rest(dnUpit(DN.filt, zadnji, DN_KORAK)) || [];
+    if(br !== DN.zahtjev) return;   // u međuvremenu je pokrenut novi upit
+    DN.redovi = DN.redovi.concat(r); DN.kraj = r.length < DN_KORAK; DN.html = dnTablica();
+    if(el("dn")){ el("dn").innerHTML = DN.html; ukrasi(); }
+  }catch(e){ if(br === DN.zahtjev && !jos && el("dn")) el("dn").innerHTML = ""; greska(e); }
 }
 /* Cijeli dnevnik za odabrane filtre, kao tablica koju Excel otvara s hrvatskim slovima. */
 async function preuzmiDnevnik(){
   try{
-    const f = dnFiltri(); let sve = [];
-    for(let od = 0; od < 20000; od += 1000){
-      const r = await rest(dnUpit(f, od, 1000)) || [];
-      sve = sve.concat(r); if(r.length < 1000) break;
+    const f = dnFiltri(); let sve = [], zadnji = 0;
+    for(;;){
+      const r = await rest(dnUpit(f.q, zadnji, 1000)) || [];
+      sve = sve.concat(r);
+      if(r.length < 1000) break;
+      zadnji = r[r.length - 1].id;
     }
     if(!sve.length){ toast("Za ove filtre u dnevniku nema ništa.", "warn"); return; }
     preuzmi("oruzarstvo-dnevnik-" + iso(0) + ".csv", [["Kada", "Tko", "Što", "Stavka", "Promjene"]]

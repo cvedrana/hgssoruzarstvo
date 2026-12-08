@@ -31,3 +31,21 @@ select t.ok(exists (select 1 from public.dnevnik where tablica = 'postavke' and 
 select t.kao('clan@test.hr');
 select t.ok((select count(*) from public.dnevnik) = 0, 'član ne vidi dnevnik');
 reset role;
+
+-- Zaliha robe nema oznaku, pa je stavka artikl / veličina.
+select t.kao('oruzar@test.hr');
+select public.primi_robu(1, 'M', 1);
+reset role;
+select t.ok((select redak = '1 / M' from public.dnevnik where tablica = 'roba_zaliha' order by id desc limit 1),
+  'promjena zalihe robe u dnevniku ima artikl i veličinu');
+
+-- Brisanje probnih podataka ostavlja jedan zapis, a povijest postavki ostaje.
+select set_config('request.jwt.claims', '{}', true);
+update public.postavke set vrijednost = 'true'::jsonb where kljuc = 'probni_podaci';
+select t.kao('oruzar@test.hr');
+select public.obrisi_probne_podatke();
+reset role;
+select t.ok((select count(*) = 1 from public.dnevnik where tablica = 'postavke' and redak in ('probni_podaci', 'Obrisani probni podaci')),
+  'brisanje probnih podataka zapisano je jednom');
+select t.ok(exists (select 1 from public.dnevnik where tablica = 'postavke' and redak = 'preslagivanje_stanje'),
+  'povijest ostalih postavki ostaje');

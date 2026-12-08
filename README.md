@@ -15,6 +15,7 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 - **Oprema** komad po komad, s oznakom `ZB-KKK-NNN`. Vidi se po kategoriji, zoni, mjestu na karti i vrsti spašavanja. Pretraga radi i s hrvatskim riječima.
 - **Zadužnice.** Član složi popis i pošalje ga, a oružar ga odobri. Uz zadužnicu idu fotografije. Kad oružar nije na stanici, član može sam javiti povrat. Za opremu koja kasni stiže podsjetnik.
 - **Sigurnosna oprema** s datumom proizvodnje, godišnjim pregledom i rokom rashoda. Bez valjanog pregleda ne izdaje se.
+- **Servis s rokom** za opremu kojoj ga proizvođač propisuje, npr. sprave, nosila i AED. Kad rok prođe, oprema se ne izdaje, a Početna to javlja.
 - **Kompleti i Zona 0.** Sadržaj kompleta seli se s kompletom. Početna pokazuje je li oprema za akciju spremna.
 - **Roba:** odjeća i obuća po kroju i veličini, zahtjevi članova, izdavanje i skladište po policama.
 - **Nabava:** oružar šalje zahtjev, pročelnik ga odobrava, a kad oprema stigne, upisuje se u inventar.
@@ -58,15 +59,16 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Zona označena kao neposudiva (Zona 0) ne može se ni tražiti ni izdati.
 - Sigurnosna oprema bez važećeg pregleda, bez datuma proizvodnje ili s isteklim rokom uporabe ne može se izdati. Isto vrijedi za komplet koji takav komad sadrži.
 - Rok rashoda teče od datuma proizvodnje. Godišnji pregled vrijedi 12 mjeseci.
+- Oprema kojoj je istekao rok servisa ne može se izdati, ni kao dio kompleta.
 - Jedan komad može biti izdan samo jednoj osobi. Kad se izda, ostali zahtjevi za njega sami se odbijaju.
 - Komad koji je dio kompleta ne zadužuje se zasebno. Kad se komplet preseli, sadržaj ide s njim.
 - Povrat zaprima oružar. Član ga ne može sam upisati.
 - Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
 - Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
-- Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a e-poštu i lozinku oružara samo pročelnik ili taj oružar.
+- Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a ulogu, e-poštu i lozinku oružara samo pročelnik ili taj oružar.
 - Probni podaci uključuju se samo u bazi, ne iz aplikacije, a njihovo brisanje zapisuje se u dnevnik.
-- Svaki unos, izmjena i brisanje zapisuje se u dnevnik s imenom i vremenom, a uz izmjenu i staro stanje.
+- Svaki unos, izmjena i brisanje zapisuje se u dnevnik s imenom i vremenom, a uz izmjenu i staro stanje. Iznimka su fotografije stanice.
 
 ## Kako je složena
 
