@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
@@ -17,6 +18,9 @@ test('oružar filtrira dnevnik i preuzima ga za Excel', async ({ page }) => {
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Preuzmi za Excel' }).click(),
   ]);
-  expect(preuzimanje.suggestedFilename()).toMatch(/^oruzarstvo-dnevnik-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(preuzimanje.suggestedFilename()).toMatch(/^oruzarstvo-dnevnik-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const b = readFileSync(await preuzimanje.path());
+  expect(b.subarray(0, 2).toString()).toBe('PK');   // radna knjiga za Excel (ZIP), ne CSV
+  expect(b.toString('utf8')).toContain('<t>Kada</t>');
   expect(greske).toEqual([]);
 });

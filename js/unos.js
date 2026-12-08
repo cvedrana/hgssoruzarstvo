@@ -194,12 +194,18 @@ function predlozak(){
       "DA", "EN 1891 A", "15.01.2021.", "14.06.2021.", 10, 180, "01.03.2021.", "18.04.2026.", "", "primjer, obriši ovaj red",
       "Planinarski centar d.o.o.", "R-2021-0457", "N-118", ""]]);
 }
+/* Izvoz inventara za Excel. Naslovi stupaca isti su kao u predlošku za uvoz, pa se tablica spremljena kao CSV
+   može opet uvesti (uvoz ne gleda velika slova ni kvačice). */
+const IZVOZ_STUPCI = [["Oznaka", "t", 13], ["Kategorija", "t", 10], ["Naziv", "t", 34], ["Proizvođač", "t"], ["Model", "t"], ["Serijski", "t"],
+  ["Zona", "t", 7], ["Mjesto na karti", "t"], ["Polica", "t"], ["Komplet", "t", 13], ["Sigurnosna", "t", 10], ["Norma", "t"],
+  ["Datum proizvodnje", "d"], ["Prva uporaba", "d"], ["Vijek", "n", 7], ["Nabavna cijena", "e"], ["Datum nabave", "d"], ["Zadnji pregled", "d"],
+  ["Sljedeći servis", "d"], ["Napomena", "t", 30], ["Dobavljač", "t"], ["Broj računa", "t"], ["Broj narudžbe", "t"], ["Otpis godina", "n", 9],
+  ["Status", "t", 13]].map(([n, t, w]) => ({n, t, w}));
 function izvoz(){
-  const red = [CSV_STUPCI.concat(["status"])];
-  for(const i of S.items) red.push([i.id, i.kat, i.naziv, i.proiz || "", i.model || "", i.ser || "", i.zona, i.mjId || "", i.mjesto || "", i.komplet || "",
-    i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, String(i.vrijednost || 0).replace(".", ","), i.nabava || "",
+  const red = S.items.map(i => [i.id, i.kat, i.naziv, i.proiz || "", i.model || "", i.ser || "", i.zona, i.mjId || "", i.mjesto || "", i.komplet || "",
+    i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, i.vrijednost || 0, i.nabava || "",
     i.zadnjiPregled || "", i.servisDo || "", i.nap || "", i.dobavljac || "", i.racun || "", i.narudzba || "", i.otpisGod || "", STATUS_NAZIV[i.status] || i.status]);
-  preuzmi("oruzarstvo-" + iso(0) + ".csv", red);
+  preuzmiTablicu("oruzarstvo-" + iso(0), "Inventar", IZVOZ_STUPCI, red);
 }
 function parsirajCsv(t){
   t = t.replace(/^\uFEFF/, "");
