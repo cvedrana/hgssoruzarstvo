@@ -39,3 +39,17 @@ test('pročelnik upisuje dežurstvo, označi ga plaćenim i izveze popis', async
   expect(d.suggestedFilename()).toMatch(/^dezurstva-\d{4}\.xlsx$/);
   expect(greske).toEqual([]);
 });
+
+test('plaćeno označeno greškom poništava se jednim dodirom', async ({ page }) => {
+  await prijavi(page, 'procelnik@test.hr');
+  await otvori(page, 'Dežurstva');
+  await page.getByRole('button', { name: 'Dodaj dežurstvo' }).click();
+  await page.locator('#dz_naz').fill('Advent u Zlataru');
+  await page.locator('#dz_tr').fill('80');
+  await page.locator('#sheet').getByRole('button', { name: 'Dodaj dežurstvo' }).click();
+  const red = page.locator('#view tr').filter({ hasText: 'Advent u Zlataru' });
+  await red.getByRole('button', { name: 'Plaćeno' }).click();
+  await page.locator('.toast').filter({ hasText: 'Označeno kao plaćeno.' }).getByRole('button', { name: 'Poništi' }).click();
+  await expect(page.locator('.toast').filter({ hasText: 'Plaćanje je poništeno.' })).toBeVisible();
+  await expect(red.locator('.pill')).toHaveText('čeka');
+});
