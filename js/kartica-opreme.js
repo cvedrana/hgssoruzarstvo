@@ -52,22 +52,25 @@ function openItem(id){
                      : `<button class="btn vel" onclick="naZaduznicu(${js(i.id)})">Dodaj u zadužnicu</button>`;
   /* Glavna radnja je na vrhu kartice, uz nju najčešće dvije; rjeđe radnje su na dnu. */
   let glavna = "", druge = [], ostalo = "";
+  const nep = nepregledaniSadrzaj(i);
   const prijavi = `<button class="btn alt" onclick="prijaviDogadaj(${js(i.id)})">Prijavi oštećenje</button>`;
   if(or){
     if(loan) glavna = `<button class="btn vel" onclick="povratForm(${loan.id})">Zaprimi povrat</button>`;
     else if(i.status === "NA SERVISU") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Servis je obavljen</button>`;
-    else if(i.status === "KARANTENA" && i.psa) glavna = `<button class="btn vel" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`;
+    else if(i.psa && (i.status === "KARANTENA" || i.status === "NA PREGLEDU")) glavna = `<button class="btn vel" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`;
+    else if(i.status === "KARANTENA") glavna = nep.length
+      ? `<button class="btn vel" onclick="pregledajSadrzaj(${js(i.id)})">Pregledaj sadržaj (${nep.length})</button>`
+      : `<button class="btn vel" onclick="vratiIzKarantene(${js(i.id)})">Vrati u uporabu</button>`;
     else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus(${js(i.id)},'NA STANJU')">Vraćeno s akcije</button>`;
     else if(!zap) glavna = naZad;
-    else if(dj.length && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
-    if(i.psa && i.status !== "RASHODOVANO" && !(i.status === "KARANTENA")) druge.push(`<button class="btn alt" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`);
+    else if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status)) glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    if(i.psa && !["RASHODOVANO", "KARANTENA", "NA PREGLEDU"].includes(i.status)) druge.push(`<button class="btn alt" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`);
     if(i.status !== "RASHODOVANO" && i.status !== "KARANTENA") druge.push(prijavi);
-    if(dj.length && i.status !== "RASHODOVANO" && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status) && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
     if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'U AKCIJI')">Izlazi na akciju</button>`;
     if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv)) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
-    if(i.status === "KARANTENA" && !i.psa) ostalo += `<button class="btn alt" onclick="vratiIzKarantene(${js(i.id)})">Vrati u uporabu</button>`;
-    if(["NA SERVISU", "NA PREGLEDU"].includes(i.status)) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
+    if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
     if(i.status === "KARANTENA" || i.status === "NA SERVISU") ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
   }else{
@@ -87,7 +90,8 @@ function openItem(id){
       <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button>
     </div>
     <div class="sheet-b">
-      ${i.status === "KARANTENA" ? `<div class="note d"><b>Karantena.</b> ${PRIJAVE[i.id] ? "Prijava " + esc(prijavaTekst(i)) + ". " : ""}Komad je izdvojen i ne smije se koristiti dok ga oružar ne pregleda i ne odluči.${i.psa ? " U uporabu se vraća ispravnim pregledom." : ""}</div>` : ""}
+      ${i.status === "KARANTENA" ? `<div class="note d"><b>Karantena.</b> ${i.prijava ? "Prijava " + esc(prijavaTekst(i)) + ". " : ""}Komad je izdvojen i ne smije se koristiti dok ga oružar ne pregleda i ne odluči.${i.psa ? " U uporabu se vraća ispravnim pregledom" + (i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : "") + "." : ""}${or && nep.length ? " Prije povratka u uporabu pregledaj sigurnosnu opremu u kompletu: " + esc(nep.map(x => x.id).join(", ")) + "." : ""}</div>` : ""}
+      ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
       ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
       ${kod ? `<div class="note"><b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok) + "."}</div>` : ""}
@@ -213,7 +217,8 @@ function logCheck(id){
     <div class="sheet-b">
       <div class="note">${esc(i.naziv)}${i.norma ? " · " + esc(i.norma) : ""}</div>
       <div class="frm">
-        <div class="f"><label for="c_dat">Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="c_dat">Datum pregleda</label><input type="date" id="c_dat" value="${iso(0)}" max="${iso(0)}">
+          ${blokOd(i) ? `<div class="hint">Pregled prije ${fmt(blokOd(i))} upisuje se u povijest, ali komad ne vraća u uporabu.</div>` : ""}</div>
         <div class="f"><label for="c_tko">Pregled obavio</label><input type="text" id="c_tko" value="${esc(JA ? JA.ime : "")}"></div>
         ${(i.vijek && !i.datProiz) ? `<div class="f"><label for="c_dproiz">Datum proizvodnje</label><input type="date" id="c_dproiz" max="${iso(0)}">
           <div class="hint">Nedostaje. Potraži ga na etiketi proizvoda.</div></div>
@@ -228,12 +233,18 @@ function logCheck(id){
         <button class="btn alt" onclick="openItem(${js(id)})">Odustani</button></div>
     </div>`);
 }
+/* Sigurnosna oprema u karanteni, na pregledu ili na servisu: od kojeg datuma ispravan pregled vraća u uporabu. */
+const BLOK = {"KARANTENA": "u karanteni", "NA PREGLEDU": "na pregledu", "NA SERVISU": "na servisu"};
+const blokOd = i => i && i.psa && BLOK[i.status] ? i.pregledOd : null;
 function doCheck(id){
-  const nalaz = val("c_nalaz"), dat = val("c_dat");
+  const nalaz = val("c_nalaz"), dat = val("c_dat"), i = byId(id), od = blokOd(i);
   if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
+  const blok = i && i.psa && BLOK[i.status] && /^ISPRAVNO/.test(nalaz);
+  const poruka = !blok ? "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + "."
+    : od && dat < od ? "Pregled je upisan u povijest. Komad ostaje " + BLOK[i.status] + " jer je pregled stariji od " + fmt(od) + "."
+    : "Pregled je upisan. Komad je vraćen u uporabu.";
   return radnja(() => rpc("upisi_pregled", {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
-    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}),
-    "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + ".");
+    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}), poruka);
 }
 function setStatus(id, st){
   const i = byId(id);
@@ -242,8 +253,16 @@ function setStatus(id, st){
 /* Komad koji nije sigurnosna oprema vraća se iz karantene uz potvrdu; sigurnosna oprema samo ispravnim pregledom. */
 function vratiIzKarantene(id){
   const i = byId(id);
-  potvrdi("Vrati u uporabu", (i ? i.naziv : id) + (PRIJAVE[id] ? " je u karanteni zbog prijave " + prijavaTekst(i) + "." : " je u karanteni.") + " Vrati ga u uporabu samo ako si ga " + rod(JA, "provjerio") + " i ispravan je.",
+  potvrdi("Vrati u uporabu", (i ? i.naziv : id) + (i && i.prijava ? " je u karanteni zbog prijave " + prijavaTekst(i) + "." : " je u karanteni.")
+    + " Vrati komad u uporabu samo ako si ga " + rod(JA, "provjerio") + " i ispravan je.",
     "Vrati u uporabu", () => setStatus(id, "NA STANJU"));
+}
+/* Komplet iz karantene: skupni pregled sigurnosne opreme u njemu, pa natrag na karticu kompleta. */
+function pregledajSadrzaj(kid){
+  const k = byId(kid); if(!k) return;
+  const a = nepregledaniSadrzaj(k).filter(zaSkupniPregled);
+  if(!a.length){ toast("Sigurnosnu opremu koja je i sama u karanteni pregledaj na njezinoj kartici.", "warn"); return; }
+  skupniPregledForm(a.map(x => x.id), kid);
 }
 function potvrdiRashod(id){
   const i = byId(id);

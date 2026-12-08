@@ -6,7 +6,7 @@ reset role;
 select t.ok((select status = 'KARANTENA' from public.oprema where id = 'ZB-UZE-001'), 'prijava oštećenja stavlja komad u karantenu');
 
 select t.kao('oruzar@test.hr');
-select t.greska($$ select public.postavi_status('ZB-UZE-001', 'NA STANJU') $$, 'tek nakon ispravnog pregleda',
+select t.greska($$ select public.postavi_status('ZB-UZE-001', 'NA STANJU') $$, 'ispravnim pregledom',
   'sigurnosna oprema iz karantene ne vraća se u uporabu bez pregleda');
 select public.upisi_pregled('ZB-UZE-001', public.danas(), 'Ivo Oružar', 'ISPRAVNO', 'Pregledano nakon udara');
 reset role;

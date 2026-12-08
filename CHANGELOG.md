@@ -27,6 +27,13 @@
 - Izvještaji (Više, Izvještaji) za ispis na A4 i PDF iz ispisa preglednika: zaduženja u razdoblju (po članu ili za sve), inventar po zonama i vrijednost opreme po kategorijama, sa znakom stanice, datumom i tko ih je izradio. Na papiru uvijek vrijede svijetle boje.
 - Obavezna promjena početne lozinke: član kojemu je lozinku postavio oružar pri prvoj prijavi prvo postavlja svoju. Oznaka se briše tek kad je lozinka stvarno promijenjena (kroz funkciju `clanovi`), pa se ne može zaobići.
 - Skupni pregled jednom radnjom u bazi: na Pregledima se kvačicom označe bilo koji komadi i upiše im se isti pregled, sve ili ništa. Pločice Sigurnosna oprema, Hitno i Uskoro služe kao filtri. Skupina jednakih komada (Oprema, Upiši pregled za sve) koristi istu radnju. Komad u karanteni ne ulazi u skupni pregled ni u bazi ni u aplikaciji; pregledava se na svojoj kartici.
+- Karantena, ispravci nakon neovisnog pregleda:
+  - Sigurnosna oprema iz karantene, s pregleda ili sa servisa vraća se u uporabu samo ispravnim pregledom. Zaobilazni put preko servisa ili akcije više ne postoji.
+  - Pregled stariji od prijave ili servisa upisuje se u povijest, ali komad ne vraća u uporabu.
+  - Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu (gumb Pregledaj sadržaj). Komplet kojemu je dio u karanteni, na pregledu ili na servisu ne izdaje se.
+  - Povrat „za rashod“ i ručna karantena upisuju razlog.
+  - Razlog karantene stiže s podacima o opremi, pa se prijave više ne učitavaju zasebno.
+  - Glavni gumb na kartici odgovara stanju: Upiši pregled, Pregledaj sadržaj ili Vrati u uporabu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

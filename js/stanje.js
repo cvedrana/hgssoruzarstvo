@@ -38,6 +38,7 @@ function mapirajOpremu(o){
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
+    pregledOd: o.pregled_od || null, prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
     rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
     sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
 }
@@ -88,16 +89,14 @@ async function dohvatiPodatke(){
     neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
     neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
-    neobavezno(sve("zaduznice_slike", "select=*&order=id")),
-    neobavezno(rest("dogadaji?select=oprema_id,datum,opis,prijavio&vrsta=eq.DOGADAJ&order=upisano.desc&limit=300"))]);
+    neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
   const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
-  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, dog, cl, vel: (ja && ja.velicine) || {}};
+  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, vel: (ja && ja.velicine) || {}};
 }
 function primijeniPodatke(d){
-  const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, dog} = d;
-  SLIKE_Z = {}; PRIJAVE = {};
-  (dog || []).forEach(x => { if(!PRIJAVE[x.oprema_id]) PRIJAVE[x.oprema_id] = x; });   // najnovija prijava po komadu
+  const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz} = d;
+  SLIKE_Z = {};
   (slz || []).forEach(x => { (SLIKE_Z[x.zaduznica] = SLIKE_Z[x.zaduznica] || []).push({id: x.id, put: x.put, vrsta: x.vrsta, dodano: x.dodano}); });
   PLAN = (plan || []).map(p => ({id: p.id, n: p.naziv, proiz: p.proizvodac || "", model: p.model || "", kat: p.kat || "", vrsta: p.vrsta || "",
     kol: p.kolicina, cijena: p.cijena === null || p.cijena === undefined ? null : Number(p.cijena), url: p.poveznica || "", nap: p.napomena || "",
@@ -208,7 +207,12 @@ const potreba = c => Math.max(0, c.min - c.kol);
 const expAlerts = () => S.rokovi.map(r => ({r, n: days(d(r.rok), TODAY)})).filter(x => x.n <= PRAG.rok_dana).sort((a, b) => a.n - b.n);
 const quarantine = () => S.items.filter(i => i.status === "KARANTENA");
 /* Zadnja prijava oštećenja, npr. "28. 11., Marko Horvat: udar kamena". */
-const prijavaTekst = i => { const p = PRIJAVE[i.id]; return p ? [fmt(p.datum), p.prijavio].filter(Boolean).join(", ") + ": " + p.opis : ""; };
+/* Zadnja prijava za komad u karanteni (iz pogleda oprema_stanje): "5. 12. 2026., Ana: Udar kamena". */
+const prijavaTekst = i => { const p = i && i.prijava; return p ? [fmt(p.datum), p.prijavio].filter(Boolean).join(", ") + ": " + p.opis : ""; };
+/* Sigurnosna oprema u kompletu iz karantene koja još nema ispravan pregled od karantene nadalje. */
+const nepregledaniSadrzaj = k => k.status !== "KARANTENA" ? [] : (DJECA[k.id] || []).filter(x => x.psa && x.status !== "RASHODOVANO"
+  && !(x.zadnjiPregled && (!k.pregledOd || x.zadnjiPregled >= k.pregledOd)));
+const NEDOSTUPNO = ["KARANTENA", "NA PREGLEDU", "NA SERVISU"];
 const zonaOd = id => ZONE.find(z => z.id === id);
 const mjOd = id => id ? MJ.find(m => m.id === id) : null;
 const jeKomplet = i => !!(DJECA[i.id] && DJECA[i.id].length);
@@ -222,7 +226,7 @@ function zapreka(i){
   if(ps && ps.k === "bad") return ps.t;
   const sv = servisStanje(i);
   if(sv && sv.k === "bad") return "Rok servisa je istekao";
-  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x), s = servisStanje(x); return (p && p.k === "bad") || (s && s.k === "bad"); })) return "U kompletu je oprema koja nije za uporabu";
+  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x), s = servisStanje(x); return NEDOSTUPNO.includes(x.status) || (p && p.k === "bad") || (s && s.k === "bad"); })) return "U kompletu je oprema koja nije za uporabu";
   return "";
 }
 function statusPrikaz(i){

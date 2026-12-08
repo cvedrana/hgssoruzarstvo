@@ -113,7 +113,7 @@ function dnStavka(x){
 function dnPromjene(x){
   if(x.radnja !== "UPDATE" || !x.staro || !x.novo) return "";
   const kratko = v => { const t = v == null || v === "" ? "prazno" : typeof v === "object" ? JSON.stringify(v) : String(v); return t.length > 40 ? t.slice(0, 39) + "…" : t; };
-  return Object.keys(x.novo).filter(k => JSON.stringify(x.staro[k]) !== JSON.stringify(x.novo[k]) && JSON.stringify(x.novo[k] || "").length < 2000)
+  return Object.keys(x.novo).filter(k => k !== "status_od" && JSON.stringify(x.staro[k]) !== JSON.stringify(x.novo[k]) && JSON.stringify(x.novo[k] || "").length < 2000)
     .slice(0, 5).map(k => k + ": " + kratko(x.staro[k]) + " → " + kratko(x.novo[k])).join(", ");
 }
 const dnKada = x => new Date(x.kad).toLocaleString("hr-HR", {dateStyle: "short", timeStyle: "short"});
