@@ -40,6 +40,15 @@
   - Oznaku početne lozinke ne može obrisati ni oružar ni pročelnik, nego samo baza nakon stvarne promjene.
   - Obrazac za prvu lozinku je pravi obrazac: Enter sprema, upravitelj lozinki ga prepoznaje, a osvježavanje ne briše upisano. Dok je otvoren, nema izbornika ni skeniranja, a poveznica iz QR naljepnice čeka dok se lozinka ne spremi.
   - Oznaka se uvijek čita iz baze, pa se obrazac ne vraća nakon rada bez signala.
+- Izvještaji i svijetli izgled, ispravci nakon neovisnog pregleda:
+  - Izvještaj o zaduženjima vodi člana pod sadašnjim imenom, i kad se u međuvremenu preimenovao.
+  - „Na kraju razdoblja kod članova“ broji ono što nije vraćeno do kraja razdoblja.
+  - Inventar ide po zonama redom (Z0, Z1 … Z10).
+  - Inventar i vrijednost prvo osvježe podatke, a bez veze na izvještaju piše od kada su podaci.
+  - Na mobitelu izvještaj ostaje tablica s naslovima stupaca.
+  - U svijetlom izgledu sitni tekst, oznake stanja (trokutići, točke na karti i u povijesti pregleda) i obrub fokusa tamniji su, da se vide na suncu.
+  - Izbor izgleda stane i na uski mobitel, a izbornik pri izboru više ne skače na vrh.
+  - Na iPhoneu s početnog zaslona sat i baterija vide se i u svijetlom izgledu.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).

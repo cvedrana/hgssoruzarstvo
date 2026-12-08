@@ -330,7 +330,7 @@ function otvoriVise(){
       ${ostale.length ? `<div class="sep"></div>` : ""}
       ${pravaOruzara() ? `<button onclick="pogledClana()"><span>${KAO_CLAN ? "Vrati pogled oružara" : "Pogledaj kao član"}</span></button>` : ""}
       <div class="izgled"><span>Izgled</span><div class="seg" role="group" aria-label="Izgled">${Object.entries(IZGLEDI).map(([k, n]) =>
-        `<button class="${izgled() === k ? "on" : ""}" aria-pressed="${izgled() === k}" onclick="postaviIzgled(${js(k)});otvoriVise()">${n}</button>`).join("")}</div></div>
+        `<button class="${izgled() === k ? "on" : ""}" aria-pressed="${izgled() === k}" onclick="odaberiIzgled(this, ${js(k)})">${n}</button>`).join("")}</div></div>
       <button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
       <button onclick="closeSheet();rucnoOsvjezi()"><span>Osvježi podatke</span></button>
       <button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>

@@ -16,3 +16,25 @@ test('svijetle boje za ispis jednake su svijetlom izgledu', () => {
   assert.ok(Object.keys(ekran).length > 20, 'svijetli izgled nema tokena');
   assert.deepEqual(ispis, ekran);
 });
+
+// Svijetli izgled je za jako sunce: sitni tekst barem 4,5 : 1, oznake stanja i obrub fokusa barem 3 : 1.
+const svjetlina = (hex) => {
+  const [r, g, b] = hex.replace('#', '').match(/../g).map((x) => parseInt(x, 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const kontrast = (a, b) => { const [x, y] = [svjetlina(a), svjetlina(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test('svijetli izgled: sitni tekst, oznake stanja i fokus vide se na suncu', () => {
+  const t = tokeni(blok(css.indexOf(':root[data-tema="svijetla"]{')));
+  for (const [boja, podloga, najmanje] of [
+    ['--muted', '--bg', 4.5], ['--faint', '--bg', 4.5], ['--faint', '--surface', 4.5],
+    ['--znak', '--bg', 3], ['--znak', '--surface', 3], ['--znak-ok', '--bg', 3], ['--znak-ok', '--surface', 3], ['--fokus', '--surface', 3],
+  ]) {
+    const k = kontrast(t[boja], t[podloga]);
+    assert.ok(k >= najmanje, `${boja} na ${podloga}: ${k.toFixed(2)} : 1, a treba barem ${najmanje} : 1`);
+  }
+  // oznake i obrubi ne smiju ostati u svijetloj zelenoj ili zlatnoj, koje na bijelom imaju manje od 2 : 1
+  assert.doesNotMatch(css, /outline:\s*2px solid var\(--accent\)/);
+  assert.doesNotMatch(css, /\.p-(warn|bad)::before\{[^}]*var\(--gold\)/);
+});

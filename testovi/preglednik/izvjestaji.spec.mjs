@@ -1,9 +1,16 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
+
+const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
 
 // Izvještaji za ispis: inventar i zaduženja u razdoblju; na papiru taman tekst na bijelom i bez obrasca.
 test('oružar radi izvještaje i ispisuje ih', async ({ page }) => {
   const greske = pratiGreske(page);
+  // zaduženje upisano dok se članica drukčije zvala: izvještaj je vodi pod sadašnjim imenom
+  sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+       values ('ZB-RAS-001', t.id('clan@test.hr'), 'Ana Stara', public.danas() - 10, public.danas() + 5, 'AKTIVNO')`);
+  try {
   await prijavi(page, 'oruzar@test.hr');
   await otvori(page, 'Izvještaji');
   await page.locator('#iz_vrsta').selectOption('inventar');
@@ -15,10 +22,19 @@ test('oružar radi izvještaje i ispisuje ih', async ({ page }) => {
   await page.locator('#iz_vrsta').selectOption('zaduzenja');
   await page.getByRole('button', { name: 'Prikaži' }).click();
   await expect(page.locator('#izv .izvjestaj h2')).toContainText('Zaduženja od');
+  await expect(list).toContainText('Ana Članica · 1 komad');
+  await expect(list).not.toContainText('Ana Stara');
+  await expect(list).toContainText('Na kraju razdoblja kod članova: 1 komad');
+  // i na mobitelu tablica ima naslove stupaca
+  await expect(page.locator('#izv .izv-t thead')).toBeVisible();
+  await expect(page.locator('#izv .izv-t th').filter({ hasText: 'Izdano' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ispiši ili spremi PDF' })).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.izvjestaj')).color)).toBe('rgb(22, 33, 27)');
   await expect(page.locator('.card.noprint').first()).toBeHidden();
   await expect(page.locator('#izv .izvjestaj')).toBeVisible();
   expect(greske).toEqual([]);
+  } finally {
+    sql(`delete from public.zaduzenja where clan_ime = 'Ana Stara'`);
+  }
 });
