@@ -23,7 +23,7 @@ function vPregledi(){
   const kar = quarantine();
   return `
   ${kar.length ? `<div class="card tbl"><h2>Karantena</h2>
-    <p class="sub">Prijavljeno je oštećenje. Komad se ne izdaje dok ga ne pregledaš ili rashoduješ.${kar.some(i => i.psa) ? " Sigurnosna oprema vraća se u uporabu tek nakon ispravnog pregleda." : ""}</p>
+    <p class="sub">Komad u karanteni ne izdaje se dok ga ne pregledaš ili rashoduješ.${kar.some(i => i.psa) ? " Sigurnosna oprema vraća se u uporabu tek ispravnim pregledom obavljenim nakon prijave." : ""}</p>
     <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Prijava</th></tr></thead><tbody>
     ${kar.map(i => `<tr class="click" onclick="openItem(${js(i.id)})"><td class="mono">${esc(i.id)}</td><td><div class="tname">${esc(i.naziv)}</div></td>
       <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -79,11 +79,14 @@ function vServis(){
   </div>`;
 }
 
-/* Skupni pregled odabranih komada: isti datum, nalaz i napomena, upisano sve ili ništa. */
-function skupniPregledForm(){
-  const a = [...PREG_SEL].map(byId).filter(Boolean);
+/* Skupni pregled: isti datum, nalaz i napomena za više komada, upisano sve ili ništa.
+   Bez argumenata uzima komade označene na Pregledima; s kartice kompleta dobiva njegov sadržaj i vraća se na nju. */
+let SP = {ids: [], nazad: ""};
+function skupniPregledForm(ids, nazad){
+  SP = {ids: ids || [...PREG_SEL], nazad: nazad || ""};
+  const a = SP.ids.map(byId).filter(Boolean);
   if(!a.length) return;
-  list(`${glava("Pregledi", "Skupni pregled, " + komada(a.length))}
+  list(`${glava(SP.nazad || "Pregledi", "Skupni pregled, " + komada(a.length))}
     <div class="sheet-b">
       <div class="note">${a.slice(0, 12).map(i => esc(i.id + " " + i.naziv)).join("<br>")}${a.length > 12 ? "<br>i još " + (a.length - 12) : ""}</div>
       <div class="frm">
@@ -91,19 +94,21 @@ function skupniPregledForm(){
         <div class="f"><label for="sp_tko">Pregled obavio</label><input type="text" id="sp_tko" value="${esc(JA ? JA.ime : "")}"></div>
         <div class="f full"><label for="sp_nalaz">Nalaz za sve označene</label><select id="sp_nalaz" onchange="el('sp_upoz').style.display = /^ZA /.test(this.value) ? '' : 'none'">
           ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
-          <div class="hint">Komad koji nije kao ostali odznači i upiši mu pregled zasebno, na njegovoj kartici.</div></div>
+          <div class="hint">Komad koji nije kao ostali ${SP.nazad ? "upiši" : "odznači i upiši mu pregled"} zasebno, na njegovoj kartici.</div></div>
         <div class="f full note d" id="sp_upoz" style="display:none">Svi označeni komadi povlače se iz uporabe, a njihove zadužnice se zatvaraju.</div>
         <div class="f full"><label for="sp_nap">Napomena <span class="opc">(nije obavezna)</span></label><input type="text" id="sp_nap"></div>
       </div>
       <div class="acts"><button class="btn" onclick="spremiSkupniPregled()">Spremi pregled za ${komada(a.length)}</button>
-        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+        <button class="btn alt" onclick="${SP.nazad ? `openItem(${js(SP.nazad)})` : "closeSheet()"}">Odustani</button></div>
     </div>`);
 }
 async function spremiSkupniPregled(){
-  const ids = [...PREG_SEL], dat = val("sp_dat");
+  const {ids, nazad} = SP, dat = val("sp_dat");
   if(!dat || dat > iso(0)){ toast("Datum pregleda ne može biti u budućnosti.", "warn"); return; }
   if(await radnja(() => rpc("upisi_preglede", {p_oprema: ids, p_datum: dat, p_pregledao: val("sp_tko"), p_nalaz: val("sp_nalaz"), p_napomena: val("sp_nap")}),
-    "Pregled je upisan za " + komada(ids.length) + ".")){ PREG_SEL.clear(); render(); }
+    "Pregled je upisan za " + komada(ids.length) + ".")){
+    if(nazad) openItem(nazad); else { PREG_SEL.clear(); render(); }
+  }
 }
 
 /* ---------- nabava i rokovi ---------- */

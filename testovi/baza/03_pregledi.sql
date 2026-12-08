@@ -60,7 +60,8 @@ reset role;
 select t.kao('oruzar@test.hr');
 select public.upisi_pregled('ZB-KAR-002', public.danas() - 400, 'Ivo', 'ISPRAVNO');
 select public.upisi_pregled('ZB-KAR-002', public.danas() - 5, 'Ivo', 'ZA SERVIS', 'Zapinje zatvarač');
-select public.postavi_status('ZB-KAR-002', 'NA STANJU');
+select t.greska($$ select public.postavi_status('ZB-KAR-002', 'NA STANJU') $$, 'ispravnim pregledom',
+  'nakon nalaza "za servis" komad se ne vraća u uporabu bez novog pregleda');
 reset role;
 select t.ok(public.psa_razlog(o) is not null, 'nalaz "za servis" se ne broji kao valjan pregled') from public.oprema o where id = 'ZB-KAR-002';
 select t.ok((select zadnji_pregled from public.oprema_stanje where id = 'ZB-KAR-002') = public.danas() - 400,
@@ -69,3 +70,4 @@ select t.kao('oruzar@test.hr');
 select public.upisi_pregled('ZB-KAR-002', public.danas(), 'Ivo', 'ISPRAVNO S NAPOMENOM', 'Zatvarač očišćen');
 reset role;
 select t.ok(public.psa_razlog(o) is null, 'ispravan pregled s napomenom vrijedi') from public.oprema o where id = 'ZB-KAR-002';
+select t.ok((select status = 'NA STANJU' from public.oprema where id = 'ZB-KAR-002'), 'ispravan pregled vraća komad sa servisa u uporabu');

@@ -162,8 +162,9 @@ function posloviOruzara(){
   const kar = quarantine();
   if(kar.length) P.push({hitno: 1, ik: "pregled", vrsta: "Karantena",
     naslov: kar.length === 1 ? kar[0].naziv : brojRijec(kar.length, "komad", "komada", "komada") + " u karanteni",
-    opis: kar.length === 1 && PRIJAVE[kar[0].id] ? prijavaTekst(kar[0]) : "Prijavljeno je oštećenje. Ne izdaje se dok ga ne pregledaš ili rashoduješ.",
-    stavke: kar.length > 1 ? kar.map(i => ({t: i.naziv + (PRIJAVE[i.id] ? ": " + PRIJAVE[i.id].opis : ""), klik: "openItem(" + js(i.id) + ")"})) : [],
+    opis: kar.length === 1 ? (kar[0].prijava ? prijavaTekst(kar[0]) : "Ne izdaje se dok ga ne pregledaš ili rashoduješ.")
+      : "Ne izdaju se dok ih ne pregledaš ili rashoduješ.",
+    stavke: kar.length > 1 ? kar.map(i => ({t: i.naziv + (i.prijava ? ": " + i.prijava.opis : ""), klik: "openItem(" + js(i.id) + ")"})) : [],
     gumbi: kar.length === 1 ? `<button class="btn sm" onclick="openItem(${js(kar[0].id)})">Pregledaj</button>` : `<button class="btn sm" onclick="go('pregledi')">Pregledi</button>`});
   const sig = psaAlerts().filter(x => x.s.k === "bad" && x.i.status !== "KARANTENA").map(x => x.i);
   if(sig.length) P.push({hitno: 1, ik: "pregled", vrsta: "Sigurnosna oprema", naslov: brojRijec(sig.length, "komad", "komada", "komada") + " bez važećeg pregleda",
