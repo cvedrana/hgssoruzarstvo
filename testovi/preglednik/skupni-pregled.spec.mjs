@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
+import { prijavi, otvori, pratiGreske, poruka, LOZINKA } from './pomoc.mjs';
 
 // Skupni pregled (korak 12 plana): pločice na Pregledima su filtri, označeni komadi upisuju se odjednom, sve ili ništa.
 const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
@@ -141,8 +141,60 @@ test('odjava briše označeno i filtar', async ({ page }) => {
   await page.locator('#view button.kpi').filter({ hasText: 'Sigurnosna oprema' }).click();
   await page.locator('#view').getByRole('checkbox', { name: 'Označi ZB-UZE-002' }).check();
   await page.evaluate(() => odjavaSad());
-  await prijavi(page, 'oruzar@test.hr');
+  // ponovna prijava kroz obrazac, bez ponovnog učitavanja stranice (inače bi se sve ionako izgubilo)
+  await page.locator('#p_email').fill('procelnik@test.hr');
+  await page.locator('#p_loz').fill(LOZINKA);
+  await page.locator('#p_gumb').click();
+  await expect(page.locator('#app')).toBeVisible();
   await otvori(page, 'Pregledi');
   await expect(page.locator('#view').getByRole('heading', { name: 'Na redu za pregled' })).toBeVisible();
   await expect(page.locator('#view').getByRole('button', { name: 'Upiši pregled za označene (0)' })).toBeDisabled();
+});
+
+test('obrazac osvježen nakon odbijenog spremanja zadržava nalaz i napomenu', async ({ page }) => {
+  const greske = pratiGreske(page);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await otvori(page, 'Pregledi');
+    const view = page.locator('#view'), sheet = page.locator('#sheet');
+    await view.getByRole('checkbox', { name: 'Označi ZB-UZE-002' }).check();
+    await view.getByRole('checkbox', { name: 'Označi ZB-KAC-001' }).check();
+    await view.getByRole('button', { name: 'Upiši pregled za označene (2)' }).click();
+    await page.locator('#sp_nalaz').selectOption('ZA RASHOD');
+    await page.locator('#sp_nap').fill('Plašt prerezan');
+    // dok je obrazac otvoren, netko prijavi oštećenje kacige: baza odbija cijeli upis
+    sql(`insert into public.dogadaji (oprema_id, datum, opis, prijavio) values ('ZB-KAC-001', public.danas(), 'Pala s police', 'Ana Članica');
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'KARANTENA' where id = 'ZB-KAC-001';`);
+    await sheet.locator('#sp_spremi').click();
+    await expect(poruka(page)).toContainText('U karanteni');
+    await sheet.locator('#sp_spremi').click();   // popis se osvježi, upisano ostaje
+    await expect(sheet).toContainText('Skupni pregled, 1 komad');
+    await expect(page.locator('#sp_nalaz')).toHaveValue('ZA RASHOD');
+    await expect(page.locator('#sp_nap')).toHaveValue('Plašt prerezan');
+    await expect(sheet.locator('#sp_spremi')).toHaveText('Rashoduj 1 komad');
+    await sheet.getByRole('button', { name: 'Odustani' }).click();
+    expect(sql(`select status from public.oprema where id = 'ZB-UZE-002'`)).toBe('NA STANJU');
+    expect(greske.filter((g) => !/400|Bad Request/.test(g))).toEqual([]);
+  } finally {
+    sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-KAC-001';
+         delete from public.dogadaji where oprema_id = 'ZB-KAC-001';`);
+  }
+});
+
+test('sadržaj zaduženog kompleta nije u oružarstvu', async ({ page }) => {
+  sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+       values ('ZB-KPL-001', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 1, public.danas() + 5, 'AKTIVNO');
+       select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'ZADUŽENO' where id = 'ZB-KPL-001';`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await otvori(page, 'Pregledi');
+    const view = page.locator('#view');
+    await view.locator('button.kpi').filter({ hasText: 'Sigurnosna oprema' }).click();
+    await expect(view.locator('tr').filter({ hasText: 'ZB-KAR-001' })).toContainText('u kompletu ZB-KPL-001, zaduženo, Ana Članica');
+    await view.getByRole('button', { name: /Označi sve u oružarstvu/ }).click();
+    await expect(view.getByRole('checkbox', { name: 'Označi ZB-KAR-001' })).not.toBeChecked();
+  } finally {
+    sql(`delete from public.zaduzenja where oprema_id = 'ZB-KPL-001' and status = 'AKTIVNO';
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-KPL-001';`);
+  }
 });

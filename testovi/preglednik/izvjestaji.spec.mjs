@@ -9,7 +9,9 @@ test('oružar radi izvještaje i ispisuje ih', async ({ page }) => {
   const greske = pratiGreske(page);
   // zaduženje upisano dok se članica drukčije zvala: izvještaj je vodi pod sadašnjim imenom
   sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
-       values ('ZB-RAS-001', t.id('clan@test.hr'), 'Ana Stara', public.danas() - 10, public.danas() + 5, 'AKTIVNO')`);
+       values ('ZB-RAS-001', t.id('clan@test.hr'), 'Ana Stara', public.danas() - 10, public.danas() + 5, 'AKTIVNO');
+       insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status, vrat)
+       values ('ZB-RAS-002', t.id('clan@test.hr'), 'Ana Stara', public.danas() - 20, public.danas() - 8, 'VRACENO', public.danas() - 2)`);
   try {
   await prijavi(page, 'oruzar@test.hr');
   await otvori(page, 'Izvještaji');
@@ -22,9 +24,16 @@ test('oružar radi izvještaje i ispisuje ih', async ({ page }) => {
   await page.locator('#iz_vrsta').selectOption('zaduzenja');
   await page.getByRole('button', { name: 'Prikaži' }).click();
   await expect(page.locator('#izv .izvjestaj h2')).toContainText('Zaduženja od');
-  await expect(list).toContainText('Ana Članica · 1 komad');
+  await expect(list).toContainText('Ana Članica · 2 komada');
   await expect(list).not.toContainText('Ana Stara');
   await expect(list).toContainText('Na kraju razdoblja kod članova: 1 komad');
+  // razdoblje koje završava prije povrata ZB-RAS-002: tada su kod članice bila oba komada
+  const doDana = sql(`select (public.danas() - 5)::text`);
+  await page.locator('#iz_do').fill(doDana);
+  await page.getByRole('button', { name: 'Prikaži' }).click();
+  await expect(list).toContainText('Na kraju razdoblja kod članova: 2 komada');
+  await page.locator('#iz_do').fill(sql(`select public.danas()::text`));
+  await page.getByRole('button', { name: 'Prikaži' }).click();
   // i na mobitelu tablica ima naslove stupaca
   await expect(page.locator('#izv .izv-t thead')).toBeVisible();
   await expect(page.locator('#izv .izv-t th').filter({ hasText: 'Izdano' })).toBeVisible();
