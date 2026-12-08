@@ -38,3 +38,11 @@ test('svijetli izgled: sitni tekst, oznake stanja i fokus vide se na suncu', () 
   assert.doesNotMatch(css, /outline:\s*2px solid var\(--accent\)/);
   assert.doesNotMatch(css, /\.p-(warn|bad)::before\{[^}]*var\(--gold\)/);
 });
+
+// Na iPhoneu s početnog zaslona, u svijetlom izgledu, tamna traka ispod sata mora biti iznad zaslona za prijavu,
+// inače su bijeli sat i baterija na svijetlom nebu (nalaz pregleda PR-a #38).
+test('tamna traka ispod sata je iznad zaslona za prijavu', () => {
+  const traka = css.match(/body::before\{[^}]*z-index:(\d+)/), prijava = css.match(/\.prijava-ov\{[^}]*z-index:(\d+)/);
+  assert.ok(traka && prijava, 'nema pravila za traku ili prijavu');
+  assert.ok(Number(traka[1]) > Number(prijava[1]), `traka ${traka[1]}, prijava ${prijava[1]}`);
+});

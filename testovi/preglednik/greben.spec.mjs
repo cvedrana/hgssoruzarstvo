@@ -44,3 +44,40 @@ test('obris planine je jednom, od ruba do ruba, bez izohipsi i kote', async ({ p
   expect(boje.planina).toBe(boje.tlo);
   expect(greske).toEqual([]);
 });
+
+// Nalazi pregleda PR-a #38.
+test('ispis: sadržaj počinje na rubu papira, kao prije neba (naljepnice Avery L7160 imaju 0,1 mm zazora)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.emulateMedia({ media: 'print' });
+  const p = await page.locator('#view').evaluate((v) => { const w = v.closest('.wrap'); const s = getComputedStyle(w); return [s.paddingTop, s.marginTop]; });
+  expect(p).toEqual(['0px', '0px']);
+  await expect(page.locator('.nebo')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+});
+
+test('svijetli izgled ima svoje nebo, a obris je boje stranice', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  await page.evaluate(() => postaviIzgled('svijetli'));
+  const b = await page.evaluate(() => ({
+    nebo: getComputedStyle(document.querySelector('.nebo')).backgroundColor,
+    tlo: getComputedStyle(document.body).backgroundColor,
+    planina: getComputedStyle(document.querySelector('.nebo .greben .g-ploha')).fill,
+  }));
+  await page.evaluate(() => postaviIzgled('tamni'));
+  expect(b.nebo).not.toBe(b.tlo);
+  expect(b.planina).toBe(b.tlo);
+});
+
+test('prijava na niskom zaslonu: obris ne prekriva polja, a vrh okvira se vidi', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 300 });
+  await page.goto('/');
+  await expect(page.locator('#p_email')).toBeAttached();
+  const vrh = await page.locator('.prijava-box').evaluate((e) => e.getBoundingClientRect().top);
+  expect(vrh).toBeGreaterThanOrEqual(0);   // prije je okvir bio odrezan na vrhu i nije se mogao pomaknuti
+  for (const id of ['#p_email', '#p_loz', '#p_gumb']) {
+    await page.locator(id).scrollIntoViewIfNeeded();
+    const pogodak = await page.locator(id).evaluate((e) => { const r = e.getBoundingClientRect();
+      const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === e || e.contains(t); });
+    expect(pogodak).toBe(true);
+  }
+});
