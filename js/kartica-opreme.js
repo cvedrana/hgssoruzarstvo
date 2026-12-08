@@ -261,7 +261,12 @@ function setStatus(id, st){
         if(!sad || sad.status !== "NA SERVISU") throw new Error(i.naziv + " se u međuvremenu promijenio, pa se ne vraća.");
         await rpc("postavi_status", {p_oprema: id, p_status: prije});
       }, i.naziv + ": vraćeno na mjesto.", true) : null;
-  return radnja(() => rpc("postavi_status", {p_oprema: id, p_status: st}), (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".", false, vrati);
+  return radnja(async () => {
+    // zahtjev je mogao stići nakon zadnjeg učitavanja: servis ga odbija i šalje obavijest, pa se tada ne nudi Poništi
+    const trazenSad = vrati && (await rest("zaduzenja?select=id&status=eq.ZAHTJEV&limit=1&oprema_id=eq." + encodeURIComponent(id))).length > 0;
+    await rpc("postavi_status", {p_oprema: id, p_status: st});
+    if(trazenSad) return BEZ_PONISTI;
+  }, (i ? i.naziv : id) + ": " + (STATUS_NAZIV[st] || st).toLowerCase() + ".", false, vrati);
 }
 /* Komad koji nije sigurnosna oprema vraća se iz karantene uz potvrdu; sigurnosna oprema samo ispravnim pregledom. */
 function vratiIzKarantene(id){

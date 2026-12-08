@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
 // Poruke (korak 24 plana): greška stoji uz polje koje fali, uspjeh se vidi iznad donje trake s kvačicom,
@@ -99,4 +100,70 @@ test('izmjena komada dok je otvorena kartica Novo sprema ono što je upisano u l
   await expect.poll(() => page.evaluate(() => byId('ZB-RAS-001').naziv)).toBe(staro + ' (izmjena)');
   await page.evaluate((n) => izmijeni('oprema', 'id', 'ZB-RAS-001', { naziv: n }), staro);
   expect(greske).toEqual([]);
+});
+
+// Ispravci nakon neovisnog pregleda PR-a #49
+const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
+
+test('dok je list otvoren, gumb Poništi u poruci ne stoji na × lista', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => openItem('ZB-UZE-001'));
+  await page.evaluate(() => toast('Zadužnica je ispražnjena.', 'ok', 8000, { t: 'Poništi', f: () => {} }));
+  const [t, x] = await Promise.all([page.locator('.toast').last().evaluate((e) => e.getBoundingClientRect().toJSON()),
+    page.locator('#sheet .sheet-h .x').first().evaluate((e) => e.getBoundingClientRect().toJSON())]);
+  expect(t.right).toBeLessThanOrEqual(x.left);   // dodir na × ne poništava prethodnu radnju
+});
+
+test('greška uz polje ostaje dok se polje ne ispravi: tekst u drugom polju i odlazak iz polja je ne brišu', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Članovi');
+  await page.getByRole('button', { name: 'Dodaj člana' }).click();
+  await page.locator('#c_ime').fill('Novi Član');
+  await page.locator('#c_email').fill('novi.clan@test.hr');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+  await expect(page.locator('#c_spol_gr')).toContainText('Odaberi spol.');
+  await page.locator('#c_email').fill('novi.clan2@test.hr');
+  await page.locator('#c_ime').focus();   // e-pošta je promijenjena, ali spol i dalje nije odabran
+  await expect(page.locator('#c_spol_gr')).toContainText('Odaberi spol.');
+  await expect(page.locator('#c_spol')).toHaveAttribute('aria-invalid', 'true');
+  await page.locator('#c_spol').selectOption('Z');
+  await expect(page.locator('#c_spol_gr')).toHaveCount(0);
+  await expect(page.locator('#c_spol')).not.toHaveAttribute('aria-invalid', 'true');
+  // skener: nepoznata oznaka i Enter; poruka ostaje i kad polje izgubi fokus
+  await page.locator('#sheet button.x').first().click();
+  await page.evaluate(() => scanPrompt('otvori'));
+  await page.locator('#sk_kod').fill('ZB-NEMA-999');
+  await page.locator('#sk_kod').press('Enter');
+  await expect(page.locator('#sk_kod_gr')).toContainText('nije u inventaru');
+  await page.locator('#sk_kod').blur();
+  await expect(page.locator('#sk_kod_gr')).toContainText('nije u inventaru');
+  expect(greske).toEqual([]);
+});
+
+test('greška se čitaču zaslona javlja odmah i samo jednom', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => toast('Nema veze s bazom.', 'bad'));
+  await expect(page.locator('.toast.t-bad')).toBeVisible();
+  await expect(page.locator('.toasti [role=alert]')).toHaveCount(0);   // ne alert unutar područja poruka (čitalo bi se dvaput)
+  await expect(page.locator('.toast.t-bad span')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('body > [role=alert]')).toHaveText('Nema veze s bazom.');
+});
+
+test('"Na servis" ne nudi Poništi kad je zahtjev za komad stigao nakon zadnjeg učitavanja', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => openItem('ZB-RAS-001'));
+  // član traži svjetiljku dok oružar ima otvorenu njezinu karticu
+  const z = sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status)
+    values ('ZB-RAS-001', t.id('clan2@test.hr'), 'Član Drugi', public.danas(), public.danas() + 3, 'ZAHTJEV') returning id`);
+  try {
+    await page.locator('#sheet').getByRole('button', { name: 'Na servis' }).click();
+    const p = page.locator('.toast.t-ok').filter({ hasText: 'na servisu' });
+    await expect(p).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Poništi' })).toHaveCount(0);   // odbijeni zahtjev ne bi se vratio
+    expect(sql(`select status from public.zaduzenja where id = ${z}`)).toBe('ODBIJENO');
+  } finally {
+    sql(`delete from public.zaduzenja where id = ${z};
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
+  }
 });

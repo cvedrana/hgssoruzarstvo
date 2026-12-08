@@ -205,7 +205,7 @@ function povratStanje(b, ok){
   inp.placeholder = ok ? "Napomena, nije obavezna" : "Što nije u redu? Obavezno";
   inp.setAttribute("aria-label", ok ? "Napomena za " + kod : "Što nije u redu sa " + kod + ", obavezno");
   inp.setAttribute("aria-required", String(!ok));
-  if(ok){ const g = st.querySelector(".polje-gr"); if(g) g.remove(); inp.removeAttribute("aria-invalid"); }   // "U redu": opis više ne treba
+  if(ok) makniGresku(inp);   // "U redu": opis više ne treba
   if(!ok){ st.querySelector(".r_cb").checked = true; inp.focus(); }
 }
 function zaprimiZad(){

@@ -69,3 +69,25 @@ test('povrat zaprimljen greškom poništava se jednim dodirom', async ({ page })
          select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id in ('ZB-RAS-001', 'ZB-RAS-002')`);
   }
 });
+
+test('"U redu" u retku povrata briše grešku i oznake za čitač zaslona (pregled PR-a #49)', async ({ page }) => {
+  const z = sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, od, rok, status, zaduznica, javljen_povrat)
+    values ('ZB-UZE-003', t.id('clan@test.hr'), 'Ana Članica', public.danas() - 3, public.danas() + 4, 'AKTIVNO', '00000000-0000-4000-8000-0000000000ab', now())
+    returning id`);
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'ZADUŽENO' where id = 'ZB-UZE-003'`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await page.locator('#view .posao').filter({ hasText: 'Povrat čeka potvrdu' }).getByRole('button', { name: 'Zaprimi povrat' }).first().click();
+    const uze = page.locator('#sheet .pov-st').filter({ hasText: 'ZB-UZE-003' }), opis = uze.locator('.r_opis');
+    await uze.getByRole('button', { name: 'Nije u redu' }).click();
+    await page.locator('#sheet').getByRole('button', { name: 'Zaprimi označeno' }).click();
+    await expect(uze.locator('.polje-gr')).toHaveText('Opiši što nije u redu.');
+    await uze.getByRole('button', { name: 'U redu', exact: true }).click();
+    await expect(uze.locator('.polje-gr')).toHaveCount(0);
+    await expect(opis).not.toHaveAttribute('aria-invalid', 'true');
+    expect(await opis.getAttribute('aria-describedby') || '').not.toContain('_gr');
+  } finally {
+    sql(`delete from public.zaduzenja where id = ${z};
+         select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-UZE-003'`);
+  }
+});

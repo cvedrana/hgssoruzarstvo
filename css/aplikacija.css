@@ -484,6 +484,8 @@ svg.zig{display:block;width:100%;height:auto}
 .ov.on ~ .toasti{top:calc(14px + env(safe-area-inset-top, 0px));bottom:auto}
 .ov.on ~ .toasti .toast{pointer-events:none}
 .ov.on ~ .toasti .toast button{pointer-events:auto}
+/* na mobitelu je list širok kao zaslon, pa poruka ne smije doći do × u desnom kutu (gumb Poništi na × poništio bi radnju) */
+@media (max-width:720px){ .ov.on ~ .toasti{left:12px;right:72px;transform:none;width:auto;max-width:none} }
 
 /* greška uz polje: zlatna poruka ispod polja i obrub polja */
 .polje-gr{margin-top:6px;color:var(--gold-ink);font-size:13.5px;font-weight:500;line-height:1.35;display:flex;gap:7px;align-items:baseline}
@@ -497,6 +499,7 @@ body.bez-veze .sheet .acts .btn:not(.alt):not(.otvara)::after{content:" · čeka
 .dat-hr{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
 
 /* poruke */
+.za-citac{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .toasti{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:90;
   display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;
   width:calc(100% - 32px);max-width:440px}
