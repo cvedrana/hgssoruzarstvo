@@ -35,7 +35,8 @@ async function servisRpc(ime, arg) {
     headers: { 'Content-Type': 'application/json', 'Content-Profile': 't', 'Accept-Profile': 't', Authorization: `Bearer ${SERVIS()}` },
   });
   if (!r.ok) throw new Error(`${ime}: ${r.status} ${await r.text()}`);
-  return r.json();
+  const t = await r.text();          // funkcije koje ne vraćaju ništa daju prazan odgovor
+  return t ? JSON.parse(t) : null;
 }
 
 function sesija(korisnik) {
