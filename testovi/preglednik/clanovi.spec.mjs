@@ -21,9 +21,23 @@ test('oružar dodaje članicu s početnom lozinkom (Edge Function, Admin API)', 
   expect(greske).toEqual([]);
 });
 
-test('nova članica se prijavljuje lozinkom koju je dobila', async ({ page }) => {
+test('nova članica se prijavljuje početnom lozinkom i odmah postavlja svoju', async ({ page }) => {
+  const greske = pratiGreske(page);
   await prijavi(page, 'nova@test.hr', 'pocetna-lozinka-123');
+  await expect(page.locator('#view')).toContainText('Postavi svoju lozinku');
+  await expect(page.locator('#tabbar button')).toHaveCount(0);
+  await page.locator('#n_loz1').fill('moja-nova-lozinka-1');
+  await page.locator('#n_loz2').fill('moja-nova-lozinka-1');
+  await page.getByRole('button', { name: 'Spremi lozinku' }).click();
+  await toast(page, 'Lozinka je spremljena.');
   await expect(page.locator('#hja')).toContainText('Nova Članica');
+  expect(greske).toEqual([]);
+});
+
+test('nakon toga se prijavljuje svojom lozinkom, bez ponovne promjene', async ({ page }) => {
+  await prijavi(page, 'nova@test.hr', 'moja-nova-lozinka-1');
+  await expect(page.locator('#hja')).toContainText('Nova Članica');
+  await expect(page.locator('#view')).not.toContainText('Postavi svoju lozinku');
 });
 
 test('član bez prava ne može pozvati funkciju za članove', async ({ page }) => {

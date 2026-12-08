@@ -93,7 +93,7 @@ flowchart LR
 
 ## Prijava
 
-Član se prijavljuje e-poštom i lozinkom (najmanje 10 znakova). Početnu lozinku postavlja oružar na kartici Članovi, a član je poslije mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi [POSTAVLJANJE.md](POSTAVLJANJE.md)). Tko nije na popisu članova, ne može se prijaviti poveznicom i ne vidi nikakve podatke.
+Član se prijavljuje e-poštom i lozinkom (najmanje 10 znakova). Početnu lozinku postavlja oružar na kartici Članovi, a član je pri prvoj prijavi mora zamijeniti svojom. Poslije je mijenja u izborniku. Prijava poveznicom iz e-pošte radi kad je u Supabaseu postavljeno slanje pošte (vidi [POSTAVLJANJE.md](POSTAVLJANJE.md)). Tko nije na popisu članova, ne može se prijaviti poveznicom i ne vidi nikakve podatke.
 
 ## Bez signala
 
@@ -137,7 +137,6 @@ Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice n
 
 ## Što još nije napravljeno
 
-- Obavezna promjena početne lozinke pri prvoj prijavi.
 - Obavijesti e-poštom. Obavijesti zasad stižu na mobitel, a zadužnice se vide i na Početnoj.
 - Izmjene bez mreže. Bez signala aplikacija samo prikazuje zadnje učitane podatke.
 - Uređivanje karte iz aplikacije. Mjesta i tlocrt mijenjaju se u Supabase Table Editoru (tablice `mjesta` i `postavke`).

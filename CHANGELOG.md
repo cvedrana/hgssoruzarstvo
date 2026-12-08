@@ -25,6 +25,7 @@
 - Izgled: tamni je osnovni i na mobitelima sa svijetlom postavkom. U izborniku (Više, Izgled) bira se tamni, svijetli za jako sunce ili kao mobitel; izbor se pamti na uređaju. Svijetli izgled ima jači kontrast: aktivna kartica, poveznice i ikone su tamnozelene, a znakovi za pažnju tamnozlatni.
 - Karantena je zaseban posao na Početnoj i na vrhu Pregleda, s prijavom (kada, tko, što). Komad u karanteni više se ne vodi kao „bez važećeg pregleda“. Sigurnosna oprema iz karantene vraća se u uporabu samo ispravnim pregledom, što provjerava i baza; ostala oprema uz potvrdu. Na kartici komada u karanteni nema ponovne prijave oštećenja.
 - Izvještaji (Više, Izvještaji) za ispis na A4 i PDF iz ispisa preglednika: zaduženja u razdoblju (po članu ili za sve), inventar po zonama i vrijednost opreme po kategorijama, sa znakom stanice, datumom i tko ih je izradio. Na papiru uvijek vrijede svijetle boje.
+- Obavezna promjena početne lozinke: član kojemu je lozinku postavio oružar pri prvoj prijavi prvo postavlja svoju. Oznaka se briše tek kad je lozinka stvarno promijenjena (kroz funkciju `clanovi`), pa se ne može zaobići.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - `index.html` razdvojen na `css/` i `js/`; ponašanje se nije promijenilo.
 - Za postojeću bazu: ponovno pokreni `supabase/schema.sql`, objavi funkcije `clanovi` i `obavijesti`, a u GitHubu Pages prebaci na "GitHub Actions" (POSTAVLJANJE.md).
