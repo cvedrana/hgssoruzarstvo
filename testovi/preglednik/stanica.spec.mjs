@@ -36,11 +36,39 @@ test('tablet: pregled stanja, a donja traka i gumb za skeniranje ostaju i na ši
   await expect(page.locator('#tabbar .tb-scan')).toBeVisible();
   await expect(page.locator('#tabbar')).toContainText('Tko si?');
   await expect(page.locator('#nav')).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(720);   // prikaz kao na mobitelu
   // tablet ne vidi alate oružara ni tuđe zadužnice
   expect(await page.evaluate(() => TABS.map((t) => t[0]))).toEqual(['ploca', 'oprema', 'karta']);
   expect(greske).toEqual([]);
   await ctx.close();
+});
+
+// Korak 45: položeno tablet ne smanjuje prikaz na 720 px (ostalo bi 451 px visine), nego ima punu širinu i mobilnu traku.
+test('tablet položeno: sve PIN tipke i „Vani“ stanu bez pomicanja, a uspravno je prikaz širok 720 px', async ({ browser }) => {
+  const opcije = { baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR', timezoneId: 'Europe/Zagreb',
+    isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+  const ctx = await browser.newContext({ ...opcije, viewport: { width: 1138, height: 712 } });
+  const page = await ctx.newPage();
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual([1138, 712]);
+  const vani = page.locator('#view .card').filter({ hasText: 'Vani' });
+  const okvir = await vani.boundingBox();
+  expect(okvir.y + 40).toBeLessThan(712 - 70);   // naslov „Vani“ vidi se iznad donje trake
+  await expect(page.locator('#tabbar .tb-scan')).toBeVisible();
+  await page.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click();
+  await page.locator('#sheet').getByRole('button', { name: /Ivo Oružar/ }).click();
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Obriši znamenku']) {
+    const b = await page.locator('#ts_tipke').getByRole('button', { name: k, exact: true }).boundingBox();
+    expect(b.y + b.height, `tipka ${k}`).toBeLessThanOrEqual(712);
+  }
+  expect(greske).toEqual([]);
+  await ctx.close();
+  const ctx2 = await browser.newContext({ ...opcije, viewport: { width: 712, height: 1138 } });
+  const page2 = await ctx2.newPage();
+  await prijavi(page2, 'stanica@test.hr');
+  expect(await page2.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(720);   // uspravno kao na mobitelu
+  await expect(page2.locator('#tabbar .tb-scan')).toBeVisible();
+  await ctx2.close();
 });
 
 test('tablet: Tko si? i PIN, oružar radi sa svojim pravima i u dnevniku je on, a Gotovo vraća tablet', async ({ page }) => {
