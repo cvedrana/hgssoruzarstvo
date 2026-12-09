@@ -42,9 +42,6 @@ function vPregledi(){
     <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Prijava</th></tr></thead><tbody>
     ${kar.map(i => `<tr class="click" onclick="openItem(${js(i.id)})"><td class="mono">${esc(i.id)}</td><td><div class="tname">${esc(i.naziv)}</div></td>
       <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table></div>` : ""}
-  <div class="note"><b>Sigurnosna oprema</b> je sve o čemu ovisi život: užad, pojasevi, karabineri, sprave, trake i kacige.
-    Svaki komad pregledava se barem jednom godišnje. Tekstil i plastika rashoduju se najkasnije deset godina od datuma proizvodnje,
-    bez obzira na to koliko su korišteni. Metal nema rok, ali ima godišnji pregled.</div>
   <div class="kpis">
     <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" data-filt="sve" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><span class="lab">Sigurnosna oprema</span><span class="val">${sve.length}</span><span class="foot">komada u uporabi</span></button>
     <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" data-filt="hitno" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><span class="lab">Hitno</span><span class="val">${bad}</span>

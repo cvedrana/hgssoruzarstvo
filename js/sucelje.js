@@ -189,13 +189,13 @@ const IKONE = {
 function zaslon(html){
   el("app").style.display = "none";
   const p = el("prijava"); p.style.display = "flex";
-  // isti obris planine kao u zaglavlju, na dnu zaslona
+  // isti red kao u aplikaciji: znak i naziv na nebu, isti obris planine, pa sadržaj na tlu
   const g = document.querySelector(".nebo .greben");
-  p.innerHTML = (g ? g.outerHTML : "") + html;
+  p.innerHTML = `<div class="prijava-nebo"><div class="prijava-glava">${logo}</div>${g ? g.outerHTML : ""}</div>${html}`;
 }
-const logo = `<div class="prijava-logo">HGSS</div><h1>Oružarstvo Zlatar Bistrica</h1>`;
+const logo = `<img class="prijava-logo" src="ikone/znak-hgss.png" alt="Znak HGSS-a" width="48" height="48"><h1>Oružarstvo Zlatar Bistrica</h1>`;
 function prikaziPostavljanje(){
-  zaslon(`<div class="prijava-box">${logo}
+  zaslon(`<div class="prijava-box">
     <p>Aplikacija još nije povezana s bazom. U datoteku <b>config.js</b> treba upisati adresu Supabase projekta i javni ključ.
     Upute korak po korak su u datoteci <b>POSTAVLJANJE.md</b>.</p></div>`);
 }
@@ -203,7 +203,7 @@ let PRIJAVA_EMAIL = "";
 function prikaziPrijavu(poruka, uspjeh, email){
   PRIJAVA_EMAIL = "";
   const v = el("view"); if(v) v.innerHTML = "";   // ništa od prethodnog korisnika ne ostaje u prikazu
-  zaslon(`<form class="prijava-box" onsubmit="prijaviSe(event)">${logo}
+  zaslon(`<form class="prijava-box" onsubmit="prijaviSe(event)">
       <p>Upiši e-poštu s kojom si na popisu članova i svoju lozinku.</p>
       ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
       ${uspjeh ? `<div class="prijava-ok">${esc(uspjeh)}</div>` : ""}
@@ -218,7 +218,7 @@ function prikaziPrijavu(poruka, uspjeh, email){
 }
 function prikaziKod(email, poruka){
   PRIJAVA_EMAIL = email;
-  zaslon(`<form class="prijava-box" onsubmit="potvrdiKod(event)">${logo}
+  zaslon(`<form class="prijava-box" onsubmit="potvrdiKod(event)">
       ${poruka ? `<div class="prijava-err">${esc(poruka)}</div>` : ""}
       <div class="prijava-ok">Poruka je poslana na ${esc(email)}. Otvori poveznicu iz poruke na ovom uređaju.</div>
       <p>Ako se poveznica otvori u drugom pregledniku, ovdje upiši kod iz iste poruke.</p>
@@ -262,7 +262,7 @@ async function potvrdiKod(ev){
   }catch(e){ prikaziKod(PRIJAVA_EMAIL, e.message); }
 }
 function prikaziBezPristupa(){
-  zaslon(`<div class="prijava-box">${logo}
+  zaslon(`<div class="prijava-box">
     <div class="prijava-err">Ova adresa e-pošte nije na popisu članova.</div>
     <p>Javi oružaru adresu s kojom se prijavljuješ, pa pokušaj ponovno kad te doda.</p>
     <button class="btn" onclick="start()">Pokušaj ponovno</button>
@@ -378,7 +378,7 @@ async function start(){
   let odmah = false;
   if(spremljeno){ JA = spremljeno.ja; odmah = prikaziSpremljene(spremljeno); if(!odmah) JA = null; }
   if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); }
-  else zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
+  else zaslon(`<div class="prijava-box"><p>Učitavam...</p></div>`);
   const cekano = () => { if(!prvaLozinka()) otvoriCekano(); };
   try{
     const profil = await rpc("moj_profil");
@@ -395,7 +395,7 @@ async function start(){
     }
     // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a zaslon ostaje
     if(odmah){ render(); toast(e.message, "bad"); cekano(); return; }
-    zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
+    zaslon(`<div class="prijava-box"><div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
   }

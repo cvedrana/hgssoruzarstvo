@@ -237,6 +237,15 @@
   - Kartica koja se nakon odjave u drugoj kartici upravo učitava ispočetka ne vraća prijavu ni podatke, a ne prepisuje ni prijavu drugog člana.
   - Kartica koja dugo drži ključ za osvježavanje (npr. zamrznuta) ne zaključa prijavu u ostalima: nakon nekoliko sekundi one osvježavaju same.
   - Poruka funkcije `clanovi` stiže do člana i kad je status 502 (npr. „Lozinka je promijenjena, ali to se nije zapisalo…“). Za postojeći projekt ponovno objavi funkciju `clanovi`.
+- Izgled, znak i obris:
+  - Znak HGSS-a umjesto slova „HGSS“ u kvadratu: u zaglavlju, na prijavi, u glavi izvještaja i kao ikona aplikacije.
+  - Obris u zaglavlju je stvarni obzor Ivanščice kako se vidi s adrese stanice (Ulica Josipa Kraša), bez natpisa.
+  - Prijava ima isti red kao aplikacija: znak i naziv, obris, pa obrazac pri vrhu zaslona. Tipkovnica na mobitelu više ne prekriva gumb.
+  - Pregledi počinju brojkama; objašnjenje što je sigurnosna oprema više nije na vrhu.
+  - Tri veličine zaobljenja (6, 5 i 3 px) umjesto deset. Poslovi na Početnoj vise s crte, a oznaka iznad naslova stoji samo kad kaže nešto novo. Izbornik Više je popis s crtama.
+  - Ikone za tehničko spašavanje, veze i komplete prikazuju karabiner, radio stanicu i ruksak.
+  - Na mobitelu kvačica u popisu pregleda više nije zalijepljena za oznaku komada.
+  - Fontovi Inter i Sora, koji se nisu koristili, više se ne spremaju na mobitel (138 kB manje).
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.

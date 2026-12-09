@@ -12,15 +12,18 @@ const segOprema = () => `<div class="seg" role="group" aria-label="Prikaz opreme
 function pogledVrste(){ OPR_POGLED = "vrste"; filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: ""}; go("oprema"); }
 function otvoriVrstu(id){ filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: id}; OPR_POGLED = "popis"; go("oprema"); }
 const VRSTA_IKONE = {
-  tehnicko: '<path d="M10 3h4a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zM15 7v7"/>',
+  // karabiner s otvorenom bravicom, nagnut kao kad visi na pojasu
+  tehnicko: '<g transform="rotate(28 12 12)"><path d="M7 9V7.8A4.8 4.8 0 0 1 11.8 3h.9a4.8 4.8 0 0 1 4.8 4.8v7.7A5.5 5.5 0 0 1 12 21a5 5 0 0 1-5-5v-1"/><path d="M7 15l2.6-5.8"/></g>',
   prva_pomoc: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
   transport: '<path d="M3 14h18M5 14l2-5h10l2 5M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01"/>',
   speleo: '<path d="M2 20h20M4 20a8 8 0 0 1 16 0M9 20a3 3 0 0 1 6 0"/>',
   voda: '<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M12 3v7"/>',
   zima: '<path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11"/>',
-  veze: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/>',
+  // ručna radio stanica (prije: žarulja)
+  veze: '<path d="M9 8h6a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 15 21H9a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 9 8zM10 8V3M14.5 8V6.5M10.5 12h3M10.5 15.5h3"/>',
   logistika: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
-  kompleti: '<path d="M6 8h12l-1 13H7zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  // ruksak s poklopcem i prednjim džepom (prije: vrećica za kupovinu)
+  kompleti: '<path d="M7.5 7h9A2.5 2.5 0 0 1 19 9.5V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9.5A2.5 2.5 0 0 1 7.5 7zM9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M8.5 14h7v3.5h-7zM5 11h14"/>',
   odjeca: '<path d="M8 3l4 2 4-2 5 4-3 3v11H6V10L3 7z"/>',
   _: '<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>'
 };
