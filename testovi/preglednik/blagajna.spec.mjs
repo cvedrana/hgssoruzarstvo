@@ -135,8 +135,22 @@ test('iznos u eurima: dvosmisleni upisi se odbijaju, a prazno nije nula', async 
   expect(await c('', true)).toBeNaN();             // prazno nije početno stanje 0
 });
 
-test('blagajna koja se nije učitala javlja grešku, a ne nudi upis početnog stanja', async ({ page }) => {
+test('blagajna koja se nije učitala javlja grešku, a ne nudi upis početnog stanja (starija baza, učitavanje dio po dio)', async ({ page }) => {
+  await page.route(/\/rest\/v1\/rpc\/stanje/, (r) => r.fulfill({ status: 404, contentType: 'application/json',
+    body: '{"code":"PGRST202","message":"Could not find the function public.stanje without parameters in the schema cache"}' }));
   await page.route(/\/rest\/v1\/(blagajna|dezurstva)\?/, (r) => r.fulfill({ status: 500, body: '{}' }));
+  await prijavi(page, 'procelnik@test.hr');
+  await otvori(page, 'Blagajna');
+  await expect(page.locator('#view')).toContainText('Blagajna se nije učitala');
+  await expect(page.locator('#view')).not.toContainText('Upiši početno stanje');
+});
+
+test('kad baza ne vrati blagajnu koju aplikacija očekuje, javlja grešku i ne nudi upis početnog stanja', async ({ page }) => {
+  // npr. sesija je u međuvremenu ugašena, pa baza više ne daje blagajnu, a aplikacija još misli da smije
+  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => {
+    const odg = await r.fetch(); const s = await odg.json(); s.bl = null;
+    await r.fulfill({ response: odg, json: s });
+  });
   await prijavi(page, 'procelnik@test.hr');
   await otvori(page, 'Blagajna');
   await expect(page.locator('#view')).toContainText('Blagajna se nije učitala');

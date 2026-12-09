@@ -281,6 +281,7 @@
   - Komad otvoren iz spremljenih podataka osvježi se kad stignu svježi. Poveznica koja je čekala, a član je u međuvremenu otvorio drugi list, ne ostaje za sljedeće pokretanje ili sljedećeg člana, nego se nudi u poruci.
   - Spremanje koje ne dobije odgovor također poništava starija učitavanja. Promjena količine potrošnog materijala pokreće novo učitavanje kad je jedno trajalo.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Brže učitavanje na slabom signalu: nakon svake radnje aplikacija sve podatke dobiva jednim zahtjevom (funkcija `stanje` u bazi), umjesto 18 do 21 zasebnih. Svi podaci su iz istog trenutka, a prava su ista kao prije. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

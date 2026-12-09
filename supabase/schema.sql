@@ -2315,6 +2315,43 @@ end $$;
 drop trigger if exists clanovi_pin on public.clanovi;
 create trigger clanovi_pin after update on public.clanovi for each row execute function public.clanovi_pin();
 
+-- ---------- cijelo stanje jednim pozivom (korak 32 plana) ----------
+-- Aplikacija nakon svake radnje učitava stanje. Umjesto 19 zahtjeva to je jedan poziv: brže na slabom signalu, a svi
+-- podaci su iz istog trenutka (jedan upit). Funkcija radi s pravima onoga tko je poziva, pa RLS vrijedi kao i za
+-- pojedinačne zahtjeve: član, oružar, admin, blagajnik i tablet dobivaju točno ono što bi dobili i inače.
+-- Popisi su poredani i ograničeni kao u aplikaciji (povijest zaduženja, zahtjevi za robu i nabava: zadnjih 300).
+create or replace function public.stanje() returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'zone',     coalesce((select jsonb_agg(to_jsonb(x) order by x.redoslijed, x.id) from public.zone x), '[]'),
+    'mj',       coalesce((select jsonb_agg(to_jsonb(x) order by x.redoslijed, x.id) from public.mjesta x), '[]'),
+    'kat',      coalesce((select jsonb_agg(to_jsonb(x) order by x.kod) from public.kategorije x), '[]'),
+    'oprema',   coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.oprema_stanje x), '[]'),
+    'otvorena', coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.zaduzenja x where x.status in ('ZAHTJEV', 'AKTIVNO')), '[]'),
+    'povijest', coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.zaduzenja x
+                  where x.status in ('VRACENO', 'ODBIJENO', 'OTKAZANO') order by x.id desc limit 300) y), '[]'),
+    'pot',      coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.potrosno x), '[]'),
+    'rok',      coalesce((select jsonb_agg(to_jsonb(x) order by x.rok, x.id) from public.rokovi x), '[]'),
+    'post',     coalesce((select jsonb_agg(to_jsonb(x)) from public.postavke x), '[]'),
+    'vani',     coalesce((select jsonb_agg(to_jsonb(x)) from public.vani() x), '[]'),
+    'vrste',    coalesce((select jsonb_agg(to_jsonb(x) order by x.redoslijed, x.id) from public.vrste x), '[]'),
+    'rArt',     coalesce((select jsonb_agg(to_jsonb(x) order by x.redoslijed, x.id) from public.roba_artikli x), '[]'),
+    'rZal',     coalesce((select jsonb_agg(to_jsonb(x)) from public.roba_zaliha x), '[]'),
+    'rIzd',     coalesce((select jsonb_agg(to_jsonb(x) order by x.datum desc, x.id desc) from public.roba_izdano x where x.vraceno is null), '[]'),
+    'rZah',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.roba_zahtjevi x order by x.id desc limit 300) y), '[]'),
+    'plan',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.nabava_plan x order by x.id desc limit 300) y), '[]'),
+    'slz',      coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.zaduznice_slike x), '[]'),
+    'cl',       case when public.je_oruzar() then coalesce((select jsonb_agg(to_jsonb(x) order by x.ime) from public.clanovi x), '[]') else '[]' end,
+    'ja',       (select jsonb_build_object('velicine', c.velicine, 'mora_promijeniti_lozinku', c.mora_promijeniti_lozinku, 'blagajna', c.blagajna)
+                   from public.clanovi c where c.user_id = auth.uid()),
+    'bl',       case when public.smije_blagajnu() then jsonb_build_array(
+                  coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.blagajna x), '[]'),
+                  coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.blagajna_popisi x order by x.id desc limit 30) y), '[]'),
+                  coalesce((select jsonb_agg(to_jsonb(x) order by x.datum desc, x.id desc) from public.dezurstva x), '[]'),
+                  case when public.je_oruzar() then null else coalesce((select jsonb_agg(to_jsonb(x)) from public.clanovi_za_blagajnu() x), '[]') end)
+                end)
+$$;
+
 revoke execute on all functions in schema public from public, anon, authenticated;
 
 grant execute on function
@@ -2340,7 +2377,7 @@ grant execute on function
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
   public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(),
-  public.stanica_clanovi(), public.provjeri_pin(uuid, text)
+  public.stanica_clanovi(), public.provjeri_pin(uuid, text), public.stanje()
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
 revoke execute on function public.zapisi_tablet_sesiju(uuid, uuid), public.ocisti_tablet_sesije() from authenticated, anon, public;
@@ -2409,7 +2446,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261230'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261231'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

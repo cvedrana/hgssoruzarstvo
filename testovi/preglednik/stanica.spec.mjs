@@ -158,9 +158,9 @@ test('nakon Gotovo podaci 훾lana odmah nestaju s tableta, i dok se tablet osvje�
   await tkoSi(page, 'Ivo Oru탑ar', '1357');
   await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oru탑ar');
   expect(await page.evaluate(() => CL.length)).toBeGreaterThan(0);   // oru탑ar vidi 훾lanove
-  await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
   await page.locator('#probni .na-stanici').getByRole('button', { name: 'Gotovo' }).click();
   expect(await page.evaluate(() => [CL.length, JA.uloga])).toEqual([0, 'stanica']);
   await expect(page.locator('#view')).toContainText('Tablet u stanici');
-  await page.unroute(/\/rest\/v1\/oprema_stanje/);
+  await page.unroute(/\/rest\/v1\/rpc\/stanje/);
 });
