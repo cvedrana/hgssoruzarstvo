@@ -82,6 +82,11 @@ export async function obradi(zahtjev, okolina) {
     if (new TextEncoder().encode(nova).length > NAJVISE_BAJTOVA) throw new Greska('Lozinka je preduga.');
     const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0];
     if (!ja || !ja.user_id) throw new Greska('Nisi na popisu članova.', 403);
+    // s prijave koju je izdao tablet lozinka se ne mijenja: inače bi PIN od 4 znamenke otvarao cijeli račun
+    let sTableta = false;
+    try { sTableta = (await poziv('/rest/v1/rpc/tablet_sesija', { method: 'POST', body: '{}' }, kaoPozivatelj)) === true; }
+    catch (e) { if (e.izvorni !== 404) throw e; }   // starija baza bez te funkcije
+    if (sTableta) throw new Greska('Lozinku mijenjaš na svom mobitelu, ne na tabletu u stanici.', 403);
     try {
       await poziv('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoPozivatelj);
     } catch (e) {
@@ -90,14 +95,16 @@ export async function obradi(zahtjev, okolina) {
     // Nakon svake promjene briše se oznaka početne lozinke i PIN za tablet: PIN je postavljen uz prijašnju lozinku,
     // a nju je mogao znati i oružar koji je postavio početnu. Jedan ponovni pokušaj ako baza zakaže.
     const obrisi = () => poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
-    let pin;
+    let pin, ponovljeno = false;
     try { pin = await obrisi(); } catch {
       await new Promise((r) => setTimeout(r, okolina.pauza ?? 500));   // kratka pauza pa još jedan pokušaj
+      ponovljeno = true;
       try { pin = await obrisi(); } catch {
         throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Za minutu postavi još jednu, drukčiju.', 502);
       }
     }
-    return { id: ja.id, pin_obrisan: pin === true };
+    // prvi pokušaj je možda uspio, a samo se odgovor izgubio: tada drugi kaže da PIN-a nema, pa poruka ide svejedno
+    return { id: ja.id, pin_obrisan: pin === true || ponovljeno };
   }
 
   // Tablet u stanici (korak 30 plana): član odabere sebe i upiše PIN, a tablet dobije kratku prijavu toga člana.

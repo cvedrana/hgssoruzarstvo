@@ -1345,14 +1345,22 @@ alter table public.clanovi add column if not exists mora_promijeniti_lozinku boo
 -- Član je sam promijenio lozinku (Edge Function clanovi, nakon svake uspješne promjene): oznaka početne lozinke se
 -- briše, a PIN za tablet prestaje vrijediti. PIN je postavljen uz prijašnju lozinku, a nju je mogao znati i netko drugi,
 -- npr. oružar koji je postavio početnu, prijavio se kao član i sam je zamijenio. Vraća je li član imao PIN.
-drop function if exists public.lozinka_promijenjena(uuid);
-create function public.lozinka_promijenjena(p_clan uuid) returns boolean
+-- Stara verzija vraćala je void, a vrsta povratne vrijednosti ne mijenja se bez brisanja. Briše se samo tada: inače bi
+-- pri svakom pokretanju sheme do skupnog oduzimanja prava (dolje) funkciju mogao pozvati svatko, i anonimni.
+do $$ begin
+  if to_regprocedure('public.lozinka_promijenjena(uuid)') is not null
+     and (select prorettype from pg_proc where oid = to_regprocedure('public.lozinka_promijenjena(uuid)')) = 'void'::regtype then
+    drop function public.lozinka_promijenjena(uuid);
+  end if;
+end $$;
+create or replace function public.lozinka_promijenjena(p_clan uuid) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
   update public.clanovi set mora_promijeniti_lozinku = false where id = p_clan and mora_promijeniti_lozinku;
   delete from privatno.pinovi where clan_id = p_clan;
   return found;
 end $$;
+revoke execute on function public.lozinka_promijenjena(uuid) from public, anon, authenticated;
 
 -- Edge Function traži račun za prijavu po adresi e-pošte. Smije je zvati samo servisna uloga.
 create or replace function public.korisnik_po_emailu(p_email text) returns uuid
@@ -2274,7 +2282,7 @@ create or replace function public.postavi_pin(p_pin text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 declare v_ja uuid := public.ja();
 begin
-  if v_ja is null then raise exception 'PIN postavlja član na svom računu, ne na tabletu u stanici.'; end if;
+  if v_ja is null or public.tablet_sesija() then raise exception 'PIN postavlja član na svom računu, ne na tabletu u stanici.'; end if;
   -- početnu lozinku zna i onaj tko ju je postavio, pa PIN (koji otvara račun na tabletu) tek uz svoju lozinku
   if exists (select 1 from public.clanovi where id = v_ja and mora_promijeniti_lozinku) then
     raise exception 'PIN postaviš kad početnu lozinku zamijeniš svojom.';
@@ -2291,6 +2299,7 @@ create or replace function public.makni_pin() returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  if public.tablet_sesija() then raise exception 'PIN mijenjaš na svom mobitelu, ne na tabletu u stanici.'; end if;
   delete from privatno.pinovi where clan_id = public.ja();
 end $$;
 -- Popis za „Tko si?“: aktivni članovi s računom za prijavu i oznaka imaju li PIN. Vidi ga samo tablet u stanici.
@@ -2305,7 +2314,13 @@ end $$;
 -- ok (uz e-poštu i račun člana, za njegovu prijavu), pogresan, zakljucan, trajno_zakljucan, nema_pina ili pocetna_lozinka.
 -- Pet pogrešnih zaredom zaključa PIN na 15 minuta, a deset od zadnjeg uspjeha dok ga član ne postavi ponovno
 -- (i član tada dobije obavijest), pa se PIN ne može pogađati bez kraja.
-drop function if exists public.provjeri_pin(uuid, text);
+-- Starija verzija vraćala je manje stupaca; briše se samo tada, da ponovno pokretanje sheme ne mijenja prava funkcije.
+do $$ begin
+  if to_regprocedure('public.provjeri_pin(uuid, text)') is not null
+     and pg_get_function_result(to_regprocedure('public.provjeri_pin(uuid, text)')) <> 'TABLE(ishod text, email text, user_id uuid)' then
+    drop function public.provjeri_pin(uuid, text);
+  end if;
+end $$;
 create or replace function public.provjeri_pin(p_clan uuid, p_pin text) returns table(ishod text, email text, user_id uuid)
 language plpgsql security definer set search_path = public, extensions as $$
 declare c public.clanovi; p privatno.pinovi;
@@ -2333,7 +2348,9 @@ begin
     return query select 'pogresan'::text, null::text, null::uuid;
   end if;
 end $$;
--- Prijavu koju je izdao tablet funkcija clanovi zapisuje ovdje (servisnim ključem); stare se brišu svakih 10 minuta.
+-- Prijavu koju je izdao tablet funkcija clanovi zapisuje ovdje (servisnim ključem). Nakon 30 minuta prijava se gasi
+-- (provjera svakih 10 minuta), a zapis ostaje dva sata: žeton prijave vrijedi do sat vremena, a dok vrijedi, baza mora
+-- znati da je s tableta (tablet_sesija).
 create or replace function public.zapisi_tablet_sesiju(p_sesija uuid, p_clan uuid) returns void
 language sql security definer set search_path = public as
 $$ insert into privatno.tablet_sesije(session_id, clan_id) values (p_sesija, p_clan) on conflict (session_id) do nothing $$;
@@ -2343,16 +2360,24 @@ begin
   if to_regclass('auth.sessions') is not null then
     execute 'delete from auth.sessions where id in (select session_id from privatno.tablet_sesije where kad < now() - interval ''30 minutes'')';
   end if;
-  delete from privatno.tablet_sesije where kad < now() - interval '30 minutes';
+  delete from privatno.tablet_sesije where kad < now() - interval '2 hours';
 end $$;
--- Kad se članu postavi početna lozinka, da pravo na blagajnu, promijeni račun ili ga se isključi, PIN prestaje vrijediti:
--- PIN je postavljen uz prijašnju lozinku ili prijašnji račun.
+-- Je li ovaj zahtjev s prijave koju je izdao tablet. Član na tabletu radi sve što smije, osim onoga što vrijedi i
+-- izvan tableta: lozinka i PIN mijenjaju se samo na svom mobitelu (PIN od 4 znamenke inače bi otvarao cijeli račun).
+create or replace function public.tablet_sesija() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from privatno.tablet_sesije
+                  where session_id::text = nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', ''))
+$$;
+-- Kad se članu postavi početna lozinka, da pravo na blagajnu ili ulogu oružara ili admina, promijeni račun ili ga se
+-- isključi, PIN prestaje vrijediti: postavljen je uz prijašnju lozinku, prijašnji račun ili uz manja prava.
 create or replace function public.clanovi_pin() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if (new.mora_promijeniti_lozinku and not old.mora_promijeniti_lozinku) or (new.blagajna and not old.blagajna)
      or new.user_id is distinct from old.user_id or new.email is distinct from old.email
-     or (old.aktivan and not new.aktivan) or new.uloga = 'stanica' then
+     or (old.aktivan and not new.aktivan) or new.uloga = 'stanica'
+     or (new.uloga in ('oruzar', 'procelnik') and new.uloga is distinct from old.uloga) then
     delete from privatno.pinovi where clan_id = new.id;
   end if;
   return null;
@@ -2422,7 +2447,7 @@ grant execute on function
   public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
-  public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(),
+  public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
   public.stanica_clanovi(), public.provjeri_pin(uuid, text), public.stanje()
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
@@ -2500,7 +2525,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261233'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261234'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

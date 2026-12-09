@@ -214,3 +214,35 @@ test('prijava člana na tabletu traje najviše 30 minuta, i dok član radi', asy
   await expect(page.locator('#probni .na-stanici')).toHaveCount(0);
   await expect(poruka(page)).toContainText('najviše 30 minuta');
 });
+
+// Nalazi neovisnog pregleda PR-a #65
+test('tablet koji je spavao: prvi dodir nakon roka mirovanja završava rad člana, a ne produžuje ga', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  // mjerači su stajali dok je tablet spavao: rok je prošao, a provjera svake sekunde još nije stigla
+  const jos = await page.evaluate(() => {
+    NA_STANICI.zadnje = Date.now() - STANICA_MIR - 5000;
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    return naStanici();
+  });
+  expect(jos).toBe(false);
+  await expect(page.locator('#view')).toContainText('Tablet u stanici');
+});
+
+test('dok član snima fotografiju za zadužnicu, tablet ga ne odjavljuje', async ({ page }) => {
+  await page.addInitScript(() => { window.CEKANJE = { stanica: 1500, stanicaFoto: 6000 }; });
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  try {
+    await page.evaluate(() => { kosDodaj(['ZB-RAS-001']); otvoriZaduznicu(); });
+    const izbor = page.waitForEvent('filechooser');
+    await page.locator('#sheet').getByRole('button', { name: 'Dodaj fotografiju' }).click();
+    await izbor;                               // otvorena je kamera; stranicu nitko ne dodiruje
+    await page.waitForTimeout(3000);           // dvostruko dulje od roka mirovanja
+    await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  } finally {
+    await page.evaluate(() => { KOS = []; kosSpremi(); zavrsiNaStanici(); });
+  }
+});
