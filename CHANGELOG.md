@@ -361,6 +361,7 @@
   - `supabase/obnova.sh` vraća kopiju u novi Supabase projekt, sve ili ništa, i ne kreće u bazu koja već ima podatke. Dosad opisani postupak padao je na pola (dnevnik iz sheme sudarao se s dnevnikom iz kopije) i ostavljao račune bez opreme.
   - Testovi na svakom pull requestu naprave kopiju probne baze, vrate je u praznu bazu i usporede sve tablice i brojače.
   - U kopiji više nema PIN-ova za tablet ni sesija tableta. POSTAVLJANJE.md kaže što nije u kopiji i što ponoviti nakon obnove.
+  - Ispravci nakon neovisnog pregleda: kopija je jedan `pg_dump` (jedan trenutak) i ne čita tajne ni PIN-ove, a odbija kopiju bez ijednog člana. Obnova kopiju iz starije verzije prvo učita u shemu te verzije (iz povijesti repozitorija), pa je nadogradi; kopiju iz novije verzije odbija. Kopiju iz mape repozitorija ne prima, a `kopije/` i `*.sql.gz` su u `.gitignore`. Testovi vraćaju i kopiju sa sheme s maina i uspoređuju je s nadograđenom bazom, svaka tablica iz kopije ima probne podatke, a tajne, PIN-ovi i sesije tableta ne smiju biti u kopiji.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

@@ -15,6 +15,40 @@ shema() {
   # pg_net i pg_cron postoje samo na Supabaseu; ovdje ih glumi testovi/baza/supabase_sloj.sql
   sed -E '/^create extension if not exists (pg_net|pg_cron)/d' supabase/schema.sql
 }
+RADNA_T="$(mktemp -d)"; trap 'rm -rf "${RADNA_T:?}"' EXIT
+PALO_PRIJE=0   # pale provjere prije numeriranih testova (obnova iz kopije); ne prekidaju ostale testove
+
+# Obnova iz kopije: otisak svake tablice iz kopije (redovi kao jsonb, jer redoslijed stupaca ovisi o tome kako je
+# tablica nastala; dnevnik bez vremena, jer svako pokretanje sheme upisuje svoje retke) i brojača.
+TABLICE_KOPIJE="select format('%I.%I', n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind = 'r' and ((n.nspname in ('public', 'privatno')
+    and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije')))
+  or (n.nspname, c.relname) in (('auth', 'users'), ('auth', 'identities'))) order by 1"
+otisak_obnove() {
+  local t r
+  for t in $("${PSQL[@]}" -d "$1" -tAc "$TABLICE_KOPIJE"); do
+    r="to_jsonb(x)"; [ "$t" = public.dnevnik ] && r="to_jsonb(x) - 'kad'"
+    echo "$t=$("${PSQL[@]}" -d "$1" -tAc "select count(*) || ':' || md5(coalesce(string_agg(r, '|' order by r), '')) from (select ($r)::text r from $t x) y")"
+  done
+  "${PSQL[@]}" -d "$1" -tAc "select 'brojač ' || schemaname || '.' || sequencename || '=' || coalesce(last_value, 0)
+    from pg_sequences where schemaname in ('public', 'privatno') order by 1"
+}
+# obnova <kopija> <baza s kojom se uspoređuje> <opis>: kopija se vraća u novu praznu bazu (supabase/obnova.sh)
+obnova() {
+  local O="${BAZA}_obnova" izlaz a b
+  PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d postgres -c "drop database if exists $O" -c "create database $O" >/dev/null || return 1
+  "${PSQL[@]}" -d "$O" -f testovi/baza/supabase_sloj.sql >/dev/null 2>&1
+  if ! izlaz=$(OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=$O" "$1" 2>&1); then
+    echo "✗ obnova iz kopije ($3):"; grep -E 'ERROR|DETAIL|FATAL|Kopija|Baza nije|nije ispravna|erzij' <<<"$izlaz" | head -5 | sed 's/^/    /'
+    return 1
+  fi
+  a=$(otisak_obnove "$2"); b=$(otisak_obnove "$O")
+  if [ "$a" != "$b" ]; then
+    echo "✗ obnova iz kopije ($3) ne vraća iste podatke: $(diff <(echo "$a") <(echo "$b") | grep '^>' | cut -c3- | cut -d= -f1 | paste -sd, -)"
+    return 1
+  fi
+  echo "✓ obnova iz kopije ($3): $(grep -vc '^brojač' <<<"$a") tablica i brojači jednaki"
+}
 
 "${PSQL[@]}" -d postgres -c "drop database if exists $BAZA" -c "create database $BAZA" >/dev/null 2>&1
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/supabase_sloj.sql >/dev/null
@@ -49,6 +83,10 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
   fi
   # Nadogradnja ne smije izgubiti ni promijeniti podatke: za svaku glavnu tablicu broj redova i otisak sadržaja (stupci
   # stare sheme, redovi poredani) moraju ostati isti. Postavke i dnevnik se ne gledaju (verzija sheme se mijenja).
+  # kopija stare baze prije nadogradnje: poslije se vraća sa sadašnjim repozitorijem i mora biti jednaka nadograđenoj
+  if [ "${TEST_SAMO_PRIPREMA:-}" != 1 ]; then   # priprema za testove u pregledniku ne treba obnovu
+    supabase/kopija.sh "dbname=$N" "$RADNA_T/stara.sql.gz" >/dev/null 2>&1 || { echo "✗ kopija baze sa sheme $STARA"; PALO_PRIJE=$((PALO_PRIJE + 1)); }
+  fi
   STUPCI_DAT="$(mktemp)"
   "${PSQL[@]}" -d "$N" -tAc "select table_name || '|' || string_agg(quote_ident(column_name), ',' order by ordinal_position)
     from information_schema.columns where table_schema = 'public' and table_name in ('oprema', 'clanovi', 'zaduzenja', 'pregledi',
@@ -67,43 +105,36 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
     echo "✗ nadogradnja s $STARA:"; grep -E 'ERROR' <<<"$izlaz" | head -5; exit 1
   fi
   rm -f "${STUPCI_DAT:?}"
-  "${PSQL[@]}" -d postgres -c "drop database if exists $N" >/dev/null 2>&1
+  if [ -s "$RADNA_T/stara.sql.gz" ]; then obnova "$RADNA_T/stara.sql.gz" "$N" "kopija sa sheme $STARA" || PALO_PRIJE=$((PALO_PRIJE + 1)); fi
+  "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "drop database if exists ${BAZA}_obnova" >/dev/null 2>&1
 fi
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null
 # testovi u pregledniku trebaju samo pripremljenu bazu
 if [ "${TEST_SAMO_PRIPREMA:-}" = 1 ]; then exit 0; fi
 
-# Obnova iz kopije: noćna kopija (supabase/kopija.sh) baze s probnim podacima vraća se u novu bazu
-# (supabase/obnova.sh), a svaka tablica koja je u kopiji mora biti jednaka izvoru, s brojačima.
-I="${BAZA}_izvor"; O="${BAZA}_obnova"; RADNA_O="$(mktemp -d)"
-for b in "$I" "$O"; do
-  "${PSQL[@]}" -d postgres -c "drop database if exists $b" -c "create database $b" >/dev/null 2>&1
-  "${PSQL[@]}" -d "$b" -f testovi/baza/supabase_sloj.sql >/dev/null
-done
-shema >"$RADNA_O/schema.sql"
-"${PSQL[@]}" -d "$I" -f "$RADNA_O/schema.sql" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql -f testovi/baza/nadogradnja.sql \
-  >/dev/null 2>&1 || { echo "✗ baza za test obnove ne može se pripremiti"; exit 1; }
-if ! izlaz=$(supabase/kopija.sh "dbname=$I" "$RADNA_O/kopija.sql.gz" 2>&1 \
-    && OBNOVA_SHEMA="$RADNA_O/schema.sql" supabase/obnova.sh "dbname=$O" "$RADNA_O/kopija.sql.gz" 2>&1); then
-  echo "✗ obnova iz kopije:"; grep -E 'ERROR|DETAIL|FATAL|pg_dump:|Kopija je|Baza nije|nije ispravna' <<<"$izlaz" | head -5 | sed 's/^/    /'; exit 1
+# Obnova iz kopije iste verzije: kopija baze s probnim podacima (supabase/kopija.sh) vraća se u novu bazu
+# (supabase/obnova.sh). Tajne, PIN-ovi i sesije tableta nisu u kopiji, svaka tablica iz kopije ima podatke (inače
+# usporedba ne kaže ništa), a obnova ne kreće u bazu koja već ima podatke.
+I="${BAZA}_izvor"
+PGOPTIONS="-c client_min_messages=warning" "${PSQL[@]}" -d postgres -c "drop database if exists $I" -c "create database $I" >/dev/null
+"${PSQL[@]}" -d "$I" -f testovi/baza/supabase_sloj.sql >/dev/null 2>&1
+shema >"$RADNA_T/schema.sql"
+if ! "${PSQL[@]}" -d "$I" -f "$RADNA_T/schema.sql" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql -f testovi/baza/nadogradnja.sql >/dev/null 2>&1; then
+  echo "✗ baza za test obnove ne može se pripremiti"; PALO_PRIJE=$((PALO_PRIJE + 1))
+elif ! supabase/kopija.sh "dbname=$I" "$RADNA_T/kopija.sql.gz" >/dev/null 2>"$RADNA_T/kopija.err"; then
+  echo "✗ kopija probne baze:"; head -3 "$RADNA_T/kopija.err" | sed 's/^/    /'; PALO_PRIJE=$((PALO_PRIJE + 1))
+else
+  if gzip -dc "$RADNA_T/kopija.sql.gz" | grep -qE '^COPY privatno\.(tajne|pinovi|tablet_sesije) '; then
+    echo "✗ u kopiji su tajne, PIN-ovi ili sesije tableta"; PALO_PRIJE=$((PALO_PRIJE + 1))
+  fi
+  prazne=$(otisak_obnove "$I" | { grep '=0:' || true; } | cut -d= -f1 | paste -sd, -)
+  if [ -n "$prazne" ]; then echo "✗ probni podaci za obnovu nemaju redova u: $prazne"; PALO_PRIJE=$((PALO_PRIJE + 1)); fi
+  obnova "$RADNA_T/kopija.sql.gz" "$I" "ista verzija" || PALO_PRIJE=$((PALO_PRIJE + 1))
+  if OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=${BAZA}_obnova" "$RADNA_T/kopija.sql.gz" >/dev/null 2>&1; then
+    echo "✗ obnova je krenula u bazu koja nije prazna"; PALO_PRIJE=$((PALO_PRIJE + 1))
+  fi
 fi
-tablice=$("${PSQL[@]}" -d "$I" -tAc "select string_agg(format('%I.%I', n.nspname, c.relname), ' ' order by n.nspname, c.relname)
-  from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and ((n.nspname in ('public', 'privatno')
-  and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije')))
-  or (n.nspname, c.relname) in (('auth', 'users'), ('auth', 'identities')))")
-otisak() {
-  for t in $tablice; do echo "$t=$("${PSQL[@]}" -d "$1" -tAc "select count(*) || ':' || md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from $t x")"; done
-  "${PSQL[@]}" -d "$1" -tAc "select 'brojač ' || schemaname || '.' || sequencename || '=' || coalesce(last_value, 0)
-    from pg_sequences where schemaname in ('public', 'privatno') order by 1"
-}
-izvor=$(otisak "$I"); vraceno=$(otisak "$O")
-if [ "$izvor" != "$vraceno" ]; then
-  echo "✗ obnova iz kopije ne vraća iste podatke: $(diff <(echo "$izvor") <(echo "$vraceno") | grep '^>' | cut -c3- | cut -d= -f1 | paste -sd, -)"; exit 1
-fi
-if supabase/obnova.sh "dbname=$O" "$RADNA_O/kopija.sql.gz" >/dev/null 2>&1; then echo "✗ obnova je krenula u bazu koja nije prazna"; exit 1; fi
-echo "✓ obnova iz kopije ($(wc -w <<<"$tablice" | tr -d ' ') tablica i brojači jednaki izvoru; baza s podacima se ne dira)"
-rm -rf "${RADNA_O:?}"
-"${PSQL[@]}" -d postgres -c "drop database if exists $I" -c "drop database if exists $O" >/dev/null 2>&1
+"${PSQL[@]}" -d postgres -c "drop database if exists $I" -c "drop database if exists ${BAZA}_obnova" >/dev/null 2>&1
 
 ukupno=0; palo=0
 for f in testovi/baza/[0-9]*.sql; do
@@ -129,5 +160,6 @@ for f in testovi/istodobno/[0-9]*.sh; do
   fi
 done
 "${PSQL[@]}" -d postgres -c "drop database if exists ${BAZA}_istodobno" >/dev/null 2>&1
+palo=$((palo + PALO_PRIJE))
 echo "Provjera prošlo: $ukupno. Datoteka palo: $palo."
 [ "$palo" -eq 0 ]
