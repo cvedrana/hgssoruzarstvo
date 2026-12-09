@@ -26,7 +26,9 @@ if [ -n "$anon_fn" ]; then echo "✗ funkcije koje anonimni mogu pozvati nakon p
 funkcije() { "${PSQL[@]}" -d "$BAZA" -tAc "select p.oid || ' ' || p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'" | sort; }
 prije=$(funkcije)
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti drugi put:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
-nove=$(comm -13 <(echo "$prije") <(funkcije) | cut -d' ' -f2- | paste -sd, -)
+poslije=$(funkcije)
+if [ -z "$prije" ] || [ -z "$poslije" ]; then echo "✗ popis funkcija nije pročitan"; exit 1; fi
+nove=$(comm -13 <(echo "$prije") <(echo "$poslije") | cut -d' ' -f2- | paste -sd, -)
 if [ -n "$nove" ]; then echo "✗ funkcije koje se pri ponovnom pokretanju sheme brišu i stvaraju iznova: $nove"; exit 1; fi
 echo "✓ shema se pokreće i ponovno"
 

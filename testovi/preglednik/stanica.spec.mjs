@@ -246,3 +246,47 @@ test('dok član snima fotografiju za zadužnicu, tablet ga ne odjavljuje', async
     await page.evaluate(() => { KOS = []; kosSpremi(); zavrsiNaStanici(); });
   }
 });
+
+// Pregled PR-ova #67 do #69
+test('na tabletu oružar ne dodaje ni ne uređuje članove', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ivo Oružar', '1357');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oružar');
+  try {
+    await page.evaluate(() => go('clanovi'));
+    await expect(page.locator('#view')).toContainText('Ana Članica');
+    await expect(page.locator('#view').getByRole('button', { name: 'Uredi' })).toHaveCount(0);
+    await expect(page.locator('#view').getByRole('button', { name: 'Dodaj člana' })).toHaveCount(0);
+  } finally {
+    await page.evaluate(() => zavrsiNaStanici());
+  }
+});
+
+test('tablet koji se probudi dok radnja još traje: dodir ne produžuje rad člana, koji završava kad radnja završi', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  const [jos, nijeProduzeno] = await page.evaluate(() => {
+    RADNJA_TECE = true;                                   // npr. slanje zadužnice na slabom signalu
+    NA_STANICI.zadnje = Date.now() - STANICA_MIR - 5000;  // tablet je spavao
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    return [naStanici(), Date.now() - NA_STANICI.zadnje > STANICA_MIR];
+  });
+  expect(jos).toBe(true);            // dok radnja traje, ne prekida se
+  expect(nijeProduzeno).toBe(true);  // ali dodir ne produžuje rad
+  await page.evaluate(() => { RADNJA_TECE = false; });
+  await expect(page.locator('#probni .na-stanici')).toHaveCount(0, { timeout: 4000 });
+});
+
+test('nakon povratka iz kamere opet vrijedi obični rok mirovanja', async ({ page }) => {
+  await page.addInitScript(() => { window.CEKANJE = { stanica: 1500, stanicaFoto: 60000 }; });
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  await page.evaluate(() => {
+    stanicaSnima();   // otvorena je kamera
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));   // član se vratio iz kamere
+  });
+  await expect(page.locator('#probni .na-stanici')).toHaveCount(0, { timeout: 5000 });
+});

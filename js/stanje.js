@@ -166,7 +166,8 @@ async function dohvatiPodatkePoDijelovima(){
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  const nadji = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  if(!za || JA !== za) return null;   // odjava ili drugi član usred učitavanja: ovi podaci ionako ne vrijede
+  const nadji = pravaOruzara() ? cl.find(c => c.id === za.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(za.id)))) || [])[0];
   const ja = JA === za ? nadji : null;   // isto kao gore: samo za onoga za koga se učitavalo
   // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
   if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;

@@ -555,6 +555,17 @@ create or replace function public.clanovi_prije() returns trigger
 language plpgsql as $$
 declare v_ja uuid;
 begin
+  -- S prijave s tableta (PIN od 4 znamenke) ne mijenjaju se računi, e-pošta, uloge, prava ni oznaka početne lozinke:
+  -- inače bi PIN oružara ili admina otvarao trajni pristup računu (pregled PR-ova #67 do #69).
+  if public.tablet_sesija() then
+    if tg_op = 'INSERT' then
+      raise exception 'Članove dodaješ na svom mobitelu, ne na tabletu u stanici.';
+    elsif new.email is distinct from old.email or new.user_id is distinct from old.user_id or new.uloga is distinct from old.uloga
+       or new.blagajna is distinct from old.blagajna or new.aktivan is distinct from old.aktivan
+       or new.mora_promijeniti_lozinku is distinct from old.mora_promijeniti_lozinku then
+      raise exception 'Račune, uloge i prava članova mijenjaš na svom mobitelu, ne na tabletu u stanici.';
+    end if;
+  end if;
   new.email := lower(trim(new.email));
   new.ime := trim(new.ime);
   if new.uloga = 'stanica' and new.blagajna then raise exception 'Tablet u stanici ne vodi blagajnu.'; end if;
@@ -2405,7 +2416,8 @@ begin
   if (new.mora_promijeniti_lozinku and not old.mora_promijeniti_lozinku) or (new.blagajna and not old.blagajna)
      or new.user_id is distinct from old.user_id or new.email is distinct from old.email
      or (old.aktivan and not new.aktivan) or new.uloga = 'stanica'
-     or (new.uloga in ('oruzar', 'procelnik') and new.uloga is distinct from old.uloga) then
+     or (new.uloga = 'procelnik' and old.uloga is distinct from 'procelnik')
+     or (new.uloga = 'oruzar' and old.uloga not in ('oruzar', 'procelnik')) then
     delete from privatno.pinovi where clan_id = new.id;
   end if;
   return null;
@@ -2554,7 +2566,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261235'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261236'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

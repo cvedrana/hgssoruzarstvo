@@ -70,11 +70,15 @@ document.addEventListener("keydown", e => {
 
 /* Član počinje raditi na tabletu: njegova prijava, njegov profil i njegovi podaci (samo u memoriji). */
 async function pocniNaStanici(s){
-  const stanica = JA;
-  SES_KAO = izOdgovora(s);
+  const stanica = JA, kao = izOdgovora(s);
+  // Profil se dohvaća s novom prijavom člana izravno, a tablet na člana prelazi tek kad ga ima, sve u jednom koraku.
+  // Učitavanje koje krene u međuvremenu (npr. kad se vrati veza) tako ide s prijavom tableta, za tablet (pregled #67).
+  // Kad prijava ne uspije, nova prijava člana odmah se odjavljuje.
+  const odbaci = () => authPoziv("logout?scope=local", {}, kao.access_token).catch(() => {});
   let profil;
-  try{ profil = await rpc("moj_profil"); }catch(e){ SES_KAO = null; throw e; }
-  if(!profil || !profil[0] || profil[0].uloga === "stanica"){ SES_KAO = null; throw new Error("Član nije pronađen."); }
+  try{ profil = await profilClana(kao); }catch(e){ odbaci(); throw e; }
+  if(!profil || !profil[0] || profil[0].uloga === "stanica"){ odbaci(); throw new Error("Član nije pronađen."); }
+  SES_KAO = kao;
   NA_STANICI.stanica = stanica; NA_STANICI.zadnje = NA_STANICI.od = Date.now();
   const kos = KOS.slice();   // što je složeno na tabletu prije „Tko si?“, ide na zadužnicu člana
   JA = profil[0]; TAB = "ploca"; KAO_CLAN = false;
@@ -84,6 +88,13 @@ async function pocniNaStanici(s){
   render();
   toast(JA.ime + " radi na tabletu. Kad završiš, dodirni Gotovo.", "ok", 5000);
   if(kos.length) otvoriZaduznicu();
+}
+async function profilClana(kao){
+  const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/rest/v1/rpc/moj_profil", {method: "POST",
+    headers: {"apikey": KLJUC, "Authorization": "Bearer " + kao.access_token, "Content-Type": "application/json"}, body: "{}"});
+  const t = procitajJson(r, tekst);
+  if(!r.ok){ const g = new Error(porukaBaze(t, r.status)); g.status = r.status; throw g; }
+  return t;
 }
 /* Kraj rada člana: njegova prijava na tabletu se odjavljuje, a tablet se vraća na pregled stanja. */
 async function zavrsiNaStanici(poruka){
@@ -102,14 +113,22 @@ async function zavrsiNaStanici(poruka){
 }
 // član koji ode od tableta ne ostaje prijavljen. Tablet koji je spavao (mjerači su stajali) budi se dodirom: ako je rok
 // mirovanja već prošao, taj dodir završava rad prethodnog člana, a ne produžuje ga.
+// Kad je rok prošao, dodir ga više ne produžuje ni dok radnja još traje: rad člana završava čim radnja završi.
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach(d => document.addEventListener(d, () => {
-  if(naStanici() && !RADNJA_TECE && Date.now() - NA_STANICI.zadnje > STANICA_MIR){ zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen."); return; }
+  if(naStanici() && Date.now() - NA_STANICI.zadnje > STANICA_MIR){
+    if(!RADNJA_TECE) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");
+    return;
+  }
   NA_STANICI.zadnje = Date.now();
 }, {passive: true, capture: true}));
 /* Fotografija se snima u aplikaciji za kameru, pa je stranica za to vrijeme skrivena i nitko je ne dodiruje: član na
-   tabletu dobiva vremena za snimanje (do 5 minuta), a ne biva odjavljen usred zadužnice. */
-const STANICA_FOTO = (window.CEKANJE && window.CEKANJE.stanicaFoto) || 4 * 60000;
+   tabletu dobiva vremena za snimanje (ukupno najviše 5 minuta), a ne biva odjavljen usred zadužnice. Kad se vrati iz
+   kamere (ili je zatvori), opet vrijedi obični rok mirovanja. */
+const STANICA_FOTO = (window.CEKANJE && window.CEKANJE.stanicaFoto) || Math.max(0, 5 * 60000 - STANICA_MIR);
 function stanicaSnima(){ if(naStanici()) NA_STANICI.zadnje = Math.max(NA_STANICI.zadnje, Date.now() + STANICA_FOTO); }
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && naStanici() && NA_STANICI.zadnje > Date.now()) NA_STANICI.zadnje = Date.now();
+});
 setInterval(() => {
   if(!naStanici() || RADNJA_TECE) return;
   if(Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");

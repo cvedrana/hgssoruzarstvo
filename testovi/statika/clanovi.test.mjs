@@ -65,13 +65,14 @@ test('lozinka mora biti tekst od barem 10 znakova', async () => {
 
 // Oružar koji sebi mijenja adresu e-pošte smije novoj adresi postaviti lozinku (novi račun, ne onaj s kojim je prijavljen),
 // a lozinku računa s kojim je sad prijavljen ne mijenja kroz obrazac člana.
-function okolinaClana(postojeci) {
+function okolinaClana(postojeci, tablet = false) {
   const pozivi = [];
   const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
   const fetch = async (url, opc) => {
     const u = new URL(url), put = u.pathname;
     pozivi.push((opc.method || 'GET') + ' ' + put);
     if (put === '/rest/v1/rpc/je_oruzar') return odg(200, true);
+    if (put === '/rest/v1/rpc/tablet_sesija') return odg(200, tablet);
     if (put === '/rest/v1/rpc/moj_profil') return odg(200, [{ id: 'c1', user_id: 'u1', uloga: 'oruzar' }]);
     if (put === '/rest/v1/clanovi' && opc.method === 'GET') return odg(200, [{ id: 'c1', uloga: 'oruzar' }]);
     if (put === '/rest/v1/rpc/korisnik_po_emailu') return odg(200, postojeci);
@@ -211,4 +212,11 @@ test('tablet u stanici: prijava za tuđi račun ili bez oznake sesije odmah se o
     assert.ok(odjava, opis + ': prijava se odjavljuje');
     assert.equal(odjava.prijava, 'Bearer ' + verify.access_token, opis + ': baš ta prijava');
   }
+});
+
+// Pregled PR-ova #67 do #69: PIN oružara na tabletu ne smije otvoriti trajni pristup računu (nova adresa s lozinkom)
+test('s prijave s tableta članovi se ne dodaju ni uređuju', async () => {
+  const o = okolinaClana(null, true);
+  await assert.rejects(obradi(mojRed('nova@test.hr', true), o.env), (e) => /svom mobitelu/.test(e.message) && e.status === 403);
+  assert.ok(!o.pozivi.some((p) => p.includes('/auth/v1/admin/') || p.startsWith('PATCH')), 'ni račun ni red člana nisu dirani');
 });
