@@ -86,3 +86,12 @@ test('skener zatvoren i odmah ponovno otvoren: radi nova kamera, a stara se gasi
   await page.evaluate(() => closeSheet());
   expect(await page.evaluate(() => kamere[1].getTracks()[0].readyState)).toBe('ended');   // i gasi se kad se zatvori
 });
+
+test('skener: gumb Otvori zadržava oznaku da radi i bez veze kad se promijeni način (pregled PR-a #56)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => scanPrompt('otvori'));
+  await page.locator('#sheet').getByRole('button', { name: 'Na zadužnicu' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Otvori komad' }).click();
+  await expect(page.locator('#sk_otvori')).toHaveClass(/bez-mreze/);
+  await expect(page.locator('#sk_otvori')).not.toHaveClass(/\balt\b/);
+});

@@ -139,3 +139,45 @@ test('kartica koja dugo drži ključ za osvježavanje ne zaključa prijavu u ost
   await prijavljen(page);
   expect(await page.evaluate(() => SES.expires_at - Date.now() / 1000)).toBeGreaterThan(3000);
 });
+
+// Ispravci nakon neovisnog pregleda PR-ova #55 i #56: odjava i prijava drugog člana u istoj kartici dok stari odgovori još putuju
+async function prijaviObrascem(page, email) {
+  await page.locator('#p_email').fill(email);
+  await page.locator('#p_loz').fill('lozinka-za-testove');
+  await page.locator('#p_gumb').click();
+  await expect(page.locator('#app')).toBeVisible();
+}
+
+test('kasni odgovor na osvježavanje prijave prethodnog člana ne odjavljuje novoga', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await istekni(page);
+  await page.route(OSVJEZI, async (r) => { const odg = await r.fetch(); await new Promise((k) => setTimeout(k, 1500)); await r.fulfill({ response: odg }).catch(() => {}); });
+  await page.evaluate(() => { osvjezi().catch(() => {}); });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => odjavaSad());
+  await prijaviObrascem(page, 'clan@test.hr');
+  await page.waitForTimeout(1800);   // odgovor za prethodnog člana je stigao
+  await page.unroute(OSVJEZI);
+  expect(await page.evaluate(() => korisnikIzSesije())).toBe('00000000-0000-4000-8000-000000000003');   // prijava novog člana je cijela
+  await page.evaluate(() => rucnoOsvjezi());
+  await prijavljen(page);
+  expect(await page.evaluate(() => JA.email)).toBe('clan@test.hr');
+});
+
+test('kasni profil prethodnog člana ne preuzima prijavu novoga', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  let prvi = true;
+  await page.route(/\/rest\/v1\/rpc\/moj_profil/, async (r) => {
+    if (!prvi) return r.continue();
+    prvi = false;
+    const odg = await r.fetch(); await new Promise((k) => setTimeout(k, 1500)); await r.fulfill({ response: odg }).catch(() => {});
+  });
+  await page.reload();
+  await expect(page.locator('#app')).toBeVisible();   // otvoreno sa spremljenim podacima, profil još putuje
+  await page.evaluate(() => odjavaSad());
+  await prijaviObrascem(page, 'clan@test.hr');
+  await page.waitForTimeout(1800);
+  expect(await page.evaluate(() => JA.email)).toBe('clan@test.hr');
+  expect(await page.evaluate(() => TABS.map((t) => t[0]))).not.toContain('pregledi');   // ne vidi alate oružara
+  await page.unroute(/\/rest\/v1\/rpc\/moj_profil/);
+});

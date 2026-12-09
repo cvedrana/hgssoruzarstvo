@@ -559,7 +559,7 @@ body.bez-veze .sheet .acts .btn:not(.alt):not(.bez-mreze)::after{content:" · č
 .vise .sep{height:14px;background:none;margin:0}
 .vise .tko{font-size:12.5px;color:var(--muted);padding:0 2px 12px;border-bottom:2px solid var(--line-strong)}
 /* izbor izgleda: tri jednaka gumba u nizu (pravila .vise button ovdje ne vrijede) */
-.vise .izgled .seg{display:flex;width:100%;flex-wrap:wrap;gap:0}
+.vise .izgled .seg{display:flex;width:100%;flex-wrap:wrap;gap:0;overflow:visible}   /* prelama se, pa se ne pomiče; obrub fokusa nije odrezan */
 .vise .izgled .seg button{width:auto;flex:1 1 0;min-width:0;white-space:normal;line-height:1.2;justify-content:center;text-align:center;border:0;border-radius:0;border-bottom:2px solid var(--line);min-height:44px;padding:8px 6px;font-size:13.5px}
 .vise .izgled .seg button.on{background:none;color:var(--ink);border-bottom-color:var(--accent-ink)}
 
@@ -692,7 +692,7 @@ body.bez-veze .sheet .acts .btn:not(.alt):not(.bez-mreze)::after{content:" · č
 .hchip.ok{background:rgba(85,208,142,.16);color:var(--head-accent)}
 .poslovi{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 28px;margin-bottom:6px}
 .posao{display:flex;flex-direction:column;gap:10px;padding:14px 0 20px;border-top:2px solid var(--line-strong)}
-.posao.hit{border-top-color:var(--gold)}
+.posao.hit{border-top-color:var(--znak)}
 /* prvi red poslova visi s iste crte kojom završava naslov: 18 px razmaka + 2 px crte ispod .hero, pa nema dvije crte jedna ispod druge */
 .hero + .poslovi{position:relative;margin-top:-20px}
 .posao-g{display:flex;gap:12px;align-items:flex-start}

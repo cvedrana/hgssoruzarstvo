@@ -57,7 +57,7 @@ function nizNacin(b, n){
   NIZ.nacin = n; NIZ.lista = [];
   b.parentNode.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
   const o = el("sk_otvori"), g = el("sk_gotovo");
-  if(o){ o.textContent = n === "otvori" ? "Otvori" : "Dodaj"; o.className = "btn" + (n === "otvori" ? "" : " alt"); }
+  if(o){ o.textContent = n === "otvori" ? "Otvori" : "Dodaj"; o.classList.toggle("alt", n !== "otvori"); }
   if(g) g.hidden = n === "otvori";
   nizPrikaz();
 }

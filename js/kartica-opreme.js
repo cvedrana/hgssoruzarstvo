@@ -257,7 +257,8 @@ function setStatus(id, st){
   const vrati = i && !i.psa && !trazen && prije === "NA STANJU" && st === "NA SERVISU"
     ? () => radnja(async () => {
         // komad se u međuvremenu možda promijenio (prijava oštećenja, karantena): tada se ne vraća
-        await osvjezi(); const sad = byId(id);
+        await osvjezi(); if(BEZ_VEZE) throw mreznaGreska();   // provjera ne smije gledati stare podatke
+        const sad = byId(id);
         if(!sad || sad.status !== "NA SERVISU") throw new Error(i.naziv + " se u međuvremenu promijenio, pa se ne vraća.");
         await rpc("postavi_status", {p_oprema: id, p_status: prije});
       }, i.naziv + ": vraćeno na mjesto.", true) : null;

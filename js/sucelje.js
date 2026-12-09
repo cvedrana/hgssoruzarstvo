@@ -350,6 +350,14 @@ function otvoriCekano(){
   let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
   otvoriOdrediste(ceka);
 }
+/* Pokretanje sa spremljenim podacima: poveznica s naljepnice otvara se odmah ako je komad (ili mjesto) već u njima.
+   Nepoznata oznaka čeka svježe podatke, uz poruku da se otvara. */
+function otvoriCekanoAkoPoznato(){
+  let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; }catch(e){}
+  if(!ceka || prvaLozinka()) return;
+  if(ceka.startsWith("t:") || postojiKod(ceka)){ otvoriCekano(); return; }
+  toast("Otvaram " + ceka.slice(2) + " čim stignu svježi podaci.", "ok", 3000);
+}
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
    QR naljepnice vode na #o=OZNAKA (komad) ili #m=MJESTO (polica, kuka), a #t=KARTICA otvara karticu. */
@@ -389,24 +397,30 @@ async function start(){
   const spremljeno = procitajPodatke(korisnikIzSesije());
   let odmah = false;
   if(spremljeno){ JA = spremljeno.ja; odmah = prikaziSpremljene(spremljeno); if(!odmah) JA = null; }
-  if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); }
+  if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); otvoriCekanoAkoPoznato(); }
   else zaslon(`<div class="prijava-box"><p>Učitavam...</p></div>`);
-  const cekano = () => { if(!prvaLozinka()) otvoriCekano(); };
+  // poveznica koja još čeka svježe podatke ne prekriva list koji je član u međuvremenu otvorio
+  const cekano = () => { if(!prvaLozinka() && !el("ov").classList.contains("on")) otvoriCekano(); };
+  // odjava (pa prijava drugog člana) dok pokretanje čeka odgovor: ovo pokretanje više ne vrijedi
+  const prijava = PRIJAVA_BR, nevazece = () => prijava !== PRIJAVA_BR;
   try{
     const profil = await rpc("moj_profil");
+    if(nevazece()) return;
     JA = profil && profil[0] ? profil[0] : null;
     if(!JA){ zaboraviPodatke(); zaboraviUcitavanja(); closeSheet(); prikaziBezPristupa(); return; }
     kosZaKorisnika();
     await ucitaj();
+    if(nevazece()) return;
   }catch(e){
+    if(nevazece() || e.zastarjelo) return;
     if(e.odjava){ greska(e); return; }   // kao istek prijave usred rada: list se zatvara, podaci se ne učitavaju dalje
     if(e.mreza){
       // bez signala: što je na zaslonu, ostaje; ako nema ničega, zadnji podaci s ovog uređaja
       if(!PODACI_OD){ const s = procitajPodatke(korisnikIzSesije()); if(s){ JA = s.ja; if(!prikaziSpremljene(s)) JA = null; } }
       if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); return; }
     }
-    // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a zaslon ostaje
-    if(odmah){ render(); toast(e.message, "bad"); cekano(); return; }
+    // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a traka kaže da podaci nisu svježi
+    if(odmah){ STARI_PODACI = PODACI_OD || Date.now(); render(); toast(e.message, "bad"); cekano(); return; }
     zaslon(`<div class="prijava-box"><div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
@@ -477,6 +491,9 @@ function render(){
       <button class="btn sm" onclick="zavrsiNaStanici('Rad člana je završen.')">Gotovo</button></div>` : "")
     + (staraBaza ? `<div class="probni" role="alert"><b>Baza je starija od aplikacije</b>
     <span>Neke radnje neće raditi dok se u Supabaseu ponovno ne pokrene supabase/schema.sql (POSTAVLJANJE.md, korak 2).</span></div>` : "")
+    + (STARI_PODACI && !BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Podaci nisu osvježeni</b>
+    <span>Prikazani su podaci od ${esc(new Date(STARI_PODACI).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
+    Pokušaj ponovno: Više, Osvježi podatke.</span></div>` : "")
     + (BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Nema veze</b>
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
     Izmjene se ne mogu spremiti dok se veza ne vrati.</span></div>` : "");

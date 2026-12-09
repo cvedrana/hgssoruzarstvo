@@ -103,6 +103,8 @@ function procitajJson(r, tekst, spremanje){
   catch(e){ if(r.ok) throw spremanje ? prekinutoSpremanje() : mreznaGreska(); return null; }
 }
 function nijePrijavljen(){ const e = new Error("401"); e.odjava = true; return e; }
+/* Odgovor stigao za člana koji se u ovoj kartici u međuvremenu odjavio (pa se prijavio drugi): ne vrijedi i ne javlja se. */
+function zastarjelo(){ const e = new Error("Prijava se u međuvremenu promijenila."); e.zastarjelo = true; return e; }
 /* Supabase privremeno ne odgovara (502, 503, 504, npr. kratki prekid ili ponovno pokretanje baze): isto kao bez veze,
    pa aplikacija radi sa spremljenim podacima. Spremanje je možda ipak prošlo, pa tada poruka kaže da se provjeri. */
 const PREKID_POSLUZITELJA = [502, 503, 504];
@@ -173,13 +175,15 @@ async function osvjeziJednom(odbijen){
   try{
     const nova = izOdgovora(await authPoziv("token?grant_type=refresh_token", {refresh_token: stari}));
     if(!SES) throw nijePrijavljen();   // odjava dok je osvježavanje trajalo: prijava se ne vraća
+    if(korisnikIz(SES) !== ja) throw zastarjelo();   // u ovoj kartici se u međuvremenu prijavio drugi član
     // u spremnik se piše samo ako je u njemu još prijava istog člana (inače bi se vratila odjava ili prepisao drugi član)
     const sad = procitajSes();
     if(SES_TRAJNO && !(sad && korisnikIz(sad) === ja)){ SES = null; throw nijePrijavljen(); }
     if(novijaSes(nova, sad) === nova) spremiSes(nova); else SES = sad;
   }catch(e){
-    if(e.odjava) throw e;
+    if(e.odjava || e.zastarjelo) throw e;
     if(!odbijenaPrijava(e)) throw mreznaGreska();
+    if(!SES || korisnikIz(SES) !== ja) throw zastarjelo();   // novog člana u ovoj kartici odbijen stari žeton ne odjavljuje
     // odbijen je žeton koji je druga kartica upravo zamijenila: vrijedi njezin
     const n = procitajSes();
     if(n && n.refresh_token && n.refresh_token !== stari && korisnikIz(n) === ja){ SES = n; return; }
