@@ -23,8 +23,8 @@ let ROBA = {art: [], zal: {}, izd: [], zah: []}, MOJE_VEL = {};
 let PLAN = [], UNOS_PLAN = null;
 /* Blagajna i dežurstva (samo uz pravo na blagajnu): upisi knjige, popisi gotovine, dežurstva i imena članova. */
 let BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};
-// kao u bazi (smije_blagajnu): član s pravom tek kad zamijeni početnu lozinku svojom
-const smijeBlagajnu = () => !!JA && !KAO_CLAN && (JA.uloga === "procelnik" || (!!JA.blagajna && !JA.pocetnaLozinka));
+// kao u bazi (smije_blagajnu): član s pravom tek kad zamijeni početnu lozinku svojom, i ne PIN-om na tabletu (korak 40)
+const smijeBlagajnu = () => !!JA && !KAO_CLAN && !naStanici() && (JA.uloga === "procelnik" || (!!JA.blagajna && !JA.pocetnaLozinka));
 let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
 let IDX = new Map(), DJECA = {};
 let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;

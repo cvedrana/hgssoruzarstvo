@@ -38,8 +38,10 @@ function clanForm(id){
   // kao u bazi (clanovi_prije): račun admina i člana koji vodi blagajnu (e-pošta, pristup) mijenja samo admin,
   // a e-poštu i ulogu drugog oružara samo admin ili taj oružar
   const tudji = !!c && !(JA && c.id === JA.id) && !jeProcelnik();
-  const zakEmail = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar" || c.blagajna),
-        zakPristup = tudji && (c.uloga === "procelnik" || c.blagajna), zakUloga = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar");
+  // račun tableta u stanici mijenja samo admin (korak 40)
+  const zakEmail = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar" || c.uloga === "stanica" || c.blagajna),
+        zakPristup = tudji && (c.uloga === "procelnik" || c.uloga === "stanica" || c.blagajna),
+        zakUloga = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar" || c.uloga === "stanica");
   list(`${glava("", c ? "Uredi člana" : "Novi član")}
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="c_ime">Ime i prezime</label><input type="text" id="c_ime" value="${esc(c ? c.ime : "")}"></div>
@@ -49,7 +51,7 @@ function clanForm(id){
         <option value="clan" ${c && c.uloga !== "clan" ? "" : "selected"}>Član</option>
         <option value="oruzar" ${c && c.uloga === "oruzar" ? "selected" : ""}>Oružar, puna prava</option>
         <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Admin, puna prava</option>
-        <option value="stanica" ${c && c.uloga === "stanica" ? "selected" : ""}>Tablet u stanici: pregled, član se prijavi PIN-om</option></select></div>
+        ${jeProcelnik() || (c && c.uloga === "stanica") ? `<option value="stanica" ${c && c.uloga === "stanica" ? "selected" : ""}>Tablet u stanici: pregled, član se prijavi PIN-om</option>` : ""}</select></div>
       <div class="f"><label for="c_spol">Spol</label><select id="c_spol">
         <option value="" ${c && c.spol ? "" : "selected"}>${c ? "Nije upisan" : "Odaberi…"}</option>
         <option value="M" ${c && c.spol === "M" ? "selected" : ""}>Muški</option>

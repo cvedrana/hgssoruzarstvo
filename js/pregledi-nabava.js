@@ -198,7 +198,8 @@ function planNabave(){
       const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap,
         (p.dodao ? rod(clanPoImenu(p.dodao), "poslao") + " " + p.dodao : "poslano") + " " + fmtKratko(p.dodano),
         p.odlucio ? rod(clanPoImenu(p.odlucio), p.status === "ODBIJENO" ? "odbio" : "odobrio") + " " + p.odlucio + (p.odluceno ? " " + fmtKratko(p.odluceno) : "") : ""].filter(Boolean).join(" · ");
-      const gumbi = pr && p.status === "CEKA" ? `<button class="btn sm" onclick="odlukaNabave(${Number(p.id)})">Odluči</button>`
+      // o nabavi admin odlučuje na svom mobitelu, ne PIN-om na tabletu (korak 40)
+      const gumbi = pr && p.status === "CEKA" && !naStanici() ? `<button class="btn sm" onclick="odlukaNabave(${Number(p.id)})">Odluči</button>`
         : or ? `<button class="btn sm alt" onclick="planRadnje(${Number(p.id)})">Radnje</button>` : "";
       return `<div class="red stat">
         <span class="kat">${esc(p.kat)}</span>

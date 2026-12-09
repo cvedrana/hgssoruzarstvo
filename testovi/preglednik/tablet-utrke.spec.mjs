@@ -43,7 +43,8 @@ test('blagajnik dodirne Gotovo dok se njegovo stanje još učitava: tablet ne do
   await prijavi(page, 'stanica@test.hr');
   await tkoSi(page, 'Marko Član', '3691');
   await expect.poll(() => page.evaluate(() => !UCITAVA)).toBe(true);
-  expect(await kartice(page)).toContain('blagajna');
+  expect(await page.evaluate(() => [JA.ime, !!JA.blagajna])).toEqual(['Marko Član', true]);
+  expect(await kartice(page)).not.toContain('blagajna');   // na tabletu blagajne nema ni blagajniku (korak 40)
   const z = await zadrziPrvo(page);
   try {
     await page.evaluate(() => { window.staro = osvjezi().catch(() => {}); });   // osvježavanje nakon radnje, s prijavom člana
@@ -61,7 +62,7 @@ test('blagajnik dodirne Gotovo dok se njegovo stanje još učitava: tablet ne do
   }
 });
 
-test('osvježavanje tableta stigne nakon što se blagajnik prijavio PIN-om: blagajniku ostaje blagajna', async ({ page }) => {
+test('osvježavanje tableta stigne nakon što se blagajnik prijavio PIN-om: blagajniku ostaje njegov profil', async ({ page }) => {
   await prijavi(page, 'stanica@test.hr');
   await expect.poll(() => page.evaluate(() => !UCITAVA)).toBe(true);
   const z = await zadrziPrvo(page);
@@ -74,7 +75,7 @@ test('osvježavanje tableta stigne nakon što se blagajnik prijavio PIN-om: blag
     await page.evaluate(() => window.staro);
     await expect.poll(() => page.evaluate(() => UCITAVA)).toBe(0);
     expect(await page.evaluate(() => [JA.ime, JA.blagajna])).toEqual(['Marko Član', true]);
-    expect(await kartice(page)).toContain('blagajna');
+    expect(await kartice(page)).not.toContain('blagajna');   // na tabletu blagajne nema ni blagajniku (korak 40)
   } finally {
     z.pusti();
     await page.unroute(STANJE);

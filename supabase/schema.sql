@@ -385,11 +385,15 @@ begin
   execute 'select exists (select 1 from auth.sessions where id = $1::uuid)' into v using v_sid;
   return v;
 end $$;
+-- Blagajnu i dežurstva vode admin i član s pravom na blagajnu, na svom uređaju. S prijave PIN-om na tabletu u stanici
+-- ne (korak 40): tko vidi PIN od 4 znamenke, ne smije raditi s novcem u tuđe ime. (plpgsql: tablet_sesija je niže u shemi.)
 create or replace function public.smije_blagajnu() returns boolean
-language sql stable security definer set search_path = public as
-$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan
+language plpgsql stable security definer set search_path = public as $$
+begin
+  return exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan
                   and (uloga = 'procelnik' or (blagajna and not mora_promijeniti_lozinku)))
-          and public.sesija_ziva() $$;
+         and public.sesija_ziva() and not public.tablet_sesija();
+end $$;
 
 -- Admin ima sva prava oružara, a uz to odobrava zahtjeve za nabavu.
 create or replace function public.je_procelnik() returns boolean
@@ -615,6 +619,8 @@ begin
   v_ja := public.ja();
   if tg_op = 'INSERT' then
     if new.uloga = 'procelnik' then raise exception 'Ulogu admina može dati samo admin.'; end if;
+    -- račun tableta (korak 40): s njim se PIN-ovi članova mogu pogađati i izvan stanice
+    if new.uloga = 'stanica' then raise exception 'Račun tableta u stanici otvara samo admin.'; end if;
     if new.blagajna then raise exception 'Pravo na blagajnu daje admin.'; end if;
     return new;
   end if;
@@ -627,6 +633,11 @@ begin
   end if;
   if (new.uloga = 'procelnik') is distinct from (old.uloga = 'procelnik') then
     raise exception 'Ulogu admina može dati ili oduzeti samo admin.';
+  end if;
+  if (new.uloga = 'stanica') is distinct from (old.uloga = 'stanica')
+     or (old.uloga = 'stanica' and (new.email is distinct from old.email or new.user_id is distinct from old.user_id
+                                    or new.aktivan is distinct from old.aktivan)) then
+    raise exception 'Račun tableta u stanici otvara i mijenja samo admin.';
   end if;
   if old.uloga = 'procelnik' and (new.email is distinct from old.email or new.user_id is distinct from old.user_id
                                   or new.aktivan is distinct from old.aktivan) then
@@ -1496,6 +1507,7 @@ begin
   if new.status is distinct from old.status then
     if new.status in ('ODOBRENO','ODBIJENO') then
       if not public.je_procelnik() then raise exception 'Zahtjev za nabavu odobrava admin.'; end if;
+      if public.tablet_sesija() then raise exception 'O nabavi odlučuješ na svom mobitelu, ne na tabletu u stanici.'; end if;
       if old.status <> 'CEKA' then raise exception 'Zahtjev više ne čeka odobrenje.'; end if;
       new.odlucio := public.moje_ime(); new.odluceno := public.danas(); new.odgovor := coalesce(trim(new.odgovor), '');
     elsif new.status = 'CEKA' then
@@ -2648,7 +2660,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261238'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261239'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
