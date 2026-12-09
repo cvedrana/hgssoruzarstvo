@@ -182,7 +182,13 @@ function povratZad(k, skenirano){
       <div class="note">Označi što je vraćeno; neoznačeno ostaje zaduženo. Za svaki komad odaberi je li u redu.
         Komad koji nije u redu ide u karantenu, s tvojim opisom.${imaSig ? " Sigurnosnu opremu pregledaj prije nego što je vratiš na mjesto." : ""}</div>
       ${napomene.length ? `<div class="note w">${esc(g.l.clan)} uz povrat: ${napomene.map(esc).join(" · ")}</div>` : ""}
-      <div class="pov-lista">${a.map(x => { const it = byId(x.opr);
+      <div class="pov-lista">${a.map(x => { const it = byId(x.opr), kar = it && it.status === "KARANTENA";
+        // prijavljen kao oštećen dok je bio vani: ostaje u karanteni, a povrat bilježi prijavu (nema izbora "U redu")
+        if(kar) return `<div class="pov-st kar" data-id="${Number(x.id)}">
+          <label class="cb"><input type="checkbox" class="r_cb" value="${Number(x.id)}" ${oznaci(x) ? "checked" : ""}>
+            <span>${esc(it.naziv)}<small><span class="mono">${esc(x.opr)}</span> · ostaje u karanteni do pregleda</small></span></label>
+          <div class="note d">Prijavljeno oštećenje${it.prijava ? ": " + esc(prijavaTekst(it)) : ""}.</div>
+        </div>`;
         return `<div class="pov-st" data-id="${Number(x.id)}">
           <label class="cb"><input type="checkbox" class="r_cb" value="${Number(x.id)}" ${oznaci(x) ? "checked" : ""}>
             <span>${esc(it ? it.naziv : x.opr)}<small><span class="mono">${esc(x.opr)}</span>${x.trajno ? " · trajno zaduženo" : " · rok " + fmt(x.rok)}${it ? " · vraća se na: " + esc(gdjeTekst(it, 1)) : ""}</small></span></label>
@@ -215,16 +221,19 @@ function zaprimiZad(){
   const prazno = v => !v.replace(/[\s\u00a0\u200b\u2028\u2029\ufeff]/g, "");
   const bez = st.find(s => s.dataset.ispravno === "ne" && prazno(s.querySelector(".r_opis").value));
   if(bez){ greskaPolja(bez.querySelector(".r_opis"), "Opiši što nije u redu."); return; }
-  const stavke = st.map(s => ({id: Number(s.dataset.id), ispravno: s.dataset.ispravno !== "ne", opis: s.querySelector(".r_opis").value.trim()}));
+  const stavke = st.map(s => ({id: Number(s.dataset.id), ispravno: s.dataset.ispravno !== "ne", opis: s.querySelector(".r_opis") ? s.querySelector(".r_opis").value.trim() : ""}));
   const los = stavke.filter(x => !x.ispravno).length, ids = stavke.map(x => x.id);
   // sigurnosna oprema (i komplet s njom) vraćena kao neispravna izlazi iz karantene pregledom: tada nema Poništi
   const opr = id => { const l = S.loans.find(x => x.id === id); return l ? byId(l.opr) : null; };
   const psaLos = stavke.some(x => { const i = opr(x.id); return !x.ispravno && i && (i.psa || (DJECA[i.id] || []).some(c => c.psa)); });
+  // komad koji je već u karanteni (prijava dok je bio vani) ostaje u njoj do pregleda: ni tada nema Poništi
+  const kar = stavke.filter(x => { const i = opr(x.id); return i && i.status === "KARANTENA"; }).length;
   // Poništi (10 minuta, samo onaj tko je zaprimio): zaduženja su opet aktivna, a prijava oštećenja iz povrata nestaje
   const ponisti = () => radnja(() => rpc("ponisti_povrat", {p_ids: ids}),
     "Povrat je poništen. " + (ids.length === 1 ? "Komad je opet zadužen." : "Komadi su opet zaduženi."), true);   // otvoreni list ostaje
   return radnja(() => rpc("zaprimi_povrat", {p_stavke: stavke}), "Povrat je zaprimljen: " + komada(stavke.length) + "."
-    + (los ? (los === 1 ? " Komad koji nije u redu je u karanteni." : " Komadi koji nisu u redu su u karanteni.") : ""), false, psaLos ? null : ponisti);
+    + (los ? (los === 1 ? " Komad koji nije u redu je u karanteni." : " Komadi koji nisu u redu su u karanteni.") : "")
+    + (kar ? " Prijavljeno oštećenje ostaje u karanteni do pregleda." : ""), false, psaLos || kar ? null : ponisti);
 }
 function povratForm(lid){
   const l = S.loans.find(x => x.id === lid); if(!l) return;

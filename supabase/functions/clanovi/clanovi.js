@@ -59,6 +59,12 @@ export async function obradi(zahtjev, okolina) {
     ? { apikey: okolina.KLJUC, 'Content-Type': 'application/json' }
     : { apikey: okolina.KLJUC, Authorization: 'Bearer ' + okolina.KLJUC, 'Content-Type': 'application/json' };
 
+  // Je li poziv s prijave koju je izdao tablet u stanici (PIN od 4 znamenke). Starija baza nema tu funkciju.
+  async function sTableta() {
+    try { return (await poziv('/rest/v1/rpc/tablet_sesija', { method: 'POST', body: '{}' }, kaoPozivatelj)) === true; }
+    catch (e) { if (e.izvorni !== 404) throw e; return false; }
+  }
+
   async function poziv(put, opc, zag) {
     const r = await f(BAZA + put, { ...opc, headers: { ...zag, ...(opc.headers || {}) } });
     const t = await r.text();
@@ -83,10 +89,7 @@ export async function obradi(zahtjev, okolina) {
     const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0];
     if (!ja || !ja.user_id) throw new Greska('Nisi na popisu članova.', 403);
     // s prijave koju je izdao tablet lozinka se ne mijenja: inače bi PIN od 4 znamenke otvarao cijeli račun
-    let sTableta = false;
-    try { sTableta = (await poziv('/rest/v1/rpc/tablet_sesija', { method: 'POST', body: '{}' }, kaoPozivatelj)) === true; }
-    catch (e) { if (e.izvorni !== 404) throw e; }   // starija baza bez te funkcije
-    if (sTableta) throw new Greska('Lozinku mijenjaš na svom mobitelu, ne na tabletu u stanici.', 403);
+    if (await sTableta()) throw new Greska('Lozinku mijenjaš na svom mobitelu, ne na tabletu u stanici.', 403);
     try {
       await poziv('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: nova }) }, kaoPozivatelj);
     } catch (e) {
@@ -151,6 +154,8 @@ export async function obradi(zahtjev, okolina) {
   // 1. Smije li pozivatelj ovo? Pita se baza, s njegovim ovlastima.
   const oruzar = await poziv('/rest/v1/rpc/je_oruzar', { method: 'POST', body: '{}' }, kaoPozivatelj);
   if (oruzar !== true) throw new Greska('Ovo smije samo oružar.', 403);
+  // s prijave s tableta članovi se ne dodaju ni uređuju: lozinka ili nova e-pošta otvarale bi trajni pristup računu
+  if (await sTableta()) throw new Greska('Članove uređuješ na svom mobitelu, ne na tabletu u stanici.', 403);
 
   // 2. Provjera ulaza
   const ulaz = zahtjev.tijelo || {};

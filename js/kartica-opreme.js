@@ -186,9 +186,11 @@ function posaljiDogadaj(id){
   const opis = val("g_opis");
   if(!opis){ greskaPolja("g_opis", "Opiši što se dogodilo."); return; }
   // zaduženi komad ostaje zadužen dok ga oružar ne zaprimi (korak 34): član koji ga ima treba ga vratiti
-  const kod = S.vani[id], moj = aktivna().some(l => l.opr === id && moja(l));
+  // i dio zaduženog kompleta: komplet je kod člana
+  const i = byId(id), k = i && i.komplet ? i.komplet : "";
+  const kod = S.vani[id] || (k && S.vani[k]), moj = aktivna().some(l => (l.opr === id || (k && l.opr === k)) && moja(l));
   return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
-    id + " je u karanteni. " + (moj ? "Ne koristi ga i vrati ga u oružarstvo." : kod ? "Oružar to vidi na Početnoj, a član koji ga ima dobiva obavijest da ga vrati." : "Oružar to vidi na Početnoj."));
+    id + " je u karanteni. " + (moj ? "Ne koristi ga i vrati ga u oružarstvo." : kod ? "Oružar to vidi na Početnoj, a član koji ga ima vidi to u svojim zadužnicama." : "Oružar to vidi na Početnoj."));
 }
 /* Servis je obavljen: datum, rok sljedećeg servisa i napomena. Komad s servisa se vraća na mjesto. */
 function servisForm(id){

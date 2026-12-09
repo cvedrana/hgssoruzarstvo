@@ -93,3 +93,40 @@ test('blagajnik koji postane oružar dok je aplikacija otvorena i dalje vidi ime
     sql(`update public.clanovi set uloga = 'clan' where id = '${MARKO}'`);
   }
 });
+
+test('prijava PIN-om koja ne uspije ne ostavlja tabletu članovu blagajnu, a nova prijava člana se odjavljuje', async ({ page }) => {
+  test.setTimeout(60_000);
+  // prethodni test promaknuo je Marka u oružara, a promaknuće briše PIN
+  sql(`insert into privatno.pinovi (clan_id, hash) values ('${MARKO}', extensions.crypt('3691', extensions.gen_salt('bf', 4)))
+       on conflict (clan_id) do update set hash = excluded.hash, pogresno = 0, ukupno = 0, zakljucan_do = null`);
+  await prijavi(page, 'stanica@test.hr');
+  await expect.poll(() => page.evaluate(() => !UCITAVA)).toBe(true);
+  const tokTableta = await page.evaluate(() => SES.access_token);
+  const clanova = [], odjave = [];
+  page.on('request', (r) => {
+    if (/rpc\/stanje/.test(r.url()) && r.headers().authorization !== 'Bearer ' + tokTableta) clanova.push(r.url());
+    if (/auth\/v1\/logout/.test(r.url())) odjave.push(r.headers().authorization);
+  });
+  let prvi = true;
+  await page.route(/rest\/v1\/rpc\/moj_profil/, async (r) => {
+    if (!prvi || r.request().headers().authorization === 'Bearer ' + tokTableta) return r.continue().catch(() => {});
+    prvi = false;
+    // dok profil člana putuje, vrati se veza i aplikacija sama osvježi podatke; zatim se profil izgubi
+    await page.evaluate(() => { BEZ_VEZE = Date.now(); window.dispatchEvent(new Event('online')); });
+    await new Promise((k) => setTimeout(k, 1500));
+    await r.abort('internetdisconnected').catch(() => {});
+  });
+  try {
+    await page.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click();
+    await page.locator('#sheet').getByRole('button', { name: /Marko Član/ }).click();
+    for (const z of '3691') await page.locator('#ts_tipke').getByRole('button', { name: z, exact: true }).click();
+    await expect(page.locator('#sheet .ts-gr')).toBeVisible({ timeout: 30_000 });   // prijava člana nije uspjela
+    await expect.poll(() => page.evaluate(() => !UCITAVA)).toBe(true);
+    const st = await page.evaluate(() => ({ uloga: JA.uloga, naStanici: naStanici(), kao: SES_KAO, smije: smijeBlagajnu() }));
+    expect(st).toEqual({ uloga: 'stanica', naStanici: false, kao: null, smije: false });
+    expect(clanova, 'ništa se ne učitava s prijavom člana prije nego što tablet prijeđe na njega').toEqual([]);
+    await expect.poll(() => odjave.filter((a) => a && a !== 'Bearer ' + tokTableta).length).toBeGreaterThan(0);   // nova prijava se odjavljuje
+  } finally {
+    await page.unroute(/rest\/v1\/rpc\/moj_profil/);
+  }
+});

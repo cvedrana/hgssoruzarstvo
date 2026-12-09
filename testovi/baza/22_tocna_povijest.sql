@@ -23,7 +23,7 @@ select public.prijavi_dogadaj('ZB-UZE-001', public.danas(), 'Plašt prerezan');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok((select status = 'AKTIVNO' from public.zaduzenja where oprema_id = 'ZB-UZE-001' and clan_id = t.id('clan@test.hr')),
   'ni tuđa prijava ne zatvara Anino zaduženje');
-select t.ok((select tekst like 'Prijava oštećenja (Marko Član): Plašt prerezan.%vrati ga u oružarstvo.' from public.obavijesti_red
+select t.ok((select tekst = 'Ne koristi ga i vrati ga u oružarstvo. Plašt prerezan (prijava: Marko Član).' from public.obavijesti_red
               where clan_id = t.id('clan@test.hr') and naslov = 'ZB-UZE-001 je u karanteni'), 'Ana dobiva obavijest da vrati uže');
 
 -- dok je komad kod člana, ne mijenja se status: ni rashod, ni pregled, ni ručno
@@ -43,13 +43,19 @@ select public.postavi_status('ZB-RAS-001', 'NA STANJU');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok((select status from public.oprema where id = 'ZB-RAS-001') = 'NA STANJU', 'zaprimljeni komad oružar vraća u uporabu');
 
--- provjera prije izdavanja zaključava komad i sadržaj kompleta do kraja radnje
-select public.provjeri_posudivost('ZB-KPL-001');
-\set komplet `psql -X -q -d :DBNAME -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-KPL-001' for update nowait" >/dev/null 2>&1 && echo 0 || echo 1`
-\set dio `psql -X -q -d :DBNAME -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-KAR-001' for update nowait" >/dev/null 2>&1 && echo 0 || echo 1`
-\set drugi `psql -X -q -d :DBNAME -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-UZE-003' for update nowait" >/dev/null 2>&1 && echo 0 || echo 1`
-select t.ok(:komplet = 1 and :dio = 1, 'komplet i njegov sadržaj zaključani su dok traje izdavanje');
-select t.ok(:drugi = 0, 'ostali komadi nisu zaključani');
+-- izdavanje zaključava komade i sadržaj kompleta do kraja radnje (svi odjednom, poredano), a zahtjev člana ne zaključava
+-- ništa, pa dva zahtjeva s istim komadima ne mogu zapeti jedan na drugome (pregled PR-a #70); druga veza na bazu provjerava
+\set drugi `psql -X -q -w -d :'DBNAME' -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-UZE-003' for no key update nowait" </dev/null >/dev/null 2>&1 && echo 0 || echo 1`
+select t.ok(:drugi = 0, 'druga veza na bazu radi i nezaključan komad može zaključati');
+select t.kao('clan2@test.hr');
+select public.zatrazi_vise(array['ZB-UZE-003'], public.danas() + 2, 'Vježba');
+reset role; select set_config('request.jwt.claims', '{}', true);
+\set zahtjev `psql -X -q -w -d :'DBNAME' -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-UZE-003' for no key update nowait" </dev/null >/dev/null 2>&1 && echo 0 || echo 1`
+select t.ok(:zahtjev = 0, 'zahtjev člana ne zaključava komad');
+select public.zakljucaj_opremu(array['ZB-KPL-001']);
+\set komplet `psql -X -q -w -d :'DBNAME' -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-KPL-001' for no key update nowait" </dev/null >/dev/null 2>&1 && echo 0 || echo 1`
+\set dio `psql -X -q -w -d :'DBNAME' -v ON_ERROR_STOP=1 -c "select 1 from public.oprema where id = 'ZB-KAR-001' for no key update nowait" </dev/null >/dev/null 2>&1 && echo 0 || echo 1`
+select t.ok(:komplet = 1 and :dio = 1, 'izdavanje zaključava komplet i njegov sadržaj');
 
 -- preslagivanje: svaki korak posebno, pa se oznake dvaju oružara ne brišu
 select t.kao('oruzar@test.hr');
@@ -66,3 +72,50 @@ reset role; select set_config('request.jwt.claims', '{}', true);
 -- poruka o isteklom servisu ima jednu točku na kraju (pregled PR-a #66)
 update public.oprema set servis_do = public.danas() - 1 where id = 'ZB-UZE-003';
 select t.ok((select public.zapreka(o, true) from public.oprema o where id = 'ZB-UZE-003') not like '%..', 'datum na kraju poruke nema dvije točke');
+
+-- povrat komada koji je u karanteni zbog prijave dok je bio vani: bilježi prijavu, a ne "ispravno", i ne poništava se
+select t.kao('oruzar@test.hr');
+select public.zaprimi_povrat(jsonb_build_array(jsonb_build_object('id',
+  (select id from public.zaduzenja where oprema_id = 'ZB-UZE-001' and status = 'AKTIVNO'), 'ispravno', true)));
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok((select stanje_povrat from public.zaduzenja where oprema_id = 'ZB-UZE-001' and status = 'VRACENO' order by id desc limit 1)
+  = 'PRIJAVLJEN DOGAĐAJ', 'povrat komada u karanteni bilježi prijavu oštećenja');
+select t.kao('oruzar@test.hr');
+select t.greska($$ select public.ponisti_povrat(array[(select id from public.zaduzenja where oprema_id = 'ZB-UZE-001' and status = 'VRACENO'
+  order by id desc limit 1)]) $$, 'zbog prijave oštećenja', 'takav se povrat ne poništava, uz jasnu poruku');
+reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- prijava dijela kompleta koji je zadužen javlja članu koji ima komplet
+select set_config('oruzarna.rpc', '1', true);
+update public.oprema set servis_do = null where id = 'ZB-UZE-003';
+select set_config('oruzarna.rpc', '', true);
+select t.kao('oruzar@test.hr');
+select public.zaduzi_vise(array['ZB-KPL-001'], t.id('clan@test.hr'), public.danas() + 7, 'Akcija');
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.kao('clan2@test.hr');
+select public.prijavi_dogadaj('ZB-KAR-001', public.danas(), 'Oštećenje: puknuta opruga.');
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok((select tekst = 'Ne koristi ga i vrati ga u oružarstvo. Oštećenje: puknuta opruga (prijava: Marko Član).' from public.obavijesti_red
+              where clan_id = t.id('clan@test.hr') and naslov = 'ZB-KAR-001 (u kompletu ZB-KPL-001) je u karanteni'),
+  'član koji ima komplet dobiva obavijest kad je prijavljen dio kompleta');
+
+-- prvo označavanje koraka preslagivanja zapisuje se jednom
+select set_config('oruzarna.rpc', '', true);
+delete from public.postavke where kljuc = 'preslagivanje_stanje';
+select coalesce(max(id), 0) as dnevnik_prije from public.dnevnik \gset
+select t.kao('oruzar@test.hr');
+select public.preslagivanje_korak(5, true);
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok((select count(*) from public.dnevnik where tablica = 'postavke' and redak = 'preslagivanje_stanje' and id > :dnevnik_prije) = 1,
+  'prvo označavanje koraka jedan je zapis u dnevniku');
+
+-- brisanje probnih podataka radi i kad je komplet sa sigurnosnom opremom u karanteni (pregled PR-a #70)
+select set_config('oruzarna.rpc', '1', true);
+update public.zaduzenja set status = 'VRACENO', vrat = public.danas() where status = 'AKTIVNO';
+update public.oprema set status = 'KARANTENA' where id = 'ZB-KPL-001';
+update public.postavke set vrijednost = 'true'::jsonb where kljuc = 'probni_podaci';
+select set_config('oruzarna.rpc', '', true);
+select t.kao('oruzar@test.hr');
+select public.obrisi_probne_podatke();
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok(not exists (select 1 from public.oprema), 'probni podaci brišu se i kad je komplet sa sigurnosnom opremom u karanteni');

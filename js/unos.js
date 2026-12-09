@@ -173,6 +173,8 @@ async function addItem(sljedeci){
 /* Uređivanje šalje samo polja koja je oružar promijenio (korak 34): obrazac je možda otvoren iz starijih podataka, a
    spremanje svih polja vratilo bi izmjene koje je u međuvremenu napravio drugi oružar. */
 let UREDI_POCETNO = null;
+// polja koja idu zajedno: mjesto i komplet određuju gdje je komad, a sigurnosna polja ovise o tome je li komad sigurnosna oprema
+const SKUPINE_OPREME = [["zona", "mjesto_id", "komplet"], ["psa", "norma", "dat_proiz", "prva_uporaba", "vijek"]];
 function urediForm(id){
   const i = byId(id); if(!i) return;
   list(`${glava(i.id, "Uredi opremu")}
@@ -180,13 +182,18 @@ function urediForm(id){
     <div class="acts">
       <button class="btn" onclick="spremiOpremu(${js(i.id)})">Spremi</button>
       <button class="btn alt" onclick="openItem(${js(i.id)})">Odustani</button></div></div>`);
-  UREDI_POCETNO = {id: i.id, p: procitajOpremu()};
+  const p = procitajOpremu();
+  // obrazac ne može prikazati npr. rashodovani komplet ili mjesto koje više ne postoji: što se vidi, to se i sprema
+  const drukcije = (p.komplet || null) !== (i.komplet || null) || (p.mjesto_id || null) !== (i.mjId || null) || p.zona !== i.zona;
+  UREDI_POCETNO = {id: i.id, p, uvijek: drukcije ? SKUPINE_OPREME[0] : []};
 }
 async function spremiOpremu(id){
   const p = procitajOpremu();
   if(!p.naziv){ greskaPolja(poljeOpreme("f_naziv"), "Upiši naziv opreme."); return; }
-  const poc = UREDI_POCETNO && UREDI_POCETNO.id === id ? UREDI_POCETNO.p : {};
-  const izmjene = Object.fromEntries(Object.entries(p).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(poc[k])));
+  const uredi = UREDI_POCETNO && UREDI_POCETNO.id === id ? UREDI_POCETNO : {p: {}, uvijek: []};
+  const izmjene = Object.fromEntries(Object.entries(p).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(uredi.p[k])));
+  for(const sk of SKUPINE_OPREME) if(sk.some(k => k in izmjene)) sk.forEach(k => { if(k in p) izmjene[k] = p[k]; });
+  uredi.uvijek.forEach(k => { if(k in p) izmjene[k] = p[k]; });
   if(!Object.keys(izmjene).length){ toast("Nema promjena.", "ok"); openItem(id); return; }
   if(await radnja(() => izmijeni("oprema", "id", id, izmjene), id + " je spremljen.", true)) openItem(id);
 }

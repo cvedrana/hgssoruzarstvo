@@ -7,12 +7,12 @@ function vClanovi(){
   return `<div class="card tbl">
     <div class="ch"><div><h2>Članovi</h2>
       <p class="sub">U aplikaciju ulazi samo onaj tko je na ovom popisu, i to adresom e-pošte koja je ovdje upisana. Dodir na člana otvara njegov karton.</p></div>
-      <button class="btn sm" onclick="clanForm()">Dodaj člana</button></div>
+      ${naStanici() ? "" : `<button class="btn sm" onclick="clanForm()">Dodaj člana</button>`}</div>
     <table><thead><tr><th>Ime</th><th>E-pošta</th><th>Uloga</th><th class="num">Zaduženo</th><th>Status</th><th></th></tr></thead><tbody>
     ${CL.map(c => `<tr class="click" onclick="clanKarton(${js(c.id)})"><td class="tname">${esc(c.ime)}</td><td>${esc(c.email)}</td>
       <td>${ULOGE[c.uloga] || "član"}${c.blagajna && c.uloga !== "procelnik" ? " · blagajna" : ""}</td><td class="num">${poC[c.id] || 0}</td>
       <td><span class="pill ${!c.aktivan ? "p-mute" : c.user_id ? "p-ok" : "p-info"}">${!c.aktivan ? "Isključen" : c.user_id ? "Aktivan" : "Još bez prijave"}</span></td>
-      <td style="text-align:right"><button class="btn sm alt" onclick="event.stopPropagation();clanForm(${js(c.id)})">Uredi</button></td></tr>`).join("")}
+      <td style="text-align:right">${naStanici() ? "" : `<button class="btn sm alt" onclick="event.stopPropagation();clanForm(${js(c.id)})">Uredi</button>`}</td></tr>`).join("")}
     </tbody></table>
   </div>
   <div class="card tbl">

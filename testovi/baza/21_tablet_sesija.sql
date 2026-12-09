@@ -41,3 +41,24 @@ select t.ok(not exists (select 1 from privatno.tablet_sesije where session_id = 
 select t.anonimno();
 select t.greska($$ select public.tablet_sesija() $$, 'permission denied', 'anonimni ne pita');
 reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- Pregled PR-ova #67 do #69: s prijave s tableta oružar ne mijenja račune, e-poštu, uloge ni prava (ni svoje)
+insert into privatno.tablet_sesije (session_id, clan_id) values ('20000000-0000-4000-8000-000000000009', t.id('oruzar@test.hr'));
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000001', 'role', 'authenticated',
+  'session_id', '20000000-0000-4000-8000-000000000009')::text, true);
+set local role authenticated;
+select t.greska($$ update public.clanovi set email = 'ivo-novi@test.hr' where email = 'oruzar@test.hr' $$, 'svom mobitelu', 'ni svoju e-poštu');
+select t.greska($$ update public.clanovi set user_id = null where email = 'oruzar@test.hr' $$, 'svom mobitelu', 'ni svoj račun');
+select t.greska($$ update public.clanovi set uloga = 'oruzar' where email = 'clan@test.hr' $$, 'svom mobitelu', 'ni tuđu ulogu');
+select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr' $$, 'svom mobitelu', 'ni oznaku početne lozinke');
+select t.greska($$ insert into public.clanovi (email, ime, uloga, aktivan) values ('novi@test.hr', 'Novi Član', 'clan', true) $$, 'svom mobitelu',
+  'ni ne dodaje članove');
+update public.clanovi set ime = 'Ivo Oružar' where email = 'oruzar@test.hr';
+select t.ok(true, 'ime se smije mijenjati');
+reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- PIN prestaje vrijediti samo kad prava rastu: degradacija admina u oružara ga ne briše
+insert into privatno.pinovi (clan_id, hash) values (t.id('clan2@test.hr'), extensions.crypt('9753', extensions.gen_salt('bf', 4)))
+on conflict (clan_id) do nothing;
+update public.clanovi set uloga = 'oruzar' where email = 'clan2@test.hr';
+select t.ok(exists (select 1 from privatno.pinovi where clan_id = t.id('clan2@test.hr')), 'degradacija admina u oružara ne briše PIN');
