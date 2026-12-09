@@ -73,6 +73,7 @@ function openItem(id){
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
     if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
+    if(i.status === "KARANTENA" && i.prijava && i.prijava.id) ostalo += `<button class="btn alt" onclick="odbaciPrijavuForm(${js(i.id)})">Odbaci prijavu</button>`;
     if((i.status === "KARANTENA" || i.status === "NA SERVISU") && !loan) ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
   }else{
     if(loan && moja(loan)) glavna = `<button class="btn vel" disabled>${loan.trajno ? "Trajno kod tebe" : "Kod tebe do " + fmt(loan.rok)}</button>`;
@@ -135,7 +136,7 @@ async function ucitajPovijest(id){
     // zaduženja se dohvaćaju za komad (korak 34): zajednički popis ima samo zadnjih 300, pa bi starija nestala iz povijesti
     [pregledi, dogadaji, posudbe] = await Promise.all([
       rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
-      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
+      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio,odbaceno&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
       rest("zaduzenja?select=od,vrat,clan_ime,svrha,trajno&oprema_id=eq." + encodeURIComponent(id) + "&od=not.is.null&order=od.desc,id.desc&limit=20")]);
   }catch(e){ return; }
   const i = byId(id), zig = el("zig_" + id);
@@ -144,7 +145,7 @@ async function ucitajPovijest(id){
   const r = [];
   (dogadaji || []).forEach(x => r.push(x.vrsta === "SERVIS"
     ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" · ")}
-    : {d: x.datum, k: "p-bad", t: "Događaj",
+    : {d: x.datum, k: x.odbaceno ? "p-warn" : "p-bad", t: x.odbaceno ? "Događaj, prijava odbačena" : "Događaj",
        s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
   (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
     t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
@@ -169,7 +170,7 @@ function prijaviDogadaj(id){
         Nakon prijave komad odmah ide u karantenu i ne može se zadužiti dok ga oružar ne pregleda.
         To je namjerno: bolje dan bez opreme nego dan s opremom kojoj se ne može vjerovati.</div>
       <div class="frm">
-        <div class="f"><label for="g_dat">Datum</label><input type="date" id="g_dat" value="${iso(0)}" max="${iso(0)}"></div>
+        <div class="f"><label for="g_dat">Datum</label><input type="date" id="g_dat" value="${iso(0)}" min="${iso(-30)}" max="${iso(0)}"></div>
         <div class="f"><label for="g_vrsta">Što se dogodilo</label><select id="g_vrsta">
           <option>Pad ili jak trzaj</option><option>Udar</option>
           <option>Dodir s kemikalijom</option><option>Oštar brid</option>
@@ -183,13 +184,16 @@ function prijaviDogadaj(id){
     </div>`);
 }
 function posaljiDogadaj(id){
-  const opis = val("g_opis");
+  const opis = val("g_opis"), dat = val("g_dat") || iso(0);
+  // baza isto odbija (korak 39): prijava iz budućnosti zaključala bi opremu, a starije od 30 dana zna samo oružar
+  if(dat > iso(0)){ greskaPolja("g_dat", "Datum ne može biti u budućnosti. Provjeri datum na uređaju."); return; }
+  if(dat < iso(-30)){ greskaPolja("g_dat", "Najviše 30 dana unatrag. Za stariji događaj javi se oružaru."); return; }
   if(!opis){ greskaPolja("g_opis", "Opiši što se dogodilo."); return; }
   // zaduženi komad ostaje zadužen dok ga oružar ne zaprimi (korak 34): član koji ga ima treba ga vratiti
   // i dio zaduženog kompleta: komplet je kod člana
   const i = byId(id), k = i && i.komplet ? i.komplet : "";
   const kod = S.vani[id] || (k && S.vani[k]), moj = aktivna().some(l => (l.opr === id || (k && l.opr === k)) && moja(l));
-  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
+  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: dat, p_opis: val("g_vrsta") + ": " + opis}),
     id + " je u karanteni. " + (moj ? "Ne koristi ga i vrati ga u oružarstvo." : kod ? "Oružar to vidi na Početnoj, a član koji ga ima vidi to u svojim zadužnicama." : "Oružar to vidi na Početnoj."));
 }
 /* Servis je obavljen: datum, rok sljedećeg servisa i napomena. Komad s servisa se vraća na mjesto. */
@@ -281,6 +285,30 @@ function vratiIzKarantene(id){
   potvrdi("Vrati u uporabu", (i ? i.naziv : id) + (i && i.prijava ? " je u karanteni zbog prijave " + prijavaTekst(i) + "." : " je u karanteni.")
     + " Vrati komad u uporabu samo ako si ga " + rod(JA, "provjerio") + " i ispravan je.",
     "Vrati u uporabu", () => setStatus(id, "NA STANJU"));
+}
+/* Neosnovana prijava (korak 39): oružar je odbacuje uz razlog. Prijava ostaje u povijesti komada, a komad koji je
+   u karanteni samo zbog nje vraća se u stanje prije prijave (zadužen ako je još kod člana), i sigurnosna oprema bez pregleda. */
+function odbaciPrijavuForm(id){
+  const i = byId(id); if(!i || !i.prijava) return;
+  list(`${glava(id, "Odbaci prijavu")}
+    <div class="sheet-b">
+      <div class="note w"><b>${esc(i.naziv)}.</b> Prijava ${esc(prijavaTekst(i))}.</div>
+      <p class="sub">Odbaci je samo kad je sigurno neosnovana, npr. zabuna ili prijava s tuđeg mobitela. Prijava ostaje u povijesti
+        komada, s razlogom i tvojim imenom. Ako je jedina, komad se vraća u stanje prije prijave${i.psa ? ", bez pregleda" : ""}.</p>
+      <div class="frm"><div class="f full"><label for="op_razlog">Zašto se prijava odbacuje</label>
+        <textarea id="op_razlog" rows="2" placeholder="Npr. uže nije bilo na toj vježbi"></textarea></div></div>
+      <div class="acts">
+        <button class="btn dgr" onclick="odbaciPrijavu(${js(id)})">Odbaci prijavu</button>
+        <button class="btn alt" onclick="openItem(${js(id)})">Odustani</button></div>
+    </div>`);
+}
+async function odbaciPrijavu(id){
+  const i = byId(id), razlog = val("op_razlog"); if(!i || !i.prijava) return;
+  if(!razlog){ greskaPolja("op_razlog", "Napiši zašto se prijava odbacuje."); return; }
+  let st = "";
+  if(await radnja(async () => { st = await rpc("odbaci_prijavu", {p_id: i.prijava.id, p_razlog: razlog}); }, null))
+    toast(i.naziv + ": prijava je odbačena. " + (st === "KARANTENA" ? "Komad ostaje u karanteni zbog druge prijave."
+      : "Stanje: " + (STATUS_NAZIV[st] || st || "").toLowerCase() + "."), "ok");
 }
 /* Komplet iz karantene: skupni pregled sigurnosne opreme u njemu, pa natrag na karticu kompleta. */
 function pregledajSadrzaj(kid){

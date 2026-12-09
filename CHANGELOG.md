@@ -1,5 +1,14 @@
 # Promjene
 
+## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
+
+- Prijava oštećenja bez zloupotrebe (korak 39):
+  - Datum prijave ne može biti u budućnosti ni stariji od 30 dana. Prijava iz budućnosti (npr. s mobitela s krivim datumom) dosad je sigurnosnu opremu mogla zauvijek zaključati u karanteni. Takva stara prijava više ne priječi pregled, a pri nadogradnji dobiva datum upisa.
+  - Član može prijaviti najviše 5 puta na sat. Oružar nema ograničenja.
+  - Oružar odbacuje neosnovanu prijavu s kartice komada, uz razlog. Prijava ostaje u povijesti („Odbačeno (ime): razlog“). Komad koji je bio u karanteni samo zbog nje vraća se u stanje prije prijave, zadužen ako je još kod člana.
+  - Na Pregledima se sve prijave jednog člana koje drže tri ili više komada u karanteni mogu odbaciti odjednom.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 
 - Testovi: 140 provjera pravila i prava u bazi, 26 testova u pregledniku i statičke provjere (sve kartice za svaku ulogu, cijeli put zadužnice, unos i uvoz, članovi, rad bez signala). GitHub Actions ih pokreće na svakom pull requestu, a stranica se objavljuje tek kad prođu.

@@ -22,6 +22,36 @@ function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); ren
 function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i) && uOruzarstvu(x.i)) PREG_SEL.add(x.i.id); }); render(); vratiFokus("#preg_upisi"); }
 function pregOdznaci(){ PREG_SEL.clear(); render(); vratiFokus("#preg_oznaci"); }
 /* S Početne i drugih kartica: Pregledi s filtrom (npr. samo hitno) i bez ičeg označenog. */
+/* Prijave jednog člana koje drže tri ili više komada u karanteni (korak 39): oružar ih može odbaciti odjednom,
+   npr. kad je netko s tuđim mobitelom ili PIN-om stavio opremu u karantenu. */
+function prijaveViseKomada(kar){
+  const po = {};
+  kar.forEach(i => { const p = i.prijava; if(p && p.id && p.clan) (po[p.clan] = po[p.clan] || []).push(i); });
+  return Object.values(po).filter(a => a.length >= 3);
+}
+function odbaciPrijaveForm(clan){
+  const a = quarantine().filter(i => i.prijava && i.prijava.clan === clan); if(!a.length) return;
+  const ime = a[0].prijava.prijavio || "član";
+  list(`${glava("Karantena", "Odbaci sve prijave: " + ime)}
+    <div class="sheet-b">
+      <p class="sub">${esc(brojRijec(a.length, "komad", "komada", "komada"))} u karanteni zbog prijava koje nose ime ${esc(ime)}. Sve se odbacuju odjednom,
+        s istim razlogom. Prijave ostaju u povijesti, a komadi se vraćaju u stanje prije prijave${a.some(i => i.psa) ? ", i sigurnosna oprema bez pregleda" : ""}.</p>
+      <div class="note">${a.map(i => `<b>${esc(i.id)}</b> ${esc(i.naziv)}: ${esc(i.prijava.opis)}`).join("<br>")}</div>
+      <div class="frm"><div class="f full"><label for="op_razlog">Zašto se prijave odbacuju</label>
+        <textarea id="op_razlog" rows="2" placeholder="Npr. prijave s tuđeg mobitela"></textarea></div></div>
+      <div class="acts">
+        <button class="btn dgr" onclick="odbaciPrijave(${js(clan)})">Odbaci ${esc(brojRijec(a.length, "prijavu", "prijave", "prijava"))}</button>
+        <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+async function odbaciPrijave(clan){
+  const a = quarantine().filter(i => i.prijava && i.prijava.clan === clan), razlog = val("op_razlog"); if(!a.length) return;
+  if(!razlog){ greskaPolja("op_razlog", "Napiši zašto se prijave odbacuju."); return; }
+  const od = a.map(i => i.prijava.upisano).filter(Boolean).sort()[0];
+  let n = 0;
+  if(await radnja(async () => { n = await rpc("odbaci_prijave_clana", {p_clan: clan, p_od: od, p_razlog: razlog}); }, null))
+    toast("Odbačeno: " + brojRijec(Number(n) || 0, "prijava", "prijave", "prijava") + ".", "ok");
+}
 function naPreglede(f){ PREG_FILT = f || "red"; PREG_SEL.clear(); go("pregledi"); }
 const PREG_PRAZNO = {
   red: ["Sve je pregledano", "Nijedan komad nije na redu u idućih " + PRAG.pregled_dana + " dana."],
@@ -41,7 +71,8 @@ function vPregledi(){
     <p class="sub">Komad u karanteni ne izdaje se dok ga ne pregledaš ili rashoduješ.${kar.some(i => i.psa) ? " Sigurnosna oprema vraća se u uporabu tek ispravnim pregledom obavljenim nakon prijave." : ""}</p>
     <table><thead><tr><th>Oznaka</th><th>Naziv</th><th>Prijava</th></tr></thead><tbody>
     ${kar.map(i => `<tr class="click" onclick="openItem(${js(i.id)})"><td class="mono">${esc(i.id)}</td><td><div class="tname">${esc(i.naziv)}</div></td>
-      <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table>
+    ${or ? prijaveViseKomada(kar).map(a => `<div class="acts"><button class="btn sm alt" onclick="odbaciPrijaveForm(${js(a[0].prijava.clan)})">Odbaci sve prijave: ${esc(a[0].prijava.prijavio || "član")} (${a.length})</button></div>`).join("") : ""}</div>` : ""}
   <div class="kpis">
     <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" data-filt="sve" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><span class="lab">Sigurnosna oprema</span><span class="val">${sve.length}</span><span class="foot">komada u uporabi</span></button>
     <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" data-filt="hitno" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><span class="lab">Hitno</span><span class="val">${bad}</span>
