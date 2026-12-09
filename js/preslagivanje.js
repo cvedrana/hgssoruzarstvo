@@ -194,11 +194,10 @@ async function prVelika(id){
   const img = el("fvel");
   if(img && img.dataset.id === String(id) && FOTO_V[id]) img.src = FOTO_V[id];
 }
+/* Baza mijenja samo taj korak (korak 34 plana), pa dva oružara ne brišu jedan drugome oznake. */
 async function prNapravljeno(n, da){
-  const st = Object.assign({}, POST.preslagivanje_stanje || {});
-  if(da) st[n] = {d: iso(0), tko: JA ? JA.ime : ""}; else delete st[n];
-  const ok = await radnja(() => rest("postavke", {method: "POST", body: {kljuc: "preslagivanje_stanje", vrijednost: st},
-    headers: {"Prefer": "resolution=merge-duplicates,return=minimal"}}), da ? "Korak " + n + " je napravljen." : "Korak " + n + " opet čeka.");
+  const ok = await radnja(() => rpc("preslagivanje_korak", {p_korak: Number(n), p_napravljeno: !!da}),
+    da ? "Korak " + n + " je napravljen." : "Korak " + n + " opet čeka.");
   if(!ok) render();
 }
 async function prPodijeli(){

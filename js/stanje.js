@@ -294,6 +294,8 @@ function gdjeJe(i){
   const k = (i.status === "NA STANJU" || i.status === "NA PREGLEDU") && kompletVani(i);
   if(k) return "u kompletu " + k.id + ", " + gdjeJe(k);
   if(i.status === "ZADUŽENO" && S.vani[i.id]) return "zaduženo, " + S.vani[i.id].clan;
+  // prijavljeno oštećenje dok je bio vani: karantena, a zaduženje ostaje dok ga oružar ne zaprimi
+  if(i.status === "KARANTENA" && S.vani[i.id]) return "u karanteni, još zaduženo: " + S.vani[i.id].clan;
   return i.status === "KARANTENA" ? "u karanteni" : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
 }
 /* Sigurnosna oprema. Pravila (koji pregled vrijedi i koliko dugo, rok uporabe) računa baza: razlog, datum sljedećeg

@@ -430,7 +430,7 @@ create or replace function public.pregled_vrijedi_do(p_datum date) returns date
 language sql immutable as $$ select (p_datum + interval '12 months')::date $$;
 -- Rok uporabe sigurnosne opreme: vijek u godinama od datuma proizvodnje. Tog dana komad više nije za uporabu.
 create or replace function public.rok_uporabe(o public.oprema) returns date
-language sql stable as $$
+language sql immutable as $$
   select case when o.psa and o.vijek > 0 and o.dat_proiz is not null then (o.dat_proiz + make_interval(years => o.vijek))::date end
 $$;
 
@@ -478,7 +478,7 @@ begin
     return case when p_poruka then format('%s nije za uporabu: %s.', o.id, lower(r)) else r end;
   end if;
   if o.servis_do is not null and o.servis_do < public.danas() then
-    return case when p_poruka then format('%s nije za uporabu: rok servisa istekao je %s.', o.id, to_char(o.servis_do, 'FMDD. FMMM. YYYY.'))
+    return case when p_poruka then format('%s nije za uporabu: rok servisa istekao je %s.', o.id, to_char(o.servis_do, 'FMDD. FMMM. YYYY'))
                 else 'Rok servisa je istekao' end;
   end if;
   for dio in select * from public.oprema where komplet = o.id and status <> 'RASHODOVANO' order by id loop
@@ -522,13 +522,15 @@ language sql stable set search_path = public as $$
                         and p.upisano >= coalesce(o.status_od, '-infinity'::timestamptz))
 $$;
 
--- Zajednička provjera prije zahtjeva, odobrenja i izdavanja: pravila su u zapreka().
+-- Zajednička provjera prije zahtjeva, odobrenja i izdavanja: pravila su u zapreka(). Komad i njegov sadržaj ostaju
+-- zaključani do kraja radnje, pa istodobna karantena (prijava, drugi oružar) ne može biti prepisana zaduženjem.
 create or replace function public.provjeri_posudivost(p_oprema text) returns public.oprema
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 declare o public.oprema; r text;
 begin
-  select * into o from public.oprema where id = p_oprema;
+  select * into o from public.oprema where id = p_oprema for update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
+  perform 1 from public.oprema where komplet = o.id for update;
   r := public.zapreka(o, true);
   if r is not null then raise exception '%', r; end if;
   return o;
@@ -666,6 +668,12 @@ begin
         raise exception 'Komplet % nije u uporabi. Komad iz njega izdvoji kad se komplet pregleda.', old.komplet;
       end if;
     end if;
+  end if;
+  -- komad u karanteni koji je još zadužen (prijava oštećenja dok je bio vani) ne mijenja status dok ga oružar ne zaprimi:
+  -- ni pregledom, ni rashodom, ni ručnom promjenom. Natrag u zaduženo smije (poništen povrat: komad je opet kod člana).
+  if tg_op = 'UPDATE' and old.status = 'KARANTENA' and new.status is distinct from old.status and new.status <> 'ZADUŽENO'
+     and exists (select 1 from public.zaduzenja where oprema_id = old.id and status = 'AKTIVNO') then
+    raise exception '% je još zadužen. Prvo ga zaprimi natrag, pa ga pregledaj.', old.id;
   end if;
   -- vrijeme ulaska u status; kretanje između karantene, servisa i pregleda ga ne pomiče, da se rok za pregled ne olabavi
   if tg_op = 'INSERT' then new.status_od := now();
@@ -1030,12 +1038,15 @@ begin
 end $$;
 
 -- Svaki član može prijaviti značajan događaj. Oprema odmah ide u karantenu.
+-- Prijava oštećenja: komad odmah ide u karantenu (ne koristi se dok ga oružar ne pregleda). Ako je zadužen, zaduženje
+-- ostaje otvoreno dok ga oružar stvarno ne zaprimi, pa se do tada zna kod koga je (korak 34 plana; prije se zatvaralo
+-- kao da ga je vratio onaj tko je prijavio). Ako je prijavio netko drugi, član koji ga ima dobiva obavijest da ga vrati.
 create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p_opis text)
 returns void language plpgsql security definer set search_path = public as $$
-declare o public.oprema;
+declare o public.oprema; z public.zaduzenja;
 begin
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
-  select * into o from public.oprema where id = p_oprema;
+  select * into o from public.oprema where id = p_oprema for update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if coalesce(trim(p_opis), '') = '' then raise exception 'Opiši što se dogodilo.'; end if;
   insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
@@ -1043,9 +1054,11 @@ begin
   if o.status <> 'RASHODOVANO' then
     perform set_config('oruzarna.rpc', '1', true);
     update public.oprema set status = 'KARANTENA' where id = o.id;
-    update public.zaduzenja set status = 'VRACENO', vrat = public.danas(),
-           zaprimio = public.moje_ime(), stanje_povrat = 'PRIJAVLJEN DOGAĐAJ'
-     where oprema_id = o.id and status = 'AKTIVNO';
+    for z in select * from public.zaduzenja where oprema_id = o.id and status = 'AKTIVNO' and clan_id is distinct from public.ja() loop
+      perform public.obavijest(z.clan_id, o.id || ' je u karanteni',
+        'Prijava oštećenja (' || public.moje_ime() || '): ' || left(trim(p_opis), 200) || '. Ne koristi ga i vrati ga u oružarstvo.',
+        'zaduznice', 'karantena-' || o.id, true);
+    end loop;
     update public.zaduzenja set status = 'ODBIJENO', odluceno = now(),
            razlog = 'Oprema je u karanteni.'
      where oprema_id = o.id and status = 'ZAHTJEV';
@@ -1299,6 +1312,21 @@ end $$;
 drop trigger if exists postavke_prije on public.postavke;
 create trigger postavke_prije before insert or update on public.postavke
   for each row execute function public.postavke_prije();
+
+-- Preslagivanje: oružar označava korak kao napravljen (ili opet čeka). Mijenja se samo taj korak, u jednom upitu, pa dva
+-- oružara ne brišu jedan drugome oznake (prije je aplikacija spremala cijeli popis kakav je imala na uređaju).
+create or replace function public.preslagivanje_korak(p_korak int, p_napravljeno boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if p_korak is null or p_korak < 1 or p_korak > 1000 or p_napravljeno is null then raise exception 'Korak nije ispravan.'; end if;
+  insert into public.postavke(kljuc, vrijednost) values ('preslagivanje_stanje', '{}'::jsonb) on conflict (kljuc) do nothing;
+  update public.postavke
+     set vrijednost = case when p_napravljeno
+           then coalesce(vrijednost, '{}'::jsonb) || jsonb_build_object(p_korak::text, jsonb_build_object('d', public.danas(), 'tko', public.moje_ime()))
+           else coalesce(vrijednost, '{}'::jsonb) - p_korak::text end
+   where kljuc = 'preslagivanje_stanje';
+end $$;
 
 -- Briše probne podatke. Radi samo dok je u postavkama uključena oznaka probni_podaci,
 -- a briše cijeli inventar (opremu, zadužnice, preglede, robu), ne samo probne retke.
@@ -2448,6 +2476,7 @@ grant execute on function
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
   public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
+  public.preslagivanje_korak(int, boolean),
   public.stanica_clanovi(), public.provjeri_pin(uuid, text), public.stanje()
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
@@ -2525,7 +2554,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261234'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261235'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

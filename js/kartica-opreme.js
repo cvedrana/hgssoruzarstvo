@@ -73,7 +73,7 @@ function openItem(id){
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
     if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
-    if(i.status === "KARANTENA" || i.status === "NA SERVISU") ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
+    if((i.status === "KARANTENA" || i.status === "NA SERVISU") && !loan) ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
   }else{
     if(loan && moja(loan)) glavna = `<button class="btn vel" disabled>${loan.trajno ? "Trajno kod tebe" : "Kod tebe do " + fmt(loan.rok)}</button>`;
     else if(mojZ) glavna = `<button class="btn vel" disabled>Čeka odobrenje</button>`;
@@ -130,11 +130,13 @@ function openItem(id){
 }
 /* Povijest se dohvaća tek kad se kartica otvori. */
 async function ucitajPovijest(id){
-  let pregledi = [], dogadaji = [];
+  let pregledi = [], dogadaji = [], posudbe = [];
   try{
-    [pregledi, dogadaji] = await Promise.all([
+    // zaduženja se dohvaćaju za komad (korak 34): zajednički popis ima samo zadnjih 300, pa bi starija nestala iz povijesti
+    [pregledi, dogadaji, posudbe] = await Promise.all([
       rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
-      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20")]);
+      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
+      rest("zaduzenja?select=od,vrat,clan_ime,svrha,trajno&oprema_id=eq." + encodeURIComponent(id) + "&od=not.is.null&order=od.desc,id.desc&limit=20")]);
   }catch(e){ return; }
   const i = byId(id), zig = el("zig_" + id);
   if(i && zig) zig.innerHTML = zigovi(i, pregledi || []);
@@ -147,8 +149,8 @@ async function ucitajPovijest(id){
   (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
     t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
-  if(jeOruzar() || true) S.loans.filter(l => l.opr === id && l.od).forEach(l => r.push({d: l.od, k: "p-info", t: l.trajno ? "Trajno zaduženje" : "Zaduženje",
-    s: l.clan + (l.vrat ? ", vraćeno " + fmt(l.vrat) : ", još vani") + (l.svrha ? " · " + l.svrha : "")}));
+  (posudbe || []).forEach(l => r.push({d: l.od, k: "p-info", t: l.trajno ? "Trajno zaduženje" : "Zaduženje",
+    s: l.clan_ime + (l.vrat ? ", vraćeno " + fmt(l.vrat) : ", još vani") + (l.svrha ? " · " + l.svrha : "")}));
   if(!r.length) return;
   r.sort((a, b) => String(b.d).localeCompare(String(a.d)));
   const prik = r.slice(0, 8);
@@ -183,8 +185,10 @@ function prijaviDogadaj(id){
 function posaljiDogadaj(id){
   const opis = val("g_opis");
   if(!opis){ greskaPolja("g_opis", "Opiši što se dogodilo."); return; }
+  // zaduženi komad ostaje zadužen dok ga oružar ne zaprimi (korak 34): član koji ga ima treba ga vratiti
+  const kod = S.vani[id], moj = aktivna().some(l => l.opr === id && moja(l));
   return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: val("g_dat") || iso(0), p_opis: val("g_vrsta") + ": " + opis}),
-    id + " je u karanteni. Oružar to vidi na Početnoj.");
+    id + " je u karanteni. " + (moj ? "Ne koristi ga i vrati ga u oružarstvo." : kod ? "Oružar to vidi na Početnoj, a član koji ga ima dobiva obavijest da ga vrati." : "Oružar to vidi na Početnoj."));
 }
 /* Servis je obavljen: datum, rok sljedećeg servisa i napomena. Komad s servisa se vraća na mjesto. */
 function servisForm(id){

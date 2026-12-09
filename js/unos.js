@@ -170,6 +170,9 @@ async function addItem(sljedeci){
     else go("oprema");
   }catch(e){ greska(e); }
 }
+/* Uređivanje šalje samo polja koja je oružar promijenio (korak 34): obrazac je možda otvoren iz starijih podataka, a
+   spremanje svih polja vratilo bi izmjene koje je u međuvremenu napravio drugi oružar. */
+let UREDI_POCETNO = null;
 function urediForm(id){
   const i = byId(id); if(!i) return;
   list(`${glava(i.id, "Uredi opremu")}
@@ -177,11 +180,15 @@ function urediForm(id){
     <div class="acts">
       <button class="btn" onclick="spremiOpremu(${js(i.id)})">Spremi</button>
       <button class="btn alt" onclick="openItem(${js(i.id)})">Odustani</button></div></div>`);
+  UREDI_POCETNO = {id: i.id, p: procitajOpremu()};
 }
 async function spremiOpremu(id){
   const p = procitajOpremu();
   if(!p.naziv){ greskaPolja(poljeOpreme("f_naziv"), "Upiši naziv opreme."); return; }
-  if(await radnja(() => izmijeni("oprema", "id", id, p), id + " je spremljen.", true)) openItem(id);
+  const poc = UREDI_POCETNO && UREDI_POCETNO.id === id ? UREDI_POCETNO.p : {};
+  const izmjene = Object.fromEntries(Object.entries(p).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(poc[k])));
+  if(!Object.keys(izmjene).length){ toast("Nema promjena.", "ok"); openItem(id); return; }
+  if(await radnja(() => izmijeni("oprema", "id", id, izmjene), id + " je spremljen.", true)) openItem(id);
 }
 
 /* ---------- uvoz i izvoz ---------- */
