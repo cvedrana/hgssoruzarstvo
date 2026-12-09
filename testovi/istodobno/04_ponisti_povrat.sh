@@ -14,7 +14,8 @@ select public.zaprimi_povrat((select jsonb_agg(jsonb_build_object('id', id, 'isp
 SQL
 Z1=$(sql "select id from public.zaduzenja where oprema_id = 'ZB-UZE-001' and status = 'VRACENO'")
 Z3=$(sql "select id from public.zaduzenja where oprema_id = 'ZB-UZE-003' and status = 'VRACENO'")
-pokreni ponisti "$(kao $ORUZAR) select set_config('test.uspori', '$Z3', false); select public.ponisti_povrat(array[$Z3, $Z1]);"; sleep 0.5
+# poništavanje je zaključalo komade i stoji u usporenom okidaču (pg_sleep) kad član pošalje zahtjev
+CEKAJ="wait_event = 'PgSleep'" pokreni ponisti "$(kao $ORUZAR) select set_config('test.uspori', '$Z3', false); select public.ponisti_povrat(array[$Z3, $Z1]);"
 pokreni zahtjev "$(kao $MARKO_AUTH) select public.zatrazi_vise(array['ZB-UZE-001', 'ZB-UZE-003'], current_date + 2, 'Vježba');"
 wait
 bez_zastoja "poništavanje povrata i zahtjev"
