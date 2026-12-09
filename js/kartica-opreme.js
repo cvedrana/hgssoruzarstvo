@@ -165,6 +165,8 @@ async function ucitajPovijest(id){
 /* ---------- radnje nad opremom ---------- */
 function prijaviDogadaj(id){
   const i = byId(id); if(!i) return;
+  // na tabletu prvo „Tko si?“, pa obrazac (korak 46): inače bi se upisano izgubilo pri prijavi PIN-om
+  if(prvoTkoSi(() => prijaviDogadaj(id), "Odaberi sebe i upiši svoj PIN, pa prijavi oštećenje.")) return;
   list(`${glava(id, "Prijava događaja")}
     <div class="sheet-b">
       <div class="note d"><b>${esc(i.naziv)}.</b>
@@ -185,7 +187,7 @@ function prijaviDogadaj(id){
     </div>`);
 }
 function posaljiDogadaj(id){
-  const opis = val("g_opis"), dat = val("g_dat") || iso(0);
+  const opis = val("g_opis"), dat = val("g_dat") || iso(0), vrsta = val("g_vrsta");
   // baza isto odbija (korak 39): prijava iz budućnosti zaključala bi opremu, a starije od 30 dana zna samo oružar
   if(dat > iso(0)){ greskaPolja("g_dat", "Datum ne može biti u budućnosti. Provjeri datum na uređaju."); return; }
   if(dat < iso(-30)){ greskaPolja("g_dat", "Najviše 30 dana unatrag. Za stariji događaj javi se oružaru."); return; }
@@ -194,7 +196,7 @@ function posaljiDogadaj(id){
   // i dio zaduženog kompleta: komplet je kod člana
   const i = byId(id), k = i && i.komplet ? i.komplet : "";
   const kod = S.vani[id] || (k && S.vani[k]), moj = aktivna().some(l => (l.opr === id || (k && l.opr === k)) && moja(l));
-  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: dat, p_opis: val("g_vrsta") + ": " + opis}),
+  return radnja(() => rpc("prijavi_dogadaj", {p_oprema: id, p_datum: dat, p_opis: vrsta + ": " + opis}),
     id + " je u karanteni. " + (moj ? "Ne koristi ga i vrati ga u oružarstvo." : kod ? "Oružar to vidi na Početnoj, a član koji ga ima vidi to u svojim zadužnicama." : "Oružar to vidi na Početnoj."));
 }
 /* Servis je obavljen: datum, rok sljedećeg servisa i napomena. Komad s servisa se vraća na mjesto. */

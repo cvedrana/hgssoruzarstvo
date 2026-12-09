@@ -71,6 +71,29 @@ test('tablet položeno: sve PIN tipke i „Vani“ stanu bez pomicanja, a usprav
   await ctx2.close();
 });
 
+// Korak 46: na tabletu „Prijavi oštećenje“ prvo pita „Tko si?“, a nakon PIN-a otvara obrazac kao član (upisano se ne gubi).
+test('tablet: prijava oštećenja prvo pita Tko si?, a nakon PIN-a otvara obrazac i šalje ga kao člana', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  await page.evaluate(() => openItem('ZB-RAS-001'));
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'Prijavi oštećenje' }).click();
+  await expect(sheet).toContainText('Tko si?');
+  await expect(sheet).toContainText('pa prijavi oštećenje');
+  await sheet.getByRole('button', { name: /Ana Članica/ }).click();
+  await upisiPin(page, '2468');
+  await expect(sheet).toContainText('Prijava događaja');
+  await sheet.locator('#g_opis').fill('Ne pali se ni s novim baterijama.');
+  await sheet.getByRole('button', { name: 'Prijavi i stavi u karantenu' }).click();
+  await expect(poruka(page)).toContainText('je u karanteni');
+  expect(sql(`select status from public.oprema where id = 'ZB-RAS-001'`)).toBe('KARANTENA');
+  expect(sql(`select prijavio from public.dogadaji where oprema_id = 'ZB-RAS-001' order by id desc limit 1`)).toBe('Ana Članica');
+  await page.evaluate(() => zavrsiNaStanici());
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001';
+    delete from public.dogadaji where oprema_id = 'ZB-RAS-001'`);
+  expect(greske).toEqual([]);
+});
+
 test('tablet: Tko si? i PIN, oružar radi sa svojim pravima i u dnevniku je on, a Gotovo vraća tablet', async ({ page }) => {
   const greske = pratiGreske(page);
   await prijavi(page, 'stanica@test.hr');

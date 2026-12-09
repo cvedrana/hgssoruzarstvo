@@ -10,6 +10,15 @@ const STANICA_NAJDULJE = (window.CEKANJE && window.CEKANJE.stanicaNajdulje) || 3
 const jeStanica = () => !!JA && JA.uloga === "stanica";   // tablet, bez člana
 const naStanici = () => !!NA_STANICI.stanica;              // član radi na tabletu
 let TS = {id: "", ime: "", pin: "", greska: ""}, TS_TECE = false;
+/* Obrazac koji se na tabletu otvara tek kad se član prijavi PIN-om (korak 46): upisano se inače gubilo, jer „Tko si?“
+   kod slanja zamijeni obrazac, a nakon PIN-a se otvara Početna. Vrijedi dvije minute. */
+let CEKA_OBRAZAC = null;
+function prvoTkoSi(otvori, uvod){
+  if(!jeStanica()) return false;
+  CEKA_OBRAZAC = {otvori, kad: Date.now()};
+  tkoSi(uvod);
+  return true;
+}
 
 /* Na tabletu donja traka i okrugli gumb za skeniranje, kao na mobitelu. Uspravno je prikaz širok 720 px, kao velik
    mobitel. Položeno se ne smanjuje: na 1138 × 712 ostalo bi samo 451 px visine, pa PIN tipke 7 do 0, „Vani“ i karta ne
@@ -92,7 +101,9 @@ async function pocniNaStanici(s){
   try{ await ucitaj(); }catch(e){ greska(e); }
   render();
   toast(JA.ime + " radi na tabletu. Kad završiš, dodirni Gotovo.", "ok", 5000);
-  if(kos.length) otvoriZaduznicu();
+  const ceka = CEKA_OBRAZAC; CEKA_OBRAZAC = null;
+  if(ceka && Date.now() - ceka.kad < 120000) ceka.otvori();
+  else if(kos.length) otvoriZaduznicu();
 }
 async function profilClana(kao){
   const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/rest/v1/rpc/moj_profil", {method: "POST",
@@ -103,6 +114,7 @@ async function profilClana(kao){
 }
 /* Kraj rada člana: njegova prijava na tabletu se odjavljuje, a tablet se vraća na pregled stanja. */
 async function zavrsiNaStanici(poruka){
+  CEKA_OBRAZAC = null;
   if(!naStanici()) return;
   const kao = SES_KAO; SES_KAO = null;
   if(kao) authPoziv("logout?scope=local", {}, kao.access_token).catch(() => {});
