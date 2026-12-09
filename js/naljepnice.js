@@ -3,6 +3,9 @@
 
 /* ---------- naljepnice ---------- */
 const qrSadrzaj = id => ADRESA + "#o=" + id;
+/* Adresa na github.io je privremena (korak 31 plana): prije većeg ispisa bolja je vlastita domena. Stare naljepnice i tada
+   rade, jer GitHub Pages s github.io preusmjerava na vlastitu domenu. */
+const privremenaAdresa = (host = location.hostname) => /\.github\.io$/i.test(host);
 const qrMjesta = k => ADRESA + "#m=" + encodeURIComponent(k);
 let labSel = null, labMod = "oprema";
 function labList(){
@@ -33,6 +36,8 @@ function vNaljepnice(){
     <h2>Naljepnice</h2>
     <p class="sub">QR vodi ravno na karticu opreme ili na popis onoga što živi na polici, i kad se skenira običnom kamerom mobitela.
       List je 3 stupca × 7 redaka, 63,5 × 38,1 mm (Avery L7160 i slični).</p>
+    <p class="sub">Adresa u QR kodu: <b>${esc(ADRESA.replace(/^https?:\/\//, ""))}</b>.${privremenaAdresa() ? ` To je privremena adresa: prije većeg ispisa
+      dobro je prijeći na vlastitu domenu. Već ispisane naljepnice i tada rade, jer GitHub preusmjerava na novu adresu.` : ""}</p>
     <div class="bar">
       <div class="seg" role="group" aria-label="Vrsta naljepnica">
         <button class="${mjesta ? "" : "on"}" onclick="labMod='oprema';labSel=null;render()">Oprema</button>

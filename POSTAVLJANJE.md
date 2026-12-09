@@ -106,6 +106,18 @@ Novi član uvijek dobiva račun za prijavu, i bez lozinke, pa se može prijaviti
 
 Član obavijesti uključuje u izborniku Više, Obavijesti na mobitel. Na iPhoneu aplikaciju prvo treba dodati na početni zaslon (Dijeli, Dodaj na početni zaslon) i otvoriti je odande.
 
+## 11. Vlastita domena
+
+Adresa aplikacije je i u QR kodu na naljepnicama, pa je dobro prijeći na vlastitu domenu (npr. `zaduzi.se` ili `zaduzi.hr`) prije većeg ispisa. Kartica Naljepnice pokazuje adresu koja ide u QR. Već ispisane naljepnice i nakon prelaska rade: GitHub Pages s adrese `cvedrana.github.io/hgssoruzarstvo/` preusmjerava na vlastitu domenu, dok god je repozitorij objavljen na GitHub Pagesu.
+
+1. Kupi domenu kod registrara koji prodaje tu vrstu domene (`.se` ili `.hr`).
+2. U DNS-u domene, kod registrara, upiši zapise za GitHub Pages:
+   - za glavnu adresu (npr. `zaduzi.se`) četiri A zapisa: `185.199.108.153`, `185.199.109.153`, `185.199.110.153` i `185.199.111.153`, a po želji i AAAA zapise `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153` i `2606:50c0:8003::153`;
+   - za `www` (npr. `www.zaduzi.se`) CNAME na `cvedrana.github.io`.
+3. Na GitHubu, pod **Settings, Pages, Custom domain**, upiši domenu i spremi. Kad provjera DNS-a prođe, uključi **Enforce HTTPS**. Stranicu objavljuju GitHub Actions, pa datoteka `CNAME` u repozitoriju nije potrebna.
+4. U Supabaseu, pod **Authentication, URL Configuration**, postavi **Site URL** na novu adresu i dodaj je u **Redirect URLs**. Staru adresu ostavi dok svi ne prijeđu.
+5. Članovi se na novoj adresi jednom ponovno prijave. Obavijesti treba ponovno uključiti, a prečac na početnom zaslonu ponovno dodati, jer ih preglednik veže uz adresu.
+
 ## Na što paziti
 
 - **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
