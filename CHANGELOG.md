@@ -16,6 +16,7 @@
   - „Komplet je potpun“ bilježi se kao provjera kompleta. Torbi koja je i sama sigurnosna oprema (npr. torba s užetom) više ne produljuje godišnji pregled, pa s isteklim pregledom i dalje ne izlazi.
   - Kartica kompleta i spremnost Zone 0 pokazuju zadnju provjeru kompleta (potvrdu ili ispravan pregled). U povijesti piše „Provjera kompleta: potpun“.
   - Dosadašnje potvrde kompleta pri nadogradnji postaju provjere kompleta. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Otvaranje bez čekanja mreže (korak 42): instalirana aplikacija na slabom signalu više ne ostaje prazna. Stranica čeka mrežu najviše 3 sekunde, a onda se otvara iz spremljene verzije. `config.js`, fontovi i manifest dolaze iz spremnika te verzije, kao i ostale datoteke. Kad mreža radi, i dalje stiže svježa stranica, pa i nova verzija nakon objave.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

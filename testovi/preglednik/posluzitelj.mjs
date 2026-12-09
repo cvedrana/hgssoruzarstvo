@@ -62,6 +62,7 @@ const tijelo = (req) => new Promise((ok) => { const d = []; req.on('data', (c) =
 
 const SLIKE = new Map();
 let ZASTOJ = null;   // { put, bajtova }: postavlja ga test preko POST /test/zastoj
+let VISI = new Set();   // statične datoteke na koje poslužitelj ne odgovara (mreža koja zapne): POST /test/visi
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAFfgJ/y8SZ2gAAAABJRU5ErkJggg==', 'base64');
 const VRSTE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -173,6 +174,7 @@ async function rest(req, res, put, url) {
 }
 
 async function datoteka(res, put) {
+  if (VISI.has(put)) return;   // zapela mreža: odgovor nikad ne stiže
   if (put === '/config.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript' });
     return res.end(`window.ORUZARNA = { SUPABASE_URL: location.origin, SUPABASE_KEY: "testni-javni-kljuc-za-lokalne-testove", VAPID_JAVNI: "" };`);
@@ -207,6 +209,7 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/functions/v1/')) return json(res, 200, {});
     if (url.pathname === '/test/zastoj' && req.method === 'POST') { ZASTOJ = JSON.parse((await tijelo(req)).toString()); return json(res, 200, {}); }
+    if (url.pathname === '/test/visi' && req.method === 'POST') { VISI = new Set(JSON.parse((await tijelo(req)).toString()).putovi || []); return json(res, 200, {}); }
     return await datoteka(res, url.pathname);
   } catch (e) {
     console.error(e);

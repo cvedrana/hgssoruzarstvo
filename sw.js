@@ -23,17 +23,29 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// Stranica: s mreže, ali ne dulje od 3 s. Kad mreža zapne (jedna crtica signala na terenu), aplikacija se otvara iz
+// spremnika ove verzije, kao i bez mreže; kad mreža radi, stiže svježa stranica, pa i nova verzija nakon objave.
+const ROK_MREZE = 3000;
+function mrezaIliSpremnik(r){
+  return new Promise(gotovo => {
+    let poslano = false;
+    const posalji = x => { if(x && !poslano){ poslano = true; gotovo(x); } };
+    // istekao rok: spremljena stranica, ako je ima (inače se dalje čeka mreža)
+    const sat = setTimeout(() => caches.match("./").then(posalji), ROK_MREZE);
+    fetch(r).then(odg => { clearTimeout(sat); posalji(odg); })
+      .catch(() => { clearTimeout(sat); caches.match("./").then(x => posalji(x || Response.error())); });
+  });
+}
+
 // Samo GET na vlastitu adresu; Supabase (podaci, prijava, fotografije) uvijek ide izravno na mrežu.
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if(VERZIJA === "dev" || r.method !== "GET" || u.origin !== self.location.origin) return;
-  if(r.mode === "navigate"){
-    e.respondWith(fetch(r).catch(() => caches.match("./")));
-    return;
-  }
-  // datoteke s oznakom verzije (?v=) se ne mijenjaju: iz spremnika. Ostalo: prvo mreža, spremnik kad nje nema.
-  if(u.searchParams.has("v")) e.respondWith(caches.match(r).then(x => x || fetch(r)));
-  else e.respondWith(fetch(r).catch(() => caches.match(r, {ignoreSearch: true})));
+  if(r.mode === "navigate"){ e.respondWith(mrezaIliSpremnik(r)); return; }
+  // Ostalo iz spremnika ove verzije, a što u njemu nema, s mreže. Datoteke bez oznake verzije (config.js, fonts.css,
+  // manifest) mijenjaju se samo objavom, a objava donosi novi service worker s novim spremnikom; da idu prvo na mrežu,
+  // stranica bi na slabom signalu opet čekala.
+  e.respondWith(caches.match(r, {ignoreSearch: !u.searchParams.has("v")}).then(x => x || fetch(r)));
 });
 
 self.addEventListener("push", e => {
