@@ -27,13 +27,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp
 const js = s => esc(JSON.stringify(String(s == null ? "" : s)));
 const isoLok = x => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
 function iso(off){ osvjeziDan(); const x = new Date(TODAY); x.setDate(x.getDate() + off); return isoLok(x); }
-function addM(isoD, m){
-  if(!isoD) return null;
-  const x = d(isoD), uk = x.getMonth() + m, g = x.getFullYear() + Math.floor(uk / 12), mj = ((uk % 12) + 12) % 12;
-  const pr = (g % 4 === 0 && (g % 100 !== 0 || g % 400 === 0));
-  const uMj = [31, pr ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mj];
-  return isoLok(new Date(g, mj, Math.min(x.getDate(), uMj)));
-}
 const el = id => document.getElementById(id);
 const val = id => { const e = el(id); return e ? String(e.value).trim() : ""; };
 
@@ -56,7 +49,7 @@ function izOdgovora(t){
           expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261232;
+const SHEMA_TREBA = 20261233;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIz(s){

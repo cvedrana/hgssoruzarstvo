@@ -422,21 +422,80 @@ begin
   return;
 end $$;
 
+-- ---------- pravila za sigurnosnu opremu i posudbu (korak 33 plana) ----------
+-- Pravila su samo ovdje. Pogled oprema_stanje daje aplikaciji datum sljedećeg pregleda, rok uporabe, razlog zbog kojeg
+-- sigurnosna oprema nije za uporabu i razlog zbog kojeg se komad ne može posuditi; aplikacija ih samo prikazuje.
+-- Pregled vrijedi 12 mjeseci: do tog dana uključivo.
+create or replace function public.pregled_vrijedi_do(p_datum date) returns date
+language sql immutable as $$ select (p_datum + interval '12 months')::date $$;
+-- Rok uporabe sigurnosne opreme: vijek u godinama od datuma proizvodnje. Tog dana komad više nije za uporabu.
+create or replace function public.rok_uporabe(o public.oprema) returns date
+language sql stable as $$
+  select case when o.psa and o.vijek > 0 and o.dat_proiz is not null then (o.dat_proiz + make_interval(years => o.vijek))::date end
+$$;
+
 -- Razlog zbog kojeg sigurnosna oprema (stupac psa) nije za uporabu, ili null ako je u redu.
+-- Ova i sljedeća funkcija rade s pravima onoga tko ih zove (pogled oprema_stanje, security_invoker), pa ne vide
+-- ništa što on ne smije vidjeti; provjeri_posudivost ih zove s pravima vlasnika baze.
 create or replace function public.psa_razlog(o public.oprema) returns text
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security invoker set search_path = public as $$
 declare zp date;
 begin
   if not o.psa then return null; end if;
   if o.vijek > 0 and o.dat_proiz is null then return 'Nema datuma proizvodnje'; end if;
-  if o.vijek > 0 and (o.dat_proiz + make_interval(years => o.vijek))::date <= public.danas() then
-    return 'Istekao rok uporabe';
-  end if;
+  if public.rok_uporabe(o) <= public.danas() then return 'Istekao rok uporabe'; end if;
   -- vrijedi samo pregled s ispravnim nalazom; "za servis" i "za rashod" nisu potvrda ispravnosti
   select max(datum) into zp from public.pregledi
    where oprema_id = o.id and nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM');
   if zp is null then return 'Nema pregleda'; end if;
-  if (zp + interval '12 months')::date < public.danas() then return 'Pregled istekao'; end if;
+  if public.pregled_vrijedi_do(zp) < public.danas() then return 'Pregled istekao'; end if;
+  return null;
+end $$;
+
+-- Zašto se komad trenutno ne može tražiti ni izdati, ili null ako može. Isto pravilo za aplikaciju (kratki razlog u
+-- pogledu oprema_stanje) i za provjeru prije zahtjeva, odobrenja i izdavanja (p_poruka: cijela rečenica za grešku).
+create or replace function public.zapreka(o public.oprema, p_poruka boolean default false) returns text
+language plpgsql stable security invoker set search_path = public as $$
+declare z public.zone; r text; dio public.oprema;
+begin
+  if o.komplet is not null then
+    return case when p_poruka then format('%s je dio kompleta %s. Zadužuje se cijeli komplet.', o.id, o.komplet)
+                else 'Dio kompleta ' || o.komplet end;
+  end if;
+  select * into z from public.zone where id = o.zona;
+  if found and not z.posudiva then
+    return case when p_poruka then format('Zona %s (%s): oprema za akciju se ne posuđuje. Ni za vježbu, ni za vikend.', z.id, z.naziv)
+                else 'Zona ' || z.id || ' se ne posuđuje' end;
+  end if;
+  if o.status <> 'NA STANJU' then
+    return case when p_poruka then format('%s trenutno nije dostupno (%s).', o.id, lower(o.status))
+                else case o.status when 'ZADUŽENO' then 'Zaduženo' when 'U AKCIJI' then 'U akciji' when 'NA SERVISU' then 'Na servisu'
+                                   when 'NA PREGLEDU' then 'Na pregledu' when 'KARANTENA' then 'Karantena' when 'RASHODOVANO' then 'Rashodovano'
+                                   else o.status end end;
+  end if;
+  r := public.psa_razlog(o);
+  if r is not null then
+    return case when p_poruka then format('%s nije za uporabu: %s.', o.id, lower(r)) else r end;
+  end if;
+  if o.servis_do is not null and o.servis_do < public.danas() then
+    return case when p_poruka then format('%s nije za uporabu: rok servisa istekao je %s.', o.id, to_char(o.servis_do, 'FMDD. FMMM. YYYY.'))
+                else 'Rok servisa je istekao' end;
+  end if;
+  for dio in select * from public.oprema where komplet = o.id and status <> 'RASHODOVANO' order by id loop
+    if dio.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then
+      return case when p_poruka then format('U kompletu %s je %s koji nije za uporabu (%s).', o.id, dio.id, lower(dio.status))
+                  else 'U kompletu je oprema koja nije za uporabu' end;
+    end if;
+    r := public.psa_razlog(dio);
+    if r is not null then
+      return case when p_poruka then format('U kompletu %s je %s koji nije za uporabu: %s.', o.id, dio.id, lower(r))
+                  else 'U kompletu je oprema koja nije za uporabu' end;
+    end if;
+    if dio.servis_do is not null and dio.servis_do < public.danas() then
+      return case when p_poruka then format('U kompletu %s je %s kojemu je istekao rok servisa.', o.id, dio.id)
+                  else 'U kompletu je oprema koja nije za uporabu' end;
+    end if;
+  end loop;
   return null;
 end $$;
 
@@ -463,40 +522,15 @@ language sql stable set search_path = public as $$
                         and p.upisano >= coalesce(o.status_od, '-infinity'::timestamptz))
 $$;
 
--- Zajednička provjera prije zahtjeva, odobrenja i izdavanja.
+-- Zajednička provjera prije zahtjeva, odobrenja i izdavanja: pravila su u zapreka().
 create or replace function public.provjeri_posudivost(p_oprema text) returns public.oprema
 language plpgsql stable security definer set search_path = public as $$
-declare o public.oprema; z public.zone; r text; dio public.oprema;
+declare o public.oprema; r text;
 begin
   select * into o from public.oprema where id = p_oprema;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
-  if o.komplet is not null then
-    raise exception '% je dio kompleta %. Zadužuje se cijeli komplet.', o.id, o.komplet;
-  end if;
-  select * into z from public.zone where id = o.zona;
-  if found and not z.posudiva then
-    raise exception 'Zona % (%): oprema za akciju se ne posuđuje. Ni za vježbu, ni za vikend.', z.id, z.naziv;
-  end if;
-  if o.status <> 'NA STANJU' then
-    raise exception '% trenutno nije dostupno (%).', o.id, lower(o.status);
-  end if;
-  r := public.psa_razlog(o);
-  if r is not null then raise exception '% nije za uporabu: %.', o.id, lower(r); end if;
-  if o.servis_do is not null and o.servis_do < public.danas() then
-    raise exception '% nije za uporabu: rok servisa istekao je %.', o.id, to_char(o.servis_do, 'FMDD. FMMM. YYYY.');
-  end if;
-  for dio in select * from public.oprema where komplet = o.id and status <> 'RASHODOVANO' loop
-    if dio.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then
-      raise exception 'U kompletu % je % koji nije za uporabu (%).', o.id, dio.id, lower(dio.status);
-    end if;
-    r := public.psa_razlog(dio);
-    if r is not null then
-      raise exception 'U kompletu % je % koji nije za uporabu: %.', o.id, dio.id, lower(r);
-    end if;
-    if dio.servis_do is not null and dio.servis_do < public.danas() then
-      raise exception 'U kompletu % je % kojemu je istekao rok servisa.', o.id, dio.id;
-    end if;
-  end loop;
+  r := public.zapreka(o, true);
+  if r is not null then raise exception '%', r; end if;
   return o;
 end $$;
 
@@ -717,6 +751,9 @@ end $$;
 drop view if exists public.oprema_stanje;
 create view public.oprema_stanje with (security_invoker = true) as
 select o.*, p.datum as zadnji_pregled, p.pregledao,
+       -- pravila iz baze (korak 33): aplikacija ih samo prikazuje
+       public.pregled_vrijedi_do(p.datum) as slj_pregled, public.rok_uporabe(o) as rok_rashoda,
+       public.psa_razlog(o) as psa_razlog, public.zapreka(o) as zapreka,
        case when o.status in ('KARANTENA', 'NA PREGLEDU') then public.pregled_od(o) end as pregled_od,
        case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.nepregledani_sadrzaj(o) end as nepregledano,
        d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko
@@ -2369,6 +2406,7 @@ grant execute on function
   public.odluci_zahtjev(bigint, boolean, text, date),
   public.upisi_pregled(text, date, text, text, text, date, int), public.upisi_preglede(text[], date, text, text, text),
   public.pregled_od(public.oprema), public.nepregledani_sadrzaj(public.oprema),
+  public.pregled_vrijedi_do(date), public.rok_uporabe(public.oprema), public.psa_razlog(public.oprema), public.zapreka(public.oprema, boolean),
   public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
@@ -2462,7 +2500,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261232'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261233'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
