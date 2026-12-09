@@ -10,6 +10,16 @@ const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON
 test.use({ serviceWorkers: 'block' });
 const REST = /\/rest\/v1\//;
 const spremljeno = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oruzarna_podaci_v1') || 'null'));
+// Odgovor na učitavanje stanja zadržava se dok ga test ne pusti: provjera onoga što je na zaslonu prije svježih podataka
+// tada ne ovisi o brzini računala (na sporom CI-ju svježi podaci mogu stići prije provjere).
+async function zadrziStanje(page) {
+  let otvoreno = false; const cekaju = [];
+  const pusti = () => { otvoreno = true; cekaju.splice(0).forEach((k) => k()); };
+  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { if (!otvoreno) await new Promise((k) => cekaju.push(k)); await r.continue().catch(() => {}); });
+  return { pusti, makni: () => { pusti(); return page.unroute(/\/rest\/v1\/rpc\/stanje/); } };
+}
+// svježi podaci su stigli i primijenjeni nakon trenutka t (vrijeme preglednika)
+const svjeziOd = (page, t) => expect.poll(() => page.evaluate((od) => PODACI_OD >= od && !UCITAVA, t), { timeout: 8000 }).toBe(true);
 
 test('sa spremljenim podacima aplikacija se otvara odmah, i dok se svježi podaci još učitavaju', async ({ page }) => {
   const greske = pratiGreske(page);
@@ -286,25 +296,28 @@ test('greška baze pri pokretanju sa spremljenim podacima: traka kaže da podaci
 
 test('poveznica s naljepnice: poznati komad otvara se odmah, a ona koja čeka ne prekriva list koji je član otvorio', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
-  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
-  await page.goto('about:blank');
-  await page.goto('/#o=ZB-UZE-001');
-  await expect(page.locator('#sheet')).toContainText('ZB-UZE-001', { timeout: 1200 });   // već je u spremljenim podacima
-  // nepoznata oznaka čeka svježe podatke; član je u međuvremenu otvorio drugi komad
+  const z = await zadrziStanje(page);
+  // komad dodan nakon što su podaci spremljeni na uređaju
   sql(`select set_config('oruzarna.rpc', '1', false); insert into public.oprema (id, kat, naziv, proizvodac, zona, mjesto_id, psa, dat_proiz, vijek, vrijednost, nabava)
        values ('ZB-RAS-778', 'RAS', 'Druga testna svjetiljka', 'Petzl', 'Z6', 'R-RAS', false, null, 0, 0, null)`);
   try {
     await page.goto('about:blank');
+    await page.goto('/#o=ZB-UZE-001');
+    await expect(page.locator('#sheet')).toContainText('ZB-UZE-001');   // svježi podaci su zadržani: kartica je iz spremljenih
+    // nepoznata oznaka čeka svježe podatke; član je u međuvremenu otvorio drugi komad
+    await page.goto('about:blank');
     await page.goto('/#o=ZB-RAS-778');
     await expect(poruka(page)).toContainText('Otvaram ZB-RAS-778');
     await page.evaluate(() => openItem('ZB-RAS-001'));
-    await expect.poll(() => page.evaluate(() => ZADNJE_UCITANO > Date.now() - 60000 && !UCITAVA), { timeout: 8000 }).toBe(true);   // svježi su stigli
+    const t0 = await page.evaluate(() => Date.now());
+    z.pusti();
+    await svjeziOd(page, t0);
     await expect(page.locator('#sheet')).toContainText('ZB-RAS-001');
     await expect(page.locator('#sheet')).not.toContainText('Druga testna svjetiljka');
     expect(await page.evaluate(() => localStorage.getItem('oruzarna_otvori_v1'))).toBeNull();   // ne ostaje za sljedeći put
     await expect(page.locator('.toast').filter({ hasText: 'nije otvorena' }).getByRole('button', { name: 'Otvori' })).toBeVisible();
   } finally {
-    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
+    await z.makni();
     sql(`select set_config('oruzarna.rpc', '1', false); delete from public.oprema where id = 'ZB-RAS-778'`);
   }
 });
@@ -320,14 +333,85 @@ test('ručno osvježavanje bez veze kaže da podaci nisu osvježeni', async ({ p
 test('komad otvoren s naljepnice iz spremljenih podataka osvježi se kad stignu svježi (pregled PR-a #60)', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA SERVISU' where id = 'ZB-RAS-001'`);
+  const z = await zadrziStanje(page);
   try {
-    await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
     await page.goto('about:blank');
     await page.goto('/#o=ZB-RAS-001');
-    await expect(page.locator('#sheet .pill').first()).toHaveText('Dostupno');          // odmah, iz spremljenih
+    await expect(page.locator('#sheet .pill').first()).toHaveText('Dostupno');          // iz spremljenih
+    z.pusti();
     await expect(page.locator('#sheet .pill').first()).toHaveText('Na servisu', { timeout: 8000 });   // svježe stanje
   } finally {
-    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
+    await z.makni();
     sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
+  }
+});
+
+// Nalazi neovisnog pregleda PR-a #63
+test('kartica sigurnosne opreme otvorena iz spremljenih podataka osvježi se kad stignu svježi (pregled PR-a #63)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA SERVISU' where id = 'ZB-UZE-001'`);
+  const z = await zadrziStanje(page);
+  try {
+    await page.goto('about:blank');
+    await page.goto('/#o=ZB-UZE-001');
+    await expect(page.locator('#sheet .sheet-h .code')).toHaveText('ZB-UZE-001 · sigurnosna oprema');
+    await expect(page.locator('#sheet .pill').first()).toHaveText('Dostupno');          // iz spremljenih
+    z.pusti();
+    await expect(page.locator('#sheet .pill').first()).toHaveText('Na servisu', { timeout: 8000 });   // svježe stanje
+  } finally {
+    await z.makni();
+    sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-UZE-001'`);
+  }
+});
+
+test('obrazac otvoren s kartice ne prepiše se kad stignu svježi podaci (pregled PR-a #63)', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  const z = await zadrziStanje(page);
+  try {
+    await page.goto('about:blank');
+    await page.goto('/#o=ZB-RAS-001');
+    await expect(page.locator('#sheet .sheet-h .code')).toHaveText('ZB-RAS-001');
+    await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
+    await page.locator('#g_opis').fill('Pukao remen, leća napukla');
+    const t0 = await page.evaluate(() => Date.now());
+    z.pusti();
+    await svjeziOd(page, t0);
+    await page.waitForTimeout(300);   // vrijeme da se kartica (pogrešno) otvori preko obrasca
+    await expect(page.locator('#g_opis')).toHaveValue('Pukao remen, leća napukla');
+  } finally {
+    await z.makni();
+  }
+});
+
+test('promjena količine dok traje učitavanje: na zaslonu ostaje spremljena količina (pregled PR-a #63)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => go('nabava'));
+  const kol = page.locator('#view tr').filter({ hasText: 'PO-RUKAVICE' }).locator('td.num').first();
+  await expect(kol).toContainText('40');
+  let procitano, pustiUcitavanje, pustiSpremanje, prvi = true;
+  const staroProcitano = new Promise((k) => { procitano = k; });
+  const ucitavanje = new Promise((k) => { pustiUcitavanje = k; }), spremanje = new Promise((k) => { pustiSpremanje = k; });
+  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => {
+    if (!prvi) return r.continue().catch(() => {});
+    prvi = false;
+    const odg = await r.fetch(); procitano();   // učitavanje pročita stanje prije promjene (40)
+    await ucitavanje;
+    await r.fulfill({ response: odg }).catch(() => {});
+  });
+  await page.route(/\/rest\/v1\/rpc\/potrosno_promjena/, async (r) => { await spremanje; await r.continue().catch(() => {}); });
+  try {
+    await page.evaluate(() => { window.ucitavanje = ucitaj(); });
+    await staroProcitano;
+    await page.locator('#view tr').filter({ hasText: 'PO-RUKAVICE' }).getByRole('button', { name: 'Jedan više' }).click();   // spremanje čeka
+    pustiUcitavanje();
+    await page.evaluate(() => window.ucitavanje);   // na zaslonu je učitavanje s 40
+    pustiSpremanje();
+    await expect.poll(() => sql(`select kol from public.potrosno where id = 'PO-RUKAVICE'`)).toBe('41');
+    await expect(kol).toContainText('41');
+    expect(await page.evaluate(() => S.cons.find((c) => c.id === 'PO-RUKAVICE').kol)).toBe(41);
+  } finally {
+    await page.unroute(/\/rest\/v1\/rpc\/potrosno_promjena/);
+    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
+    sql(`update public.potrosno set kol = 40 where id = 'PO-RUKAVICE'`);
   }
 });

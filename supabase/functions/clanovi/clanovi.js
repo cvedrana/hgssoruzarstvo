@@ -87,17 +87,17 @@ export async function obradi(zahtjev, okolina) {
     } catch (e) {
       throw porukaLozinke(e);
     }
-    // oznaka se briše samo kad je postavljena; jedan ponovni pokušaj ako baza zakaže
-    if (ja.mora_promijeniti_lozinku) {
-      const obrisi = () => poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
-      try { await obrisi(); } catch {
-        await new Promise((r) => setTimeout(r, okolina.pauza ?? 500));   // kratka pauza pa još jedan pokušaj
-        try { await obrisi(); } catch {
-          throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Za minutu postavi još jednu, drukčiju.', 502);
-        }
+    // Nakon svake promjene briše se oznaka početne lozinke i PIN za tablet: PIN je postavljen uz prijašnju lozinku,
+    // a nju je mogao znati i oružar koji je postavio početnu. Jedan ponovni pokušaj ako baza zakaže.
+    const obrisi = () => poziv('/rest/v1/rpc/lozinka_promijenjena', { method: 'POST', body: JSON.stringify({ p_clan: ja.id }) }, kaoServis);
+    let pin;
+    try { pin = await obrisi(); } catch {
+      await new Promise((r) => setTimeout(r, okolina.pauza ?? 500));   // kratka pauza pa još jedan pokušaj
+      try { pin = await obrisi(); } catch {
+        throw new Greska('Lozinka je promijenjena, ali to se nije zapisalo. Za minutu postavi još jednu, drukčiju.', 502);
       }
     }
-    return { id: ja.id };
+    return { id: ja.id, pin_obrisan: pin === true };
   }
 
   // Tablet u stanici (korak 30 plana): član odabere sebe i upiše PIN, a tablet dobije kratku prijavu toga člana.
@@ -123,11 +123,21 @@ export async function obradi(zahtjev, okolina) {
     }
     const s = await poziv('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'magiclink', token_hash: svojstva.hashed_token }) },
       { apikey: javni, 'Content-Type': 'application/json' });
-    if (!s || !s.access_token || !s.refresh_token || (s.user && s.user.id !== p.user_id)) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    // Prijava koja se ne izda (tuđi račun, bez oznake sesije ili se ne može zapisati) odmah se odjavljuje: bez zapisa
+    // je baza ne bi ugasila nakon 30 minuta, a tokeni se nikome ne daju, pa bi samo ostala visjeti.
+    const odbaci = async () => {
+      if (s && s.access_token) {
+        try { await poziv('/auth/v1/logout?scope=local', { method: 'POST' }, { apikey: javni, Authorization: 'Bearer ' + s.access_token }); } catch { /* istječe sama */ }
+      }
+      throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    };
+    if (!s || !s.access_token || !s.refresh_token || (s.user && s.user.id !== p.user_id)) await odbaci();
     // prijava s tableta ima rok (baza je briše nakon 30 minuta), pa se zapisuje; bez zapisa se ne izdaje
     const sid = sesijaIzZetona(s.access_token);
-    if (!sid) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
-    await poziv('/rest/v1/rpc/zapisi_tablet_sesiju', { method: 'POST', body: JSON.stringify({ p_sesija: sid, p_clan: clan }) }, kaoServis);
+    if (!sid) await odbaci();
+    try {
+      await poziv('/rest/v1/rpc/zapisi_tablet_sesiju', { method: 'POST', body: JSON.stringify({ p_sesija: sid, p_clan: clan }) }, kaoServis);
+    } catch { await odbaci(); }
     return { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at };
   }
 

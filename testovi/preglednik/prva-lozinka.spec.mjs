@@ -31,3 +31,20 @@ test('promjena lozinke u izborniku ima svoja polja i ne smeta obrascu za prvu lo
   await expect(page.locator('#n_loz1')).toHaveCount(0);
   await page.locator('#sheet').getByRole('button', { name: 'Odustani' }).click();
 });
+
+test('promjena vlastite lozinke briše PIN za tablet, a poruka kaže da ga treba postaviti ponovno (pregled PR-a #63)', async ({ page }) => {
+  sql(`insert into privatno.pinovi (clan_id, hash) select id, extensions.crypt('9753', extensions.gen_salt('bf', 4)) from public.clanovi where email = 'clan2@test.hr'`);
+  try {
+    await prijavi(page, 'clan2@test.hr');
+    await page.locator('#tabbar').getByRole('button', { name: /^Više/ }).click();
+    await page.locator('#sheet').getByRole('button', { name: 'Promijeni lozinku' }).click();
+    await page.locator('#m_loz1').fill('nova-lozinka-za-pin-1');
+    await page.locator('#m_loz2').fill('nova-lozinka-za-pin-1');
+    await page.locator('#sheet').getByRole('button', { name: 'Spremi lozinku' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'Stari PIN za tablet više ne vrijedi' })).toBeVisible();
+    expect(sql(`select count(*) from privatno.pinovi p join public.clanovi c on c.id = p.clan_id where c.email = 'clan2@test.hr'`)).toBe('0');
+  } finally {
+    sql(`delete from privatno.pinovi where clan_id = (select id from public.clanovi where email = 'clan2@test.hr');
+         select t.nova_lozinka((select id from auth.users where email = 'clan2@test.hr'), 'lozinka-za-testove')`);
+  }
+});
