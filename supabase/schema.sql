@@ -261,6 +261,9 @@ create table if not exists public.zaduzenja (
 -- Zadužnica povezuje više komada traženih ili izdanih zajedno.
 -- Trajno zaduženje (osobna oprema) nema rok povrata.
 alter table public.zaduzenja add column if not exists zaduznica uuid;
+-- član javlja da je opremu vratio (vidi „zadužnica kad oružar nije na stanici“); ovdje, jer ih čita i vani()
+alter table public.zaduzenja add column if not exists javljen_povrat timestamptz;
+alter table public.zaduzenja add column if not exists povrat_napomena text not null default '';
 alter table public.zaduzenja drop constraint if exists zaduzenja_svrha_duljina;   -- korak 43
 alter table public.zaduzenja add constraint zaduzenja_svrha_duljina check (length(svrha) <= 200) not valid;
 alter table public.zaduzenja add column if not exists trajno boolean not null default false;
@@ -1405,10 +1408,18 @@ begin
 end $$;
 
 -- Tko trenutno ima što. Vide svi aktivni članovi (ime i rok), ne i povijest.
+-- javljen: član je javio povrat, a oružar ga još nije zaprimio, pa ploča tableta ne piše „kasni“ (korak 47).
+-- Jednokratno: stara inačica bez tog stupca se briše, jer se vraćeni stupci ne mogu dodati zamjenom funkcije.
+do $$ begin
+  if to_regprocedure('public.vani()') is not null
+     and pg_get_function_result(to_regprocedure('public.vani()')) not like '%javljen%' then
+    drop function public.vani();
+  end if;
+end $$;
 create or replace function public.vani()
-returns table(oprema_id text, clan_ime text, rok date, trajno boolean)
+returns table(oprema_id text, clan_ime text, rok date, trajno boolean, javljen boolean)
 language sql stable security definer set search_path = public as
-$$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
+$$ select z.oprema_id, z.clan_ime, z.rok, z.trajno, z.javljen_povrat is not null
      from public.zaduzenja z
     where z.status = 'AKTIVNO' and public.prijavljen() $$;
 
@@ -2041,9 +2052,8 @@ create policy citanje on public.dnevnik for select to authenticated
   using (public.je_oruzar() and (tablica not in ('blagajna', 'blagajna_popisi', 'dezurstva') or public.smije_blagajnu()));
 
 -- ---------- zadužnica kad oružar nije na stanici ----------
--- Član javlja da je opremu vratio. Komad ostaje zadužen dok oružar ne zaprimi povrat i ne upiše stanje.
-alter table public.zaduzenja add column if not exists javljen_povrat timestamptz;
-alter table public.zaduzenja add column if not exists povrat_napomena text not null default '';
+-- Član javlja da je opremu vratio (stupci javljen_povrat i povrat_napomena, uz tablicu zaduzenja). Komad ostaje zadužen
+-- dok oružar ne zaprimi povrat i ne upiše stanje.
 
 -- Fotografije uz zadužnicu: što je član uzeo ili vratio. Slike su u privatnoj mapi Storagea "zaduznice",
 -- u mapi s id-om člana; ovdje je samo put do njih. Vide ih taj član i oružari.
@@ -2726,7 +2736,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261242'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261243'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

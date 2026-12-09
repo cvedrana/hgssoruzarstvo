@@ -24,6 +24,11 @@
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Tablet položeno (korak 45): prikaz se više ne smanjuje na 720 px, jer je tada ostajalo samo oko 450 px visine. PIN tipke 7 do 0, popis „Vani“, karta i kartica komada nisu stali na zaslon. Položeno je prikaz u punoj širini, s donjom trakom i gumbom za skeniranje kao na mobitelu, a spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno ostaje kao dosad.
 - Prijava oštećenja na tabletu (korak 46): „Prijavi oštećenje“ prvo pita „Tko si?“, a nakon PIN-a otvara obrazac kao taj član. Dosad se upisani opis gubio: „Tko si?“ je pri slanju zamijenio obrazac, a nakon PIN-a otvarala se Početna, pa komad nije išao u karantenu.
+- Ploča i odjava na tabletu (korak 47):
+  - „Vani“ je složen po članu: ime, broj komada i što kasni ili je javljeno kao vraćeno, a komadi se vide na dodir. Komad za koji je član javio povrat više ne piše „kasni“. Tekst za kašnjenje čitljiv je i u svijetlom izgledu.
+  - Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“; dodir ili „Nastavi“ rad produžuje.
+  - Račun tableta ne odjavljuje tko god prođe: „Odjava“ na tabletu se ne nudi, a „Odjavi tablet“ ima samo oružar ili admin nakon PIN-a.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

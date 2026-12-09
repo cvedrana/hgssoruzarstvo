@@ -551,7 +551,8 @@ function otvoriVise(){
       <button onclick="closeSheet();rucnoOsvjezi()"><span>Osvježi podatke</span></button>
       ${jeStanica() || naStanici() ? "" : `<button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>`}
       ${pravaOruzara() && POST.probni_podaci === true ? `<button onclick="obrisiProbne()"><span>Obriši probne podatke</span></button>` : ""}
-      <button onclick="closeSheet();odjava()"><span>${naStanici() ? "Gotovo, natrag na tablet" : "Odjava"}</span></button>
+      ${jeStanica() ? "" : `<button onclick="closeSheet();odjava()"><span>${naStanici() ? "Gotovo, natrag na tablet" : "Odjava"}</span></button>`}
+      ${naStanici() && jeOruzar() ? `<button onclick="closeSheet();odjaviTablet()"><span>Odjavi tablet</span><span class="sub">tablet se odjavljuje s računa stanice</span></button>` : ""}
     </div></div>`);
 }
 function pogledClana(){

@@ -216,7 +216,7 @@ function primijeniPodatke(d){
   S.items.forEach(i => { if(i.komplet && i.status !== "RASHODOVANO") (DJECA[i.komplet] = DJECA[i.komplet] || []).push(i); });
   S.loans = otvorena.concat(povijest || []).map(mapirajZad);
   S.vani = {};
-  (vani || []).forEach(v => { S.vani[v.oprema_id] = {clan: v.clan_ime, rok: v.rok, trajno: !!v.trajno}; });
+  (vani || []).forEach(v => { S.vani[v.oprema_id] = {clan: v.clan_ime, rok: v.rok, trajno: !!v.trajno, javljen: !!v.javljen}; });
   S.cons = pot.map(c => ({id: c.id, naziv: c.naziv, jed: c.jed, kol: c.kol, min: c.min_kol, zona: c.zona || "", mjesto: c.mjesto || ""}));
   S.rokovi = rok.map(r => ({id: r.id, naziv: r.naziv, vrsta: r.vrsta, kol: r.kol, rok: r.rok, zona: r.zona || "", opr: r.oprema_id || ""}));
   CL = d.cl || [];

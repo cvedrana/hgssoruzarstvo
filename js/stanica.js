@@ -112,6 +112,13 @@ async function profilClana(kao){
   if(!r.ok){ const g = new Error(porukaBaze(t, r.status)); g.status = r.status; throw g; }
   return t;
 }
+/* Tablet odjavljuje samo oružar ili admin, nakon PIN-a (korak 47): račun stanice inače bi mogao odjaviti tko god prođe,
+   a za ponovnu prijavu treba lozinka računa tableta. */
+function odjaviTablet(){
+  if(!naStanici() || !jeOruzar()) return;
+  potvrdi("Odjava tableta", "Tablet se odjavljuje s računa stanice. Za ponovnu prijavu treba lozinka računa tableta.", "Odjavi tablet",
+    async () => { await zavrsiNaStanici(); await odjavaSad(); }, true, true);
+}
 /* Kraj rada člana: njegova prijava na tabletu se odjavljuje, a tablet se vraća na pregled stanja. */
 async function zavrsiNaStanici(poruka){
   CEKA_OBRAZAC = null;
@@ -146,24 +153,49 @@ function stanicaSnima(){ if(naStanici()) NA_STANICI.zadnje = Math.max(NA_STANICI
 document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "visible" && naStanici() && NA_STANICI.zadnje > Date.now()) NA_STANICI.zadnje = Date.now();
 });
+/* Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“ (korak 47): član koji čita karticu ili
+   rukavicama piše opis inače bi bio odjavljen usred obrasca. Dodir bilo gdje, pa i na „Nastavi“, rad produžuje. */
+const STANICA_UPOZORI = Math.min(15000, STANICA_MIR / 6);
+function mirTraka(){
+  let t = el("mir_traka");
+  const ostalo = STANICA_MIR - (Date.now() - NA_STANICI.zadnje);
+  if(!naStanici() || RADNJA_TECE || ostalo > STANICA_UPOZORI || ostalo <= 0){ if(t) t.remove(); return; }
+  if(!t){
+    t = document.createElement("div"); t.id = "mir_traka"; t.className = "mir-traka"; t.setAttribute("role", "alert");
+    t.innerHTML = `<span></span><button type="button" class="btn sm" onclick="NA_STANICI.zadnje = Date.now(); mirTraka()">Nastavi</button>`;
+    document.body.appendChild(t);
+  }
+  t.firstChild.textContent = "Još si tu? Rad se završava za " + Math.ceil(ostalo / 1000) + " s.";
+}
 setInterval(() => {
-  if(!naStanici() || RADNJA_TECE) return;
+  if(!naStanici() || RADNJA_TECE){ mirTraka(); return; }
   if(Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");
   else if(Date.now() - NA_STANICI.od > STANICA_NAJDULJE) zavrsiNaStanici("Prijava na tabletu traje najviše 30 minuta. Za nastavak odaberi sebe ponovno.");
+  mirTraka();
 }, 1000);
 
 /* Početna tableta: tko si, spremnost i što je vani. */
 function vPlocaStanica(){
   const vani = Object.entries(S.vani).map(([id, v]) => Object.assign({id, i: byId(id)}, v)).filter(x => x.i)
     .sort((a, b) => (a.trajno - b.trajno) || String(a.rok || "9").localeCompare(String(b.rok || "9")));
-  const kasni = x => !x.trajno && x.rok && x.rok < iso(0);
+  // kasni samo ono što nije javljeno kao vraćeno (korak 47)
+  const kasni = x => !x.trajno && !x.javljen && x.rok && x.rok < iso(0);
+  // „Vani“ po članu (korak 47): ime, koliko komada i što kasni ili je javljeno, a komadi na dodir
+  const po = {};
+  vani.forEach(x => (po[x.clan] = po[x.clan] || []).push(x));
+  const grupe = Object.entries(po).map(([clan, a]) => ({clan, a, k: a.filter(kasni).length, j: a.filter(x => x.javljen).length}))
+    .sort((x, y) => (y.k - x.k) || x.clan.localeCompare(y.clan, "hr"));
+  const opisGrupe = g => [brojRijec(g.a.length, "komad", "komada", "komada"), g.k ? (g.k === g.a.length ? "kasni" : g.k + " kasni") : "",
+    g.j ? (g.j === g.a.length ? "povrat javljen" : g.j + " javljeno") : "", g.a.every(x => x.trajno) ? "trajno" : ""].filter(Boolean).join(" · ");
   return `<div class="hero"><div class="hm"><div class="k">Tablet u stanici</div><h2>${esc(danasTekst())}</h2>
       <p>Za zaduženje, povrat, pregled ili prijavu oštećenja odaberi sebe i upiši svoj PIN.</p></div>
       <div class="ha"><button class="btn" onclick="tkoSi()">Tko si?</button></div></div>
     <div class="stanica-st">${heroSpremnost()}
     <div class="card"><h2>Vani</h2>
-      ${vani.length ? `<div class="vani">${vani.map(x => `<button class="vani-r${kasni(x) ? " kasni" : ""}" onclick="openItem(${js(x.id)})">
-        <span class="tname">${esc(x.i.naziv)}</span><span class="tsub">${esc(x.clan)}${x.trajno ? " · trajno" : x.rok ? (kasni(x) ? " · kasni, rok " : " · rok ") + fmt(x.rok) : ""}</span></button>`).join("")}</div>`
+      ${vani.length ? `<div class="vani">${grupe.map(g => `<details class="vani-g${g.k ? " kasni" : ""}"><summary>
+        <span class="tname">${esc(g.clan)}</span><span class="tsub">${esc(opisGrupe(g))}</span></summary>
+        ${g.a.map(x => `<button class="vani-r${kasni(x) ? " kasni" : ""}" onclick="openItem(${js(x.id)})">
+        <span class="tname">${esc(x.i.naziv)}</span><span class="tsub">${x.trajno ? "trajno" : x.rok ? (x.javljen ? "povrat javljen, rok " : kasni(x) ? "kasni, rok " : "rok ") + fmt(x.rok) : ""}</span></button>`).join("")}</details>`).join("")}</div>`
         : `<p class="hint">Sva oprema je u stanici.</p>`}</div></div>`;
 }
 
