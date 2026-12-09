@@ -89,3 +89,24 @@ with x as (select public.stanje() s)
 select t.ok(jsonb_array_length(s->'oprema') > 0 and s->'otvorena' = '[]'::jsonb and s->'cl' = '[]'::jsonb and jsonb_typeof(s->'bl') = 'null',
   'tablet dobiva opće stanje, ali ne tuđa zaduženja, članove ni blagajnu') from x;
 reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- ograničenja i redoslijed (pregled PR-a #64): povijest, zahtjevi za robu i nabava zadnjih 300, popisi blagajne zadnjih 30
+insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok)
+select 'ZB-RAS-001', t.id('clan@test.hr'), 'Ana Članica', (array['VRACENO', 'ODBIJENO', 'OTKAZANO'])[1 + g % 3], public.danas() - g % 50
+from generate_series(1, 305) g;
+insert into public.roba_zahtjevi (clan, artikl, velicina, razlog, status)
+select t.id('clan@test.hr'), (select min(id) from public.roba_artikli), 'M', 'zahtjev ' || g, 'CEKA' from generate_series(1, 305) g;
+insert into public.nabava_plan (naziv, kolicina, cijena) select 'Stavka ' || g, 1, 10 from generate_series(1, 305) g;
+insert into public.blagajna_popisi (ocekivano, stvarno, opis, upisao) select 1000, 1000 + g, 'popis ' || g, 'Petra Pročelnik' from generate_series(1, 35) g;
+
+select t.kao('procelnik@test.hr');
+with x as (select public.stanje() s)
+select t.ok(jsonb_array_length(s->'povijest') = 300 and jsonb_array_length(s->'rZah') = 300 and jsonb_array_length(s->'plan') = 300
+  and jsonb_array_length(s->'bl'->1) = 30, 'povijest, zahtjevi za robu i nabava: zadnjih 300, popisi blagajne: zadnjih 30') from x;
+with x as (select public.stanje() s)
+select t.ok((s->'povijest'->0->>'id')::bigint = (select max(id) from public.zaduzenja where status in ('VRACENO', 'ODBIJENO', 'OTKAZANO'))
+  and (s->'povijest'->0->>'id')::bigint > (s->'povijest'->299->>'id')::bigint
+  and (s->'rZah'->0->>'id')::bigint = (select max(id) from public.roba_zahtjevi)
+  and (s->'plan'->0->>'id')::bigint = (select max(id) from public.nabava_plan)
+  and (s->'bl'->1->0->>'id')::bigint = (select max(id) from public.blagajna_popisi), 'najnovije je prvo') from x;
+reset role; select set_config('request.jwt.claims', '{}', true);

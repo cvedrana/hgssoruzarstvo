@@ -2324,7 +2324,7 @@ drop trigger if exists clanovi_pin on public.clanovi;
 create trigger clanovi_pin after update on public.clanovi for each row execute function public.clanovi_pin();
 
 -- ---------- cijelo stanje jednim pozivom (korak 32 plana) ----------
--- Aplikacija nakon svake radnje učitava stanje. Umjesto 19 zahtjeva to je jedan poziv: brže na slabom signalu, a svi
+-- Aplikacija nakon svake radnje učitava stanje. Umjesto 18 do 22 zahtjeva to je jedan poziv: brže na slabom signalu, a svi
 -- podaci su iz istog trenutka (jedan upit). Funkcija radi s pravima onoga tko je poziva, pa RLS vrijedi kao i za
 -- pojedinačne zahtjeve: član, oružar, admin, blagajnik i tablet dobivaju točno ono što bi dobili i inače.
 -- Popisi su poredani i ograničeni kao u aplikaciji (povijest zaduženja, zahtjevi za robu i nabava: zadnjih 300).

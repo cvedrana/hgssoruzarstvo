@@ -108,24 +108,36 @@ function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE 
 /* Spremanje je uspjelo: učitavanja koja su krenula prije njega nose stanje od prije spremanja, pa se ne primjenjuju
    (ni kad osvježavanje nakon spremanja ne uspije: tada ostaju podaci na zaslonu i traka "Nema veze"). */
 function nakonSpremanja(){ UCITAJ_OK = ++UCITAJ_BR; }
-/* Cijelo stanje jednim pozivom (korak 32 plana): umjesto 19 zahtjeva jedan, a svi podaci su iz istog trenutka.
-   Baza koja još nema funkciju stanje() (aplikacija je objavljena prije baze) učitava se kao prije, dio po dio. */
+/* Cijelo stanje jednim pozivom (korak 32 plana): umjesto 18 do 22 zahtjeva jedan, a svi podaci su iz istog trenutka.
+   Baza koja još nema funkciju stanje() (aplikacija je objavljena prije baze) učitava se kao prije, dio po dio; to se
+   pamti do ponovnog otvaranja aplikacije, da svako učitavanje ne čeka prvo odbijeni poziv. */
+let BEZ_STANJA = false;
 async function dohvatiPodatke(){
+  if(BEZ_STANJA) return dohvatiPodatkePoDijelovima();
+  const za = JA;   // za koga se učitava: dok odgovor putuje, na tabletu se član može promijeniti (Gotovo, „Tko si?“)
   let s;
   try{ s = await rpc("stanje"); }
-  catch(e){ if(e && e.status === 404) return dohvatiPodatkePoDijelovima(); throw e; }
-  const ja = s.ja || null;
+  catch(e){ if(e && e.status === 404){ BEZ_STANJA = true; return dohvatiPodatkePoDijelovima(); } throw e; }
+  // podaci o sebi (pravo na blagajnu, početna lozinka) vrijede samo za onoga za koga je odgovor stigao
+  const ja = JA === za ? s.ja || null : null;
   // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
   if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
   // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
   if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
   if(ja && typeof ja.mora_promijeniti_lozinku === "boolean") JA.pocetnaLozinka = ja.mora_promijeniti_lozinku;
   // blagajna: kad je aplikacija misli smjeti, a baza je ne da, knjiga se nije učitala (ne prazan obrazac za početno stanje)
+  const bl = smijeBlagajnu() ? (s.bl || [null, null, null, null]) : null;
+  // uloga se mogla promijeniti dok je aplikacija otvorena (npr. blagajnik je postao oružar): baza tada ne šalje imena
+  // za blagajnu, a aplikacija ih još traži, pa ih dohvaća posebno, kao prije koraka 32
+  if(bl && s.bl && bl[3] === null && !pravaOruzara()){
+    try{ bl[3] = await rpc("clanovi_za_blagajnu"); }catch(e){ if(e && e.mreza) throw e; }
+  }
   return {zone: s.zone, mj: s.mj, kat: s.kat, oprema: s.oprema, otvorena: s.otvorena, povijest: s.povijest, pot: s.pot, rok: s.rok,
     post: s.post, vani: s.vani, vrste: s.vrste, rArt: s.rArt, rZal: s.rZal, rIzd: s.rIzd, rZah: s.rZah, plan: s.plan, slz: s.slz,
-    cl: pravaOruzara() ? (s.cl || []) : [], bl: smijeBlagajnu() ? (s.bl || [null, null, null, null]) : null, vel: (ja && ja.velicine) || {}};
+    cl: pravaOruzara() ? (s.cl || []) : [], bl, vel: (ja && ja.velicine) || {}};
 }
 async function dohvatiPodatkePoDijelovima(){
+  const za = JA;
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
   const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });
@@ -148,7 +160,8 @@ async function dohvatiPodatkePoDijelovima(){
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  const nadji = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
+  const ja = JA === za ? nadji : null;   // isto kao gore: samo za onoga za koga se učitavalo
   // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
   if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
   // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi

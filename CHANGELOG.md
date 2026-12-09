@@ -281,7 +281,8 @@
   - Komad otvoren iz spremljenih podataka osvježi se kad stignu svježi. Poveznica koja je čekala, a član je u međuvremenu otvorio drugi list, ne ostaje za sljedeće pokretanje ili sljedećeg člana, nego se nudi u poruci.
   - Spremanje koje ne dobije odgovor također poništava starija učitavanja. Promjena količine potrošnog materijala pokreće novo učitavanje kad je jedno trajalo.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
-- Brže učitavanje na slabom signalu: nakon svake radnje aplikacija sve podatke dobiva jednim zahtjevom (funkcija `stanje` u bazi), umjesto 18 do 21 zasebnih. Svi podaci su iz istog trenutka, a prava su ista kao prije. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Brže učitavanje na slabom signalu: nakon svake radnje aplikacija sve podatke dobiva jednim zahtjevom (funkcija `stanje` u bazi), umjesto dosadašnjih 18 do 22 zahtjeva. Svi podaci su iz istog trenutka, a prava su ista kao prije. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+  - Ispravci nakon neovisnog pregleda: na tabletu pravo na blagajnu i oznaka početne lozinke ne prelaze na drugog člana kad se član promijeni dok se podaci učitavaju. Blagajnik koji postane oružar dok je aplikacija otvorena i dalje vidi imena u blagajni. Starija baza bez funkcije `stanje` ne pita se ponovno kod svakog učitavanja.
 - Tablet i kartice, ispravci nakon neovisnog pregleda PR-a #63:
   - Kad član sam promijeni lozinku, PIN za tablet prestaje vrijediti i član to dozna u poruci. Prije je PIN ostajao kad oznake početne lozinke više nije bilo, pa je PIN koji je postavio netko tko je znao početnu lozinku i dalje otvarao članov račun na tabletu. PIN-ovi postavljeni prije ovog ispravka brišu se jednom.
   - Upaljena kamera na tabletu više ne drži člana prijavljenim: kao rad se računa samo skeniranje koje doda komad, a ne ista naljepnica ponovno. Prijava člana na tabletu traje najviše 30 minuta, i dok član radi.
