@@ -4,3 +4,7 @@ node_modules/
 test-results/
 playwright-report/
 .mcp.json
+
+# kopije baze (osobni podaci) nikad u ovaj javni repozitorij
+kopije/
+*.sql.gz
