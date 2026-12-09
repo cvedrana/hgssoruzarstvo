@@ -84,6 +84,7 @@ test('tablet: prijava oštećenja prvo pita Tko si?, a nakon PIN-a otvara obraza
   await upisiPin(page, '2468');
   await expect(sheet).toContainText('Prijava događaja');
   await sheet.locator('#g_opis').fill('Ne pali se ni s novim baterijama.');
+  await page.locator('#g_vrsta').selectOption('Udar');   // korak 49: vrsta se bira
   await sheet.getByRole('button', { name: 'Prijavi i stavi u karantenu' }).click();
   await expect(poruka(page)).toContainText('je u karanteni');
   expect(sql(`select status from public.oprema where id = 'ZB-RAS-001'`)).toBe('KARANTENA');

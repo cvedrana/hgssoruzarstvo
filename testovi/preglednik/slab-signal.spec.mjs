@@ -63,6 +63,7 @@ test('bez veze gumb za spremanje kaže da čeka vezu, a upisano ostaje', async (
   await expect(page.locator('#probni .bezveze')).toBeVisible();
   await page.evaluate(() => openItem('ZB-UZE-001'));
   await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
+  await page.locator('#g_vrsta').selectOption('Udar');   // korak 49: vrsta se bira
   const gumb = page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' });
   expect(await gumb.evaluate((b) => getComputedStyle(b, '::after').content)).toContain('čeka vezu');
   await page.locator('#g_opis').fill('Pao s police');
@@ -86,6 +87,7 @@ test('dok se bez veze provjerava ima li je, gumb je zaključan', async ({ page }
   await page.evaluate(() => openItem('ZB-UZE-001'));
   await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
   await page.locator('#g_opis').fill('Pao s police');
+  await page.locator('#g_vrsta').selectOption('Udar');   // korak 49: vrsta se bira
   const gumb = page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' });
   await gumb.click();
   await expect(gumb).toBeDisabled();   // drugi dodir ne pokreće ništa
@@ -215,6 +217,7 @@ test('bez veze i s isteklom prijavom dodir na spremanje vodi na prijavu, a ne na
   await page.evaluate(() => openItem('ZB-UZE-001'));
   await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
   await page.locator('#g_opis').fill('Pao s police');
+  await page.locator('#g_vrsta').selectOption('Udar');   // korak 49: vrsta se bira
   await page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' }).click();
   await expect(page.locator('#p_email')).toBeVisible();
   await page.unroute(REST);

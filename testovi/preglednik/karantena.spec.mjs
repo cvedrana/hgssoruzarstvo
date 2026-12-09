@@ -44,6 +44,7 @@ test('stariji pregled ostaje u povijesti, a komad iz karantene vraća tek pregle
       await sheet.getByRole('button', { name: 'Upiši pregled' }).click();
       await expect(sheet).toContainText('upisuje se u povijest, ali komad ne vraća u uporabu');
       if (datum) await page.locator('#c_dat').fill(datum);
+      await page.locator('#c_nalaz').selectOption('ISPRAVNO');   // korak 49: nalaz se bira
       await sheet.getByRole('button', { name: 'Spremi pregled' }).click();
     };
     await upisi(jucer);
@@ -72,6 +73,7 @@ test('komplet iz karantene: prvo pregled sigurnosne opreme u njemu, pa povratak 
     await expect(sheet.getByRole('button', { name: 'Komplet je potpun' })).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Pregledaj sadržaj (1)' }).click();
     await expect(sheet).toContainText('Skupni pregled, 1 komad');
+    await page.locator('#sp_nalaz').selectOption('ISPRAVNO');   // korak 49: nalaz se bira
     await sheet.getByRole('button', { name: 'Spremi pregled za 1 komad' }).click();
     await expect(poruka(page)).toContainText('Pregled je upisan za 1 komad.');
     // natrag na kartici kompleta: sad se može vratiti u uporabu, uz potvrdu

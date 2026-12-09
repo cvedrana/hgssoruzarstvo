@@ -43,6 +43,7 @@ test('pločice filtriraju popis, a označeni komadi dobiju pregled odjednom', as
     await expect(sheet).toContainText('Skupni pregled, 2 komada');
     await expect(sheet).toContainText('ZB-UZE-002');
     await expect(sheet).toContainText('ZB-KAR-002');
+    await page.locator('#sp_nalaz').selectOption('ISPRAVNO');   // korak 49: nalaz se bira
     await sheet.getByRole('button', { name: 'Spremi pregled za 2 komada' }).click();
     await expect(poruka(page)).toContainText('Pregled je upisan za 2 komada.');
     expect(danasnjih(['ZB-UZE-002', 'ZB-KAR-002'])).toBe(2);
@@ -64,6 +65,7 @@ test('skupni pregled se ne upisuje djelomično', async ({ page }) => {
     await view.getByRole('button', { name: 'Upiši pregled za označene (3)' }).click();
     // dok je obrazac otvoren, jedan komad prestane biti sigurnosna oprema: baza mora odbiti cijeli upis
     sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set psa = false where id = 'ZB-KAR-002';`);
+    await page.locator('#sp_nalaz').selectOption('ISPRAVNO');   // korak 49: nalaz se bira
     await page.locator('#sheet').getByRole('button', { name: 'Spremi pregled za 3 komada' }).click();
     await expect(poruka(page)).toContainText('samo za sigurnosnu opremu');
     expect(danasnjih(['ZB-UZE-002', 'ZB-KAC-001', 'ZB-KAR-002'])).toBe(0);

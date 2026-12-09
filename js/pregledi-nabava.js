@@ -139,7 +139,7 @@ function skupniPregledForm(ids, nazad){
         <div class="f"><label for="sp_dat">Datum pregleda</label><input type="date" id="sp_dat" value="${iso(0)}" max="${iso(0)}"></div>
         <div class="f"><label for="sp_tko">Pregled obavio</label><input type="text" id="sp_tko" value="${esc(JA ? JA.ime : "")}"></div>
         <div class="f full"><label for="sp_nalaz">Nalaz za sve${SP.nazad ? "" : " označene"}</label><select id="sp_nalaz" onchange="spNalaz(this.value)">
-          ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
+          <option value="" selected disabled>Odaberi nalaz</option>${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
           <div class="hint">Ako neki komad nije u istom stanju kao ostali, ${SP.nazad ? "" : "odznači ga i "}upiši mu pregled na njegovoj kartici.</div></div>
         <div class="f full note d" id="sp_upoz" style="display:none"></div>
         <div class="f full"><label for="sp_nap">Napomena <span class="opc">(nije obavezna)</span></label><input type="text" id="sp_nap"></div>
@@ -159,6 +159,7 @@ function spNalaz(v){
 }
 async function spremiSkupniPregled(){
   const {ids, nazad} = SP, dat = val("sp_dat");
+  if(!val("sp_nalaz")){ greskaPolja("sp_nalaz", "Odaberi nalaz za sve komade."); return; }   // korak 49
   if(!dat || dat > iso(0)){ greskaPolja("sp_dat", dat ? "Datum pregleda ne može biti u budućnosti." : "Upiši datum pregleda."); return; }
   // dok je obrazac bio otvoren, neki je komad možda otišao u karantenu ili rashod: tada se popis osvježi i ništa ne sprema
   const ok = ids.filter(id => { const i = byId(id); return i && zaSkupniPregled(i); });
