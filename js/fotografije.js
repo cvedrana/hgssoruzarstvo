@@ -86,6 +86,8 @@ function javiPovratForm(k, nastavi){
       <div class="acts"><button class="btn" onclick="posaljiPovrat()">Javi povrat</button><button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
 }
+/* Javi povrat za jedan komad, s njegove kartice ili nakon skeniranja (korak 48): označeni su samo ti komadi. */
+function javiPovratKomad(ids){ POV_K = ""; POV_F = {ids: [].concat(ids)}; POV_SL = []; javiPovratForm("", 1); }
 function povStanje(){ POV_F = {ids: [...document.querySelectorAll(".jp_cb")].filter(c => c.checked).map(c => Number(c.value)), nap: val("jp_nap")}; }
 async function povSlika(inp){ povStanje(); await uzmiSliku(inp, POV_SL); javiPovratForm(POV_K, 1); }
 function povMakni(n){ povStanje(); POV_SL.splice(n, 1); javiPovratForm(POV_K, 1); }
