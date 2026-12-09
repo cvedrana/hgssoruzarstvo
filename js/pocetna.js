@@ -181,7 +181,7 @@ function posloviOruzara(){
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const cekaPr = PLAN.filter(p => p.status === "CEKA").sort((a, b) => a.id - b.id);   // redom kako su poslani
-  // pročelnikove odluke prve su na njegovoj Početnoj (prvo: 1); svaki zahtjev otvara se s cijenom i razlogom
+  // adminove odluke prve su na njegovoj Početnoj (prvo: 1); svaki zahtjev otvara se s cijenom i razlogom
   if(jeProcelnik() && cekaPr.length) P.push({prvo: 1, hitno: 1, ik: "nabava", vrsta: "Nabava", naslov: brojRijec(cekaPr.length, "zahtjev čeka", "zahtjeva čekaju", "zahtjeva čeka") + " tvoju odluku",
     opis: "Šalje: " + ([...new Set(cekaPr.map(p => p.dodao).filter(Boolean))].join(", ") || "oružar") + ".",
     stavke: cekaPr.map(p => ({t: p.n + " × " + p.kol + (p.cijena ? ", " + eur(p.cijena * p.kol) : ", bez cijene"), klik: "odlukaNabave(" + Number(p.id) + ")"})),

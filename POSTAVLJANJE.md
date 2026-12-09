@@ -111,8 +111,8 @@ Novi član uvijek dobiva račun za prijavu, i bez lozinke, pa se može prijaviti
 - **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
 - **Sigurnosne kopije:** besplatni plan nema automatske kopije. Povremeno napravi "Izvoz (CSV)" na kartici Oprema.
 - **Promjena adrese aplikacije:** treba promijeniti Site URL (korak 4) i ponovno ispisati naljepnice, jer je adresa dio QR koda.
-- **Novi oružar ili pročelnik:** na kartici Članovi članu promijeni ulogu. Ulogu pročelnika daje samo pročelnik, a ulogu drugog oružara mijenja samo pročelnik. Uvijek mora ostati barem jedan s punim pravima.
-- **Prvi pročelnik:** dok ga nema, postavi ga u SQL Editoru: `update public.clanovi set uloga = 'procelnik' where email = 'adresa@primjer.hr';`
+- **Novi oružar ili admin:** na kartici Članovi članu promijeni ulogu. Ulogu admina daje samo admin, a ulogu drugog oružara mijenja samo admin. Uvijek mora ostati barem jedan s punim pravima.
+- **Prvi admin:** dok ga nema, postavi ga u SQL Editoru. U bazi se ta uloga zove `procelnik`: `update public.clanovi set uloga = 'procelnik' where email = 'adresa@primjer.hr';`
 
 ## Kad nešto ne radi
 

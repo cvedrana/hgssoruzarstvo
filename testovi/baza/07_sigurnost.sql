@@ -1,31 +1,31 @@
 -- Sigurnost i podaci (korak 2, 3, 5 i 6 plana poboljšanja, 8. 12. 2026.).
 
--- Pročelnik: ulogu i njegov račun mijenja samo pročelnik.
+-- Admin: ulogu i njegov račun mijenja samo admin.
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.clanovi set uloga = 'procelnik' where email = 'oruzar@test.hr' $$,
-  'samo pročelnik', 'oružar si ne može dati ulogu pročelnika');
+  'samo admin', 'oružar si ne može dati ulogu admina');
 select t.greska($$ update public.clanovi set uloga = 'procelnik' where email = 'clan@test.hr' $$,
-  'samo pročelnik', 'oružar ne daje ulogu pročelnika ni drugome');
-select t.greska($$ insert into public.clanovi (ime, email, uloga) values ('Novi Pročelnik', 'novi.procelnik@test.hr', 'procelnik') $$,
-  'samo pročelnik', 'oružar ne dodaje pročelnika');
+  'samo admin', 'oružar ne daje ulogu admina ni drugome');
+select t.greska($$ insert into public.clanovi (ime, email, uloga) values ('Novi Admin', 'novi.procelnik@test.hr', 'procelnik') $$,
+  'samo admin', 'oružar ne dodaje admina');
 select t.greska($$ update public.clanovi set uloga = 'clan' where email = 'procelnik@test.hr' $$,
-  'samo pročelnik', 'oružar ne oduzima ulogu pročelniku');
+  'samo admin', 'oružar ne oduzima ulogu adminu');
 select t.greska($$ update public.clanovi set email = 'oruzar.drugi@test.hr' where email = 'procelnik@test.hr' $$,
-  'samo pročelnik', 'oružar ne mijenja e-poštu pročelnika (preuzimanje računa)');
+  'samo admin', 'oružar ne mijenja e-poštu admina (preuzimanje računa)');
 select t.greska($$ update public.clanovi set aktivan = false where email = 'procelnik@test.hr' $$,
-  'samo pročelnik', 'oružar ne isključuje pročelnika');
+  'samo admin', 'oružar ne isključuje admina');
 update public.clanovi set ime = 'Ivo Oružar' where email = 'oruzar@test.hr';
 update public.clanovi set velicine = '{"majica":"L"}'::jsonb where email = 'procelnik@test.hr';
 reset role;
 select t.ok((select velicine = '{"majica":"L"}'::jsonb from public.clanovi where email = 'procelnik@test.hr'),
-  'oružar i dalje upisuje pročelnikove veličine');
+  'oružar i dalje upisuje adminove veličine');
 
 select set_config('request.jwt.claims', '{}', true);
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000000007', 'oruzar2@test.hr');
 insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000007', 'Drugi Oružar', 'oruzar2@test.hr', 'oruzar', true);
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.clanovi set email = 'moja.adresa@test.hr' where email = 'oruzar2@test.hr' $$,
-  'samo pročelnik ili taj oružar', 'oružar ne mijenja e-poštu drugom oružaru');
+  'samo admin ili taj oružar', 'oružar ne mijenja e-poštu drugom oružaru');
 reset role;
 
 select t.kao('procelnik@test.hr');
@@ -33,15 +33,15 @@ update public.clanovi set uloga = 'procelnik' where email = 'oruzar@test.hr';
 update public.clanovi set uloga = 'oruzar' where email = 'oruzar@test.hr';
 update public.clanovi set email = 'oruzar2.nova@test.hr' where email = 'oruzar2@test.hr';
 reset role;
-select t.ok((select uloga = 'oruzar' from public.clanovi where email = 'oruzar@test.hr'), 'pročelnik daje i oduzima ulogu pročelnika');
-select t.ok(exists (select 1 from public.clanovi where email = 'oruzar2.nova@test.hr'), 'pročelnik mijenja e-poštu oružaru');
+select t.ok((select uloga = 'oruzar' from public.clanovi where email = 'oruzar@test.hr'), 'admin daje i oduzima ulogu admina');
+select t.ok(exists (select 1 from public.clanovi where email = 'oruzar2.nova@test.hr'), 'admin mijenja e-poštu oružaru');
 
--- prva prijava novog pročelnika i dalje radi (moj_profil povezuje račun s redom)
+-- prva prijava novog admina i dalje radi (moj_profil povezuje račun s redom)
 select set_config('request.jwt.claims', '{}', true);
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-000000000008', 'novi.p@test.hr', now());
 insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000008', 'Nova Pročelnica', 'novi.p@test.hr', 'procelnik', true);
 select t.kao('novi.p@test.hr');
-select t.ok((select count(*) = 1 from public.moj_profil()), 'novi pročelnik se prvi put prijavljuje i povezuje račun');
+select t.ok((select count(*) = 1 from public.moj_profil()), 'novi admin se prvi put prijavljuje i povezuje račun');
 reset role;
 
 -- Probni podaci: oznaku iz aplikacije nitko ne uključuje, a brisanje ostavlja trag u dnevniku.
@@ -98,12 +98,12 @@ select t.greska($$ update public.postavke set kljuc = 'probni_podaci_stari' wher
   'ključ postavke', 'oružar ne preimenuje postavke (zaobilaženje zaštite probnih podataka)');
 reset role;
 
--- 2. Nepovezan red pročelnika nitko ne povezuje sa svojim računom, osim prve prijave kroz moj_profil().
+-- 2. Nepovezan red admina nitko ne povezuje sa svojim računom, osim prve prijave kroz moj_profil().
 select set_config('request.jwt.claims', '{}', true);
-insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000009', 'Treći Pročelnik', 'p3@test.hr', 'procelnik', true);
+insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000009', 'Treći Admin', 'p3@test.hr', 'procelnik', true);
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000001', 'role', 'authenticated')::text, true);
 select t.greska($$ update public.clanovi set user_id = '00000000-0000-4000-8000-000000000001' where email = 'p3@test.hr' $$,
-  'samo pročelnik', 'oružar ne povezuje nepovezan red pročelnika sa svojim računom');
+  'samo admin', 'oružar ne povezuje nepovezan red admina sa svojim računom');
 select set_config('request.jwt.claims', '{}', true);
 
 -- 3. Spuštanjem drugog oružara u člana zaobilazila se zaštita njegove e-pošte i lozinke.
@@ -111,7 +111,7 @@ select set_config('request.jwt.claims', '{}', true);
 insert into public.clanovi (id, ime, email, uloga, aktivan) values ('10000000-0000-4000-8000-000000000010', 'Četvrti Oružar', 'o4@test.hr', 'oruzar', true);
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.clanovi set uloga = 'clan' where email = 'o4@test.hr' $$,
-  'samo pročelnik ili on sam', 'oružar ne spušta drugog oružara u člana');
+  'samo admin ili on sam', 'oružar ne spušta drugog oružara u člana');
 reset role;
 
 -- 5. Izdavanje zamjenskog artikla zatvara zahtjev.

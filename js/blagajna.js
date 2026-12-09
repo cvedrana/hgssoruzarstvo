@@ -1,6 +1,6 @@
 "use strict";
 /* Blagajna: gotovina stanice. Uplate, troškovi, predujmovi članovima (povrat, isplata, obračun, zaključenje),
-   korekcije, storno i popis gotovine. Vodi je pročelnik ili član kojemu je pročelnik dao pravo (smijeBlagajnu).
+   korekcije, storno i popis gotovine. Vodi je admin ili član kojemu je admin dao pravo (smijeBlagajnu).
    Iznosi su u centima, a sva pravila provjerava baza. Ništa se ne briše: pogrešan upis poništava se stornom, s razlogom. */
 
 const BL_VRSTA = {POCETNO: "Početno stanje", UPLATA: "Uplata", TROSAK: "Trošak", PREDUJAM: "Predujam",

@@ -1,12 +1,12 @@
--- Blagajna i dežurstva (korak 15 plana): vodi ih pročelnik i član s pravom blagajne; iznosi u centima;
+-- Blagajna i dežurstva (korak 15 plana): vodi ih admin i član s pravom blagajne; iznosi u centima;
 -- stanje nikad ispod nule; ništa se ne briše, pogreška se stornira; predujmovi se obračunavaju i zaključuju.
 
 select t.kao('clan@test.hr');
-select t.greska($$ select public.blagajna_upis('POCETNO', 10000) $$, 'pročelnik', 'član bez prava ne vodi blagajnu');
+select t.greska($$ select public.blagajna_upis('POCETNO', 10000) $$, 'admin', 'član bez prava ne vodi blagajnu');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.kao('oruzar@test.hr');
-select t.greska($$ select public.blagajna_upis('POCETNO', 10000) $$, 'pročelnik', 'ni oružar bez prava na blagajnu');
-select t.greska($$ update public.clanovi set blagajna = true where email = 'oruzar@test.hr' $$, 'daje pročelnik', 'oružar ne daje sebi pravo na blagajnu');
+select t.greska($$ select public.blagajna_upis('POCETNO', 10000) $$, 'admin', 'ni oružar bez prava na blagajnu');
+select t.greska($$ update public.clanovi set blagajna = true where email = 'oruzar@test.hr' $$, 'daje admin', 'oružar ne daje sebi pravo na blagajnu');
 reset role; select set_config('request.jwt.claims', '{}', true);
 
 select t.kao('procelnik@test.hr');
@@ -65,7 +65,7 @@ select t.ok((select count(*) = 0 from public.blagajna), 'član bez prava ne vidi
 select t.ok(public.blagajna_stanje() is null, 'ni stanje blagajne');
 reset role; select set_config('request.jwt.claims', '{}', true);
 
--- pročelnik daje pravo na blagajnu članu
+-- admin daje pravo na blagajnu članu
 select t.kao('procelnik@test.hr');
 update public.clanovi set blagajna = true where email = 'clan@test.hr';
 reset role; select set_config('request.jwt.claims', '{}', true);
@@ -96,7 +96,7 @@ select t.greska($$ update public.clanovi set email = 'oruzar.privatno@test.hr' w
 select t.greska($$ update public.clanovi set user_id = null where email = 'clan@test.hr' $$, 'vodi blagajnu', 'ni prijavu');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.kao('procelnik@test.hr');
-select t.ok(t.broj($q$ select 1 from public.dnevnik where tablica in ('blagajna', 'dezurstva') $q$) > 5, 'pročelnik vidi blagajnu u dnevniku');
+select t.ok(t.broj($q$ select 1 from public.dnevnik where tablica in ('blagajna', 'dezurstva') $q$) > 5, 'admin vidi blagajnu u dnevniku');
 -- 3. knjiga ide redom po datumu, pa se stanje po danima i izvještaj za razdoblje zbrajaju
 select t.greska($$ select public.blagajna_upis('UPLATA', 100, public.danas() - 5, 'Zaboravljena uplata') $$, 'prije zadnjeg upisa',
   'upis ne ide prije zadnjeg upisa');
@@ -118,7 +118,7 @@ select t.ok(t.broj($q$ select 1 from public.dezurstva where naziv = 'Dežurstvo 
 select t.kao('procelnik@test.hr');
 delete from public.dezurstva where naziv = 'Dežurstvo na Ivanščici';
 reset role; select set_config('request.jwt.claims', '{}', true);
-select t.ok(t.broj($q$ select 1 from public.dezurstva where naziv = 'Dežurstvo na Ivanščici' $q$) = 0, 'pročelnik briše dežurstvo upisano greškom');
+select t.ok(t.broj($q$ select 1 from public.dezurstva where naziv = 'Dežurstvo na Ivanščici' $q$) = 0, 'admin briše dežurstvo upisano greškom');
 
 -- Nalazi pregleda PR-a #48.
 -- pravo na blagajnu tek nakon vlastite lozinke: početnu lozinku zna i onaj tko ju je postavio
@@ -132,9 +132,9 @@ select t.kao('clan@test.hr');
 select t.greska($$ select public.blagajna_upis('UPLATA', 100, null, 'Pokušaj') $$, 'član s pravom', 's početnom lozinkom nema blagajne ni s pravom');
 reset role; select set_config('request.jwt.claims', '{}', true);
 update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr';
--- odjava starih prijava pri dodjeli smije samo pročelnik
+-- odjava starih prijava pri dodjeli smije samo admin
 select t.kao('oruzar@test.hr');
-select t.greska($$ select public.odjavi_racun_clana(t.id('clan@test.hr')) $$, 'samo kad pročelnik daje pravo', 'oružar ne odjavljuje tuđe račune');
+select t.greska($$ select public.odjavi_racun_clana(t.id('clan@test.hr')) $$, 'samo kad admin daje pravo', 'oružar ne odjavljuje tuđe račune');
 -- tuđi oružar ne isključuje člana koji vodi blagajnu
 select t.greska($$ update public.clanovi set aktivan = false where email = 'clan@test.hr' $$, 'vodi blagajnu', 'oružar ne isključuje blagajnika');
 reset role; select set_config('request.jwt.claims', '{}', true);
@@ -160,29 +160,29 @@ delete from auth.sessions where id = '00000000-0000-4000-8000-00000000a001';
 set local role authenticated;
 select t.ok(not public.smije_blagajnu(), 'ista prijava nakon odjave više ne otvara blagajnu, iako žeton još vrijedi');
 reset role; select set_config('request.jwt.claims', '{}', true);
--- davanje prava odjavljuje prijave člana, ali ne i pročelnika (on blagajnu ionako vidi)
+-- davanje prava odjavljuje prijave člana, ali ne i admina (on blagajnu ionako vidi)
 update public.clanovi set blagajna = false where email in ('clan@test.hr', 'procelnik@test.hr');
 insert into auth.sessions values ('00000000-0000-4000-8000-00000000a002', (select id from auth.users where email = 'clan@test.hr')),
                                  ('00000000-0000-4000-8000-00000000a003', (select id from auth.users where email = 'procelnik@test.hr'));
 select t.kao('procelnik@test.hr');
 update public.clanovi set blagajna = true where email in ('clan@test.hr', 'procelnik@test.hr');
-select t.greska($$ select public.odjavi_racun_clana('00000000-0000-4000-8000-000000000000') $$, 'samo kad pročelnik daje pravo',
-  'pročelnik ne odjavljuje tuđe prijave izravnim pozivom (bez traga u dnevniku)');
+select t.greska($$ select public.odjavi_racun_clana('00000000-0000-4000-8000-000000000000') $$, 'samo kad admin daje pravo',
+  'admin ne odjavljuje tuđe prijave izravnim pozivom (bez traga u dnevniku)');
 -- novo pravo zajedno s novom početnom lozinkom: poruka kaže što se događa
 select t.greska($$ update public.clanovi set blagajna = true, mora_promijeniti_lozinku = true where email = 'oruzar@test.hr' $$,
   'sad dobiva početnu lozinku', 'pravo i nova početna lozinka u istom spremanju: jasna poruka');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok(not exists (select 1 from auth.sessions where id = '00000000-0000-4000-8000-00000000a002'), 'kad član dobije pravo na blagajnu, njegove prijave su odjavljene');
-select t.ok(exists (select 1 from auth.sessions where id = '00000000-0000-4000-8000-00000000a003'), 'pročelnik se ne odjavljuje kad dobije pravo');
--- oružar blagajniku, pročelniku ni drugom oružaru ne postavlja oznaku početne lozinke (time bi blagajniku zatvorio blagajnu)
+select t.ok(exists (select 1 from auth.sessions where id = '00000000-0000-4000-8000-00000000a003'), 'admin se ne odjavljuje kad dobije pravo');
+-- oružar blagajniku, adminu ni drugom oružaru ne postavlja oznaku početne lozinke (time bi blagajniku zatvorio blagajnu)
 select t.kao('oruzar@test.hr');
-select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr' $$, 'postavlja samo pročelnik',
+select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr' $$, 'postavlja samo admin',
   'oružar blagajniku ne postavlja oznaku početne lozinke');
-select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'procelnik@test.hr' $$, 'postavlja samo pročelnik',
-  'ni pročelniku');
--- oružar koji daje pravo članu s početnom lozinkom čuje da pravo daje pročelnik
-select t.greska($$ update public.clanovi set blagajna = true where email = 'clan2@test.hr' $$, 'daje pročelnik',
-  'oružaru se kaže da pravo daje pročelnik, a ne da član nema svoju lozinku');
+select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'procelnik@test.hr' $$, 'postavlja samo admin',
+  'ni adminu');
+-- oružar koji daje pravo članu s početnom lozinkom čuje da pravo daje admin
+select t.greska($$ update public.clanovi set blagajna = true where email = 'clan2@test.hr' $$, 'daje admin',
+  'oružaru se kaže da pravo daje admin, a ne da član nema svoju lozinku');
 reset role; select set_config('request.jwt.claims', '{}', true);
 -- probni član s predujmom: brisanje probnih podataka ne pada, a član ostaje isključen (blagajna se ne briše)
 insert into public.clanovi (ime, email, uloga, aktivan) values ('Probni Član', 'probni@primjer.test', 'clan', true);

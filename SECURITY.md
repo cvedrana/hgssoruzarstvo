@@ -14,7 +14,7 @@ U prijavu napiši:
 
 - što je problem i gdje je: stranica, datoteka, funkcija u bazi ili Edge Function
 - korake kojima se problem može ponoviti
-- s kojom ulogom: član, oružar, pročelnik ili bez prijave
+- s kojom ulogom: član, oružar, admin ili bez prijave
 - što napadač time može vidjeti, promijeniti ili obrisati
 - jesi li pritom vidio tuđe podatke
 - prijedlog ispravka, ako ga imaš
@@ -48,9 +48,9 @@ Baza treba imati shemu iz iste verzije (`supabase/schema.sql`). Kad je baza star
 
 Na primjer:
 
-- član vidi ili mijenja ono što smiju samo oružar i pročelnik: nabavu, članove, dnevnik ili tuđu povijest zaduženja
+- član vidi ili mijenja ono što smiju samo oružar i admin: nabavu, članove, dnevnik ili tuđu povijest zaduženja
 - član sam sebi odobri zadužnicu, upiše povrat ili promijeni ulogu
-- netko zaobiđe pravilo koje provodi baza, npr. izda opremu iz Zone 0 ili sigurnosnu opremu bez valjanog pregleda, ili odobri nabavu umjesto pročelnika
+- netko zaobiđe pravilo koje provodi baza, npr. izda opremu iz Zone 0 ili sigurnosnu opremu bez valjanog pregleda, ili odobri nabavu umjesto admina
 - netko vidi tuđe fotografije uz zadužnice
 - netko tko nije na popisu članova vidi bilo kakve podatke
 - netko preuzme tuđi račun
@@ -83,10 +83,10 @@ Kratak pregled, da se lakše procijeni je li nešto propust:
 
 - **Stranica je statična.** GitHub Pages poslužuje samo HTML, CSS i JavaScript. Aplikacija nema vlastiti poslužitelj ni vanjske biblioteke.
 - **Pravila provodi baza.** Svaka tablica ima RLS. Prava su dodijeljena izrijekom, a Supabaseova zadana prava su oduzeta. Radnje koje mijenjaju više stvari (odobravanje, povrat, pregled, unos) su funkcije u bazi koje prvo provjere tko ih poziva.
-- **Podatke vidi samo aktivni član s popisa članova.** Isključen član odmah gubi pristup. Uloge su član, oružar i pročelnik.
+- **Podatke vidi samo aktivni član s popisa članova.** Isključen član odmah gubi pristup. Uloge su član, oružar i admin.
 - **Članove i račune za prijavu dodaje oružar**, kroz Edge Function `clanovi`. Funkcija prvo provjeri je li pozivatelj oružar. Član kroz nju mijenja samo svoju lozinku, i to svojom prijavom.
 - **Početna lozinka.** Kad lozinku postavi oružar, član je pri prvoj prijavi mora zamijeniti svojom, drukčijom od početne. Aplikacija mu dotad ne pokazuje ništa drugo. Početna lozinka vrijedi dok je ne zamijeni. Oznaku da je lozinka još početna briše samo baza, nakon stvarne promjene lozinke. Svoju lozinku svatko mijenja svojom prijavom, a ne kroz Admin API.
-- **Fotografije uz zadužnice** su u privatnoj mapi u Supabase Storageu. Vide ih samo član koji ih je priložio te oružar i pročelnik. Slika se otvara poveznicom koja vrijedi jedan sat.
+- **Fotografije uz zadužnice** su u privatnoj mapi u Supabase Storageu. Vide ih samo član koji ih je priložio te oružar i admin. Slika se otvara poveznicom koja vrijedi jedan sat.
 - **Obavijesti na mobitel** šalje Edge Function `obavijesti`. Poziva je samo baza, s tajnom koja nije u repozitoriju. Privatni VAPID ključ je samo u tajnama te funkcije.
 - **Content-Security-Policy** u `index.html` dopušta skripte i stil samo s ove stranice, a mrežne pozive samo prema Supabaseu.
 - **Tekst iz baze** ulazi u HTML samo kroz funkciju `esc()`.
