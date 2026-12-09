@@ -30,7 +30,7 @@ jobs:
       PGPORT: "5432"
       PGUSER: postgres
       PGPASSWORD: postgres
-      POSTGREST_VERZIJA: v16.5
+      POSTGREST_VERZIJA: v16.7
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,7 +59,7 @@ jobs:
       - name: Alati za testove u pregledniku
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
 
       - name: Testovi u pregledniku
         run: testovi/preglednik.sh
