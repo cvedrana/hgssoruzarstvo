@@ -10,6 +10,14 @@
 const NAJMANJE = 10;
 const NAJVISE_BAJTOVA = 72; // bcrypt gleda samo prva 72 bajta
 
+/* session_id iz pristupnog žetona (JWT), bez provjere potpisa: žeton je upravo izdao Supabase. */
+function sesijaIzZetona(t) {
+  try {
+    const d = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(d + '='.repeat((4 - d.length % 4) % 4))).session_id || '';
+  } catch { return ''; }
+}
+
 export class Greska extends Error {
   constructor(poruka, status = 400) { super(poruka); this.status = status; }
 }
@@ -102,15 +110,24 @@ export async function obradi(zahtjev, okolina) {
     if (typeof pin !== 'string' || !/^[0-9]{4}$/.test(pin)) throw new Greska('PIN ima 4 znamenke.');
     const p = ((await poziv('/rest/v1/rpc/provjeri_pin', { method: 'POST', body: JSON.stringify({ p_clan: clan, p_pin: pin }) }, kaoPozivatelj)) || [])[0];
     if (p && p.ishod === 'zakljucan') throw new Greska('Previše pogrešnih pokušaja. PIN je zaključan 15 minuta.', 429);
+    if (p && p.ishod === 'trajno_zakljucan') throw new Greska('PIN je zaključan. Postavi novi na svom mobitelu: Više, PIN za tablet u stanici.', 429);
     if (p && p.ishod === 'nema_pina') throw new Greska('Još nemaš PIN. Postavi ga na svom mobitelu: Više, PIN za tablet u stanici.');
-    if (!p || p.ishod !== 'ok' || !p.email) throw new Greska('Pogrešan PIN.');
+    if (p && p.ishod === 'pocetna_lozinka') throw new Greska('Na svom mobitelu prvo zamijeni početnu lozinku svojom, pa postavi PIN.');
+    if (!p || p.ishod !== 'ok' || !p.email || !p.user_id) throw new Greska('Pogrešan PIN.');
     const veza = await poziv('/auth/v1/admin/generate_link', { method: 'POST', body: JSON.stringify({ type: 'magiclink', email: p.email }) }, kaoServis);
     const svojstva = (veza && veza.properties) || veza || {};
-    if (!svojstva.hashed_token) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
-    const s = await poziv('/auth/v1/verify', { method: 'POST',
-      body: JSON.stringify({ type: svojstva.verification_type || 'magiclink', token_hash: svojstva.hashed_token }) },
+    const vezaRacun = (veza && (veza.id || (veza.user && veza.user.id))) || '';
+    // samo postojeći račun toga člana: poveznica za novi račun (signup) ili za drugi račun nikoga ne prijavljuje
+    if (!svojstva.hashed_token || (svojstva.verification_type || 'magiclink') !== 'magiclink' || vezaRacun !== p.user_id) {
+      throw new Greska('Prijava na tabletu nije uspjela. Javi oružaru.', 502);
+    }
+    const s = await poziv('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'magiclink', token_hash: svojstva.hashed_token }) },
       { apikey: javni, 'Content-Type': 'application/json' });
-    if (!s || !s.access_token || !s.refresh_token) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    if (!s || !s.access_token || !s.refresh_token || (s.user && s.user.id !== p.user_id)) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    // prijava s tableta ima rok (baza je briše nakon 30 minuta), pa se zapisuje; bez zapisa se ne izdaje
+    const sid = sesijaIzZetona(s.access_token);
+    if (!sid) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    await poziv('/rest/v1/rpc/zapisi_tablet_sesiju', { method: 'POST', body: JSON.stringify({ p_sesija: sid, p_clan: clan }) }, kaoServis);
     return { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at };
   }
 

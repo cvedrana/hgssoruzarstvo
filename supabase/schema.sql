@@ -1139,6 +1139,7 @@ begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   select * into c from public.clanovi where id = p_clan and aktivan;
   if not found then raise exception 'Član nije pronađen ili nije aktivan.'; end if;
+  if c.uloga = 'stanica' then raise exception 'Tablet u stanici ne zadužuje opremu. Zaduži člana koji je uzima.'; end if;
   if p_oprema is null or coalesce(array_length(p_oprema, 1), 0) = 0 then
     raise exception 'Zadužnica je prazna.';
   end if;
@@ -1425,6 +1426,7 @@ begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if coalesce(p_kolicina, 0) < 1 then raise exception 'Količina mora biti barem 1.'; end if;
   if not exists (select 1 from public.clanovi where id = p_clan and aktivan) then raise exception 'Član nije aktivan.'; end if;
+  if exists (select 1 from public.clanovi where id = p_clan and uloga = 'stanica') then raise exception 'Tablet u stanici ne dobiva robu.'; end if;
   -- Zahtjev se zatvara prvi: ako je već riješen (npr. dvostruki dodir), ništa se ne izdaje.
   if p_zahtjev is not null then
     update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
@@ -1710,7 +1712,7 @@ end $$;
 -- Imena članova za blagajnu (predujam, dežurstva): blagajnik koji nije oružar inače vidi samo sebe.
 create or replace function public.clanovi_za_blagajnu() returns table(id uuid, ime text, aktivan boolean)
 language sql stable security definer set search_path = public as
-$$ select c.id, c.ime, c.aktivan from public.clanovi c where public.smije_blagajnu() order by c.ime $$;
+$$ select c.id, c.ime, c.aktivan from public.clanovi c where public.smije_blagajnu() and c.uloga <> 'stanica' order by c.ime $$;
 
 -- Blagajna se ne mijenja izravno, samo kroz funkcije iznad (i to bez brisanja).
 create or replace function public.blagajna_zakljucana() returns trigger language plpgsql as $$
@@ -2212,14 +2214,30 @@ create table if not exists privatno.pinovi (
   zakljucan_do timestamptz,
   postavljen   timestamptz not null default now()
 );
+alter table privatno.pinovi add column if not exists ukupno int not null default 0;   -- pogrešnih od zadnjeg uspjeha
+-- Prijave koje je izdao tablet (funkcija clanovi, kao_clan): rok im je 30 minuta i kad nitko ne dodirne Gotovo.
+create table if not exists privatno.tablet_sesije (
+  session_id uuid primary key,
+  clan_id    uuid not null references public.clanovi(id) on delete cascade,
+  kad        timestamptz not null default now()
+);
+-- PIN-ovi koje je lako pogoditi (najčešći u objavljenim popisima) ne primaju se.
+create or replace function public.pin_prelagan(p_pin text) returns boolean language sql immutable as
+$$ select p_pin in ('1234','1111','0000','1212','7777','1004','2000','4444','2222','6969','9999','3333','5555','6666',
+                    '1122','1313','8888','4321','2001','1010','2580','0852','1357','2468','9876','5683') $$;
 create or replace function public.postavi_pin(p_pin text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 declare v_ja uuid := public.ja();
 begin
   if v_ja is null then raise exception 'PIN postavlja član na svom računu, ne na tabletu u stanici.'; end if;
+  -- početnu lozinku zna i onaj tko ju je postavio, pa PIN (koji otvara račun na tabletu) tek uz svoju lozinku
+  if exists (select 1 from public.clanovi where id = v_ja and mora_promijeniti_lozinku) then
+    raise exception 'PIN postaviš kad početnu lozinku zamijeniš svojom.';
+  end if;
   if p_pin is null or p_pin !~ '^[0-9]{4}$' then raise exception 'PIN ima točno 4 znamenke.'; end if;
+  if public.pin_prelagan(p_pin) then raise exception 'Taj se PIN lako pogodi. Odaberi neki drugi.'; end if;
   insert into privatno.pinovi(clan_id, hash) values (v_ja, crypt(p_pin, gen_salt('bf', 8)))
-  on conflict (clan_id) do update set hash = excluded.hash, pogresno = 0, zakljucan_do = null, postavljen = now();
+  on conflict (clan_id) do update set hash = excluded.hash, pogresno = 0, ukupno = 0, zakljucan_do = null, postavljen = now();
 end $$;
 create or replace function public.ima_pin() returns boolean
 language sql stable security definer set search_path = public as
@@ -2239,27 +2257,63 @@ begin
     from public.clanovi c where c.aktivan and c.uloga <> 'stanica' and c.user_id is not null order by c.ime;
 end $$;
 -- Provjera PIN-a na tabletu. Pogrešan PIN ne baca grešku (greška bi poništila i brojač pokušaja), nego vraća ishod:
--- ok (uz e-poštu člana, za njegovu prijavu), pogresan, zakljucan ili nema_pina.
-create or replace function public.provjeri_pin(p_clan uuid, p_pin text) returns table(ishod text, email text)
+-- ok (uz e-poštu i račun člana, za njegovu prijavu), pogresan, zakljucan, trajno_zakljucan, nema_pina ili pocetna_lozinka.
+-- Pet pogrešnih zaredom zaključa PIN na 15 minuta, a deset od zadnjeg uspjeha dok ga član ne postavi ponovno
+-- (i član tada dobije obavijest), pa se PIN ne može pogađati bez kraja.
+drop function if exists public.provjeri_pin(uuid, text);
+create or replace function public.provjeri_pin(p_clan uuid, p_pin text) returns table(ishod text, email text, user_id uuid)
 language plpgsql security definer set search_path = public, extensions as $$
 declare c public.clanovi; p privatno.pinovi;
 begin
   if not public.je_stanica() then raise exception 'PIN se provjerava samo na tabletu u stanici.'; end if;
-  select * into c from public.clanovi where id = p_clan and aktivan and uloga <> 'stanica' and user_id is not null;
+  select * into c from public.clanovi where id = p_clan and aktivan and uloga <> 'stanica' and clanovi.user_id is not null;
   if not found then raise exception 'Član nije pronađen.'; end if;
+  if c.mora_promijeniti_lozinku then return query select 'pocetna_lozinka'::text, null::text, null::uuid; return; end if;
   select * into p from privatno.pinovi where clan_id = c.id for update;
-  if not found then return query select 'nema_pina'::text, null::text; return; end if;
-  if p.zakljucan_do > now() then return query select 'zakljucan'::text, null::text; return; end if;
+  if not found then return query select 'nema_pina'::text, null::text, null::uuid; return; end if;
+  if p.zakljucan_do = 'infinity' then return query select 'trajno_zakljucan'::text, null::text, null::uuid; return; end if;
+  if p.zakljucan_do > now() then return query select 'zakljucan'::text, null::text, null::uuid; return; end if;
   if p_pin is not null and crypt(p_pin, p.hash) = p.hash then
-    update privatno.pinovi set pogresno = 0, zakljucan_do = null where clan_id = c.id;
-    return query select 'ok'::text, c.email;
+    update privatno.pinovi set pogresno = 0, ukupno = 0, zakljucan_do = null where clan_id = c.id;
+    return query select 'ok'::text, c.email, c.user_id;
+  elsif p.ukupno + 1 >= 10 then
+    update privatno.pinovi set pogresno = 0, ukupno = p.ukupno + 1, zakljucan_do = 'infinity' where clan_id = c.id;
+    perform public.obavijest(c.id, 'PIN za tablet je zaključan',
+      'Na tabletu u stanici deset je puta upisan pogrešan PIN za tvoj račun. Postavi novi PIN: Više, PIN za tablet u stanici.', '', 'pin', true);
+    return query select 'trajno_zakljucan'::text, null::text, null::uuid;
   else
-    update privatno.pinovi set pogresno = case when pogresno + 1 >= 5 then 0 else pogresno + 1 end,
-           zakljucan_do = case when pogresno + 1 >= 5 then now() + interval '15 minutes' end
+    update privatno.pinovi set pogresno = case when p.pogresno + 1 >= 5 then 0 else p.pogresno + 1 end, ukupno = p.ukupno + 1,
+           zakljucan_do = case when p.pogresno + 1 >= 5 then now() + interval '15 minutes' end
      where clan_id = c.id;
-    return query select 'pogresan'::text, null::text;
+    return query select 'pogresan'::text, null::text, null::uuid;
   end if;
 end $$;
+-- Prijavu koju je izdao tablet funkcija clanovi zapisuje ovdje (servisnim ključem); stare se brišu svakih 10 minuta.
+create or replace function public.zapisi_tablet_sesiju(p_sesija uuid, p_clan uuid) returns void
+language sql security definer set search_path = public as
+$$ insert into privatno.tablet_sesije(session_id, clan_id) values (p_sesija, p_clan) on conflict (session_id) do nothing $$;
+create or replace function public.ocisti_tablet_sesije() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if to_regclass('auth.sessions') is not null then
+    execute 'delete from auth.sessions where id in (select session_id from privatno.tablet_sesije where kad < now() - interval ''30 minutes'')';
+  end if;
+  delete from privatno.tablet_sesije where kad < now() - interval '30 minutes';
+end $$;
+-- Kad se članu postavi početna lozinka, da pravo na blagajnu, promijeni račun ili ga se isključi, PIN prestaje vrijediti:
+-- PIN je postavljen uz prijašnju lozinku ili prijašnji račun.
+create or replace function public.clanovi_pin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (new.mora_promijeniti_lozinku and not old.mora_promijeniti_lozinku) or (new.blagajna and not old.blagajna)
+     or new.user_id is distinct from old.user_id or new.email is distinct from old.email
+     or (old.aktivan and not new.aktivan) or new.uloga = 'stanica' then
+    delete from privatno.pinovi where clan_id = new.id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists clanovi_pin on public.clanovi;
+create trigger clanovi_pin after update on public.clanovi for each row execute function public.clanovi_pin();
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 
@@ -2289,6 +2343,8 @@ grant execute on function
   public.stanica_clanovi(), public.provjeri_pin(uuid, text)
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
+revoke execute on function public.zapisi_tablet_sesiju(uuid, uuid), public.ocisti_tablet_sesije() from authenticated, anon, public;
+grant execute on function public.zapisi_tablet_sesiju(uuid, uuid) to service_role;
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
   public.obavijest_oruzarima(text, text, text, text, boolean), public.uzmi_obavijesti(), public.dnevne_obavijesti(),
   public.pozovi_slanje(), public.obavijesti_ponovi(), public.vrati_u_red(bigint, text)
@@ -2353,10 +2409,11 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261229'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261230'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
 select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');
 select cron.schedule('obavijesti-ponovi', '*/5 * * * *', 'select public.obavijesti_ponovi()');
+select cron.schedule('tablet-sesije', '*/10 * * * *', 'select public.ocisti_tablet_sesije()');

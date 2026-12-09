@@ -188,6 +188,7 @@ const IKONE = {
 
 /* ---------- prijava ---------- */
 function zaslon(html){
+  prikazStanice();   // npr. odjava s tableta: prikaz se vraća na običan
   el("app").style.display = "none";
   const p = el("prijava"); p.style.display = "flex";
   // isti red kao u aplikaciji: znak i naziv na nebu, isti obris planine, pa sadržaj na tlu
@@ -275,6 +276,7 @@ function odjava(){
 }
 async function odjavaSad(){
   const tk = SES && SES.access_token;
+  try{ localStorage.removeItem(OTV_K); }catch(e){}   // poveznica koja čeka ne ostaje za sljedećeg člana na ovom uređaju
   if(SES_KAO){ authPoziv("logout?scope=local", {}, SES_KAO.access_token).catch(() => {}); SES_KAO = null; NA_STANICI.stanica = null; }
   // odjava miče obavijesti s ovog uređaja: tko se ovdje prijavi poslije, ne dobiva tuđe obavijesti
   const sub = OBAV.pretplata; OBAV.pretplata = null;
@@ -354,9 +356,17 @@ function otvoriCekano(){
    Nepoznata oznaka čeka svježe podatke, uz poruku da se otvara. */
 function otvoriCekanoAkoPoznato(){
   let ceka = ""; try{ ceka = localStorage.getItem(OTV_K) || ""; }catch(e){}
-  if(!ceka || prvaLozinka()) return;
-  if(ceka.startsWith("t:") || postojiKod(ceka)){ otvoriCekano(); return; }
+  if(!ceka || prvaLozinka()) return "";
+  if(ceka.startsWith("t:") || postojiKod(ceka)){ otvoriCekano(); return ceka; }
   toast("Otvaram " + ceka.slice(2) + " čim stignu svježi podaci.", "ok", 3000);
+  return "";
+}
+const naKomadu = id => el("ov").classList.contains("on") && ((el("sheet").querySelector(".sheet-h .code") || {}).textContent || "") === id;
+/* Poveznica koja je čekala svježe podatke, a član je u međuvremenu otvorio drugi list: ne otvara se preko njega,
+   nego se nudi u poruci, i ne ostaje na uređaju za sljedeće pokretanje ili sljedećeg člana. */
+function odbaciCekano(){
+  let c = ""; try{ c = localStorage.getItem(OTV_K) || ""; localStorage.removeItem(OTV_K); }catch(e){}
+  if(c && !c.startsWith("t:")) toast("Poveznica " + c.slice(2) + " nije otvorena jer je otvoren drugi list.", "warn", 8000, {t: "Otvori", f: () => otvoriOdrediste(c)});
 }
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
@@ -393,14 +403,22 @@ async function start(){
   if(!SES){ prikaziPrijavu(); return; }
   // Slab signal: kad na uređaju postoje zadnji podaci istog računa, aplikacija se odmah otvara s njima, a svježe učitava
   // u pozadini. Tek ako ni to ne uspije, prikazuje se traka "Nema veze" s vremenom podataka. Poveznica s naljepnice
-  // (#o=, #m=) otvara se tek sa svježim podacima, da komad dodan u međuvremenu ne javi "nije u inventaru".
+  // (#o=, #m=) otvara se odmah ako je komad u spremljenim podacima (a kad stignu svježi, njegova se kartica osvježi);
+  // nepoznata oznaka čeka svježe podatke, da komad dodan u međuvremenu ne javi "nije u inventaru".
   const spremljeno = procitajPodatke(korisnikIzSesije());
   let odmah = false;
   if(spremljeno){ JA = spremljeno.ja; odmah = prikaziSpremljene(spremljeno); if(!odmah) JA = null; }
-  if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); otvoriCekanoAkoPoznato(); }
+  let izSpremljenih = "";
+  if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); izSpremljenih = otvoriCekanoAkoPoznato(); }
   else zaslon(`<div class="prijava-box"><p>Učitavam...</p></div>`);
-  // poveznica koja još čeka svježe podatke ne prekriva list koji je član u međuvremenu otvorio
-  const cekano = () => { if(!prvaLozinka() && !el("ov").classList.contains("on")) otvoriCekano(); };
+  const cekano = () => {
+    if(prvaLozinka()) return;
+    // komad otvoren iz spremljenih podataka: kad stignu svježi, njegova se kartica otvara ponovno (ako je još otvorena)
+    if(izSpremljenih){ const id = izSpremljenih.slice(2); if(izSpremljenih.startsWith("o:") && naKomadu(id)) openItem(id); return; }
+    // poveznica koja je čekala ne prekriva list koji je član u međuvremenu otvorio, a ni ne ostaje za sljedeći put
+    if(el("ov").classList.contains("on")){ odbaciCekano(); return; }
+    otvoriCekano();
+  };
   // odjava (pa prijava drugog člana) dok pokretanje čeka odgovor: ovo pokretanje više ne vrijedi
   const prijava = PRIJAVA_BR, nevazece = () => prijava !== PRIJAVA_BR;
   try{

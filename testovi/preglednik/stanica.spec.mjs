@@ -125,3 +125,42 @@ test('odjava miče obavijesti s uređaja', async ({ page }) => {
   await expect.poll(() => maknuto && maknuto.p_endpoint).toBe('https://push.test/uredaj-1');
   expect(await page.evaluate(() => window.odjavljeno)).toBe(true);
 });
+
+// Ispravci nakon pregleda PR-a #59
+test('tipkovnica ne šalje PIN kad je ploča za PIN zatvorena', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  let poziva = 0;
+  await page.route(/\/functions\/v1\/clanovi/, async (r) => { poziva++; await r.continue(); });
+  await page.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click();
+  await page.locator('#sheet').getByRole('button', { name: /Ana Članica/ }).click();
+  await page.locator('#sheet button.x').first().click();
+  await page.evaluate(() => go('oprema'));
+  await page.locator('#view input.search').fill('');
+  await page.locator('#view input.search').pressSequentially('2468');
+  await expect(page.locator('#view input.search')).toHaveValue('2468');
+  await page.waitForTimeout(300);
+  expect(poziva).toBe(0);
+  await expect(page.locator('#ov')).not.toHaveClass(/\bon\b/);
+});
+
+test('zadužnica složena na tabletu prelazi na člana koji se prijavi PIN-om', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await page.evaluate(() => kosDodaj(['ZB-RAS-001']));
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  expect(await page.evaluate(() => KOS)).toContain('ZB-RAS-001');
+  await expect(page.locator('#sheet')).toContainText('ZB-RAS-001');   // zadužnica je otvorena za slanje
+  await page.evaluate(() => { KOS = []; kosSpremi(); zavrsiNaStanici(); });
+});
+
+test('nakon Gotovo podaci člana odmah nestaju s tableta, i dok se tablet osvježava', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ivo Oružar', '1357');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oružar');
+  expect(await page.evaluate(() => CL.length)).toBeGreaterThan(0);   // oružar vidi članove
+  await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+  await page.locator('#probni .na-stanici').getByRole('button', { name: 'Gotovo' }).click();
+  expect(await page.evaluate(() => [CL.length, JA.uloga])).toEqual([0, 'stanica']);
+  await expect(page.locator('#view')).toContainText('Tablet u stanici');
+  await page.unroute(/\/rest\/v1\/oprema_stanje/);
+});

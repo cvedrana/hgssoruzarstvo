@@ -81,7 +81,7 @@ function vRobaClan(){
   </div>`;
 }
 function vRobaOruzar(){
-  const otv = robaOtvoreni(), clanovi = CL.filter(c => c.aktivan);
+  const otv = robaOtvoreni(), clanovi = CL.filter(c => c.aktivan && c.uloga !== "stanica");
   const zaNabavu = [];
   ROBA.art.forEach(a => a.vel.forEach(v => { const n = zalihaOd(a.id, v), t = otv.filter(z => z.art === a.id && z.vel === v).length;
     if(t > n) zaNabavu.push(a.n + " " + velNaziv(v) + " × " + (t - n)); }));
@@ -133,7 +133,7 @@ function robaKarton(id){
 function izdajRobuForm(clanId, artId, vel, zahId){
   const arts = ROBA.art.filter(a => a.aktivan || a.id === Number(artId));
   if(!arts.length){ toast("Prvo dodaj artikl robe.", "warn"); artiklForm(); return; }
-  const a0 = artOd(artId) || arts[0], clanovi = CL.filter(c => c.aktivan);
+  const a0 = artOd(artId) || arts[0], clanovi = CL.filter(c => c.aktivan && c.uloga !== "stanica");
   list(`${glava("Roba", "Izdaj robu")}
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog();robaGumb()">

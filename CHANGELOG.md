@@ -271,6 +271,16 @@
   - Gumb „Otvori“ u skeneru i nakon promjene načina kaže da radi bez veze.
   - Hitan posao na Početnoj ima tamnozlatnu crtu i u svijetlom izgledu, pa se razlikuje i po svjetlini. Na mobitelu obrub fokusa na izboru izgleda nije odrezan.
 - Uloga pročelnik u aplikaciji se zove admin: u izborniku, obrascu člana i porukama aplikacije i baze. Prava se ne mijenjaju, a u bazi uloga i dalje ima vrijednost `procelnik`. Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Tablet u stanici, ispravci nakon neovisnog pregleda PR-a #59:
+  - PIN se postavlja tek kad član početnu lozinku zamijeni svojom. Kad oružar članu postavi početnu lozinku, kad član dobije pravo na blagajnu, promijeni račun ili bude isključen, PIN prestaje vrijediti.
+  - Najčešći PIN-ovi (1234, 0000 i slični) se ne primaju. Pet pogrešnih pokušaja zaredom zaključa PIN na 15 minuta, a deset od zadnjeg uspjeha dok ga član ne postavi ponovno. Član tada dobije obavijest.
+  - Prijava s tableta vrijedi najviše 30 minuta, i kad nitko ne dodirne Gotovo. Tablet je izdaje samo postojećem računu toga člana.
+  - Tipkovnica ne upisuje PIN kad je ploča za PIN zatvorena. Zadužnica složena na tabletu prelazi na člana koji se prijavi. Skeniranje se računa kao rad, pa član ne bude odjavljen usred niza. Nakon Gotovo podaci člana odmah nestaju sa zaslona.
+  - Tablet u stanici ne može biti zadužen ni dobiti robu.
+- Poveznice s naljepnice i spremanje, ispravci nakon pregleda PR-a #60:
+  - Komad otvoren iz spremljenih podataka osvježi se kad stignu svježi. Poveznica koja je čekala, a član je u međuvremenu otvorio drugi list, ne ostaje za sljedeće pokretanje ili sljedećeg člana, nego se nudi u poruci.
+  - Spremanje koje ne dobije odgovor također poništava starija učitavanja. Promjena količine potrošnog materijala pokreće novo učitavanje kad je jedno trajalo.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

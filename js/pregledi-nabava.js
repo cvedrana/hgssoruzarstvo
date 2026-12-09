@@ -386,6 +386,10 @@ function brisi(tablica, id, naziv){
 async function adj(cid, delta){
   const c = S.cons.find(x => x.id === cid); if(!c) return;
   c.kol = Math.max(0, c.kol + delta); render();
-  try{ c.kol = await rpc("potrosno_promjena", {p_id: cid, p_delta: delta}); nakonSpremanja(); render(); }
+  try{
+    c.kol = await rpc("potrosno_promjena", {p_id: cid, p_delta: delta});
+    nakonSpremanja(); render();
+    if(UCITAVA) osvjezi().catch(() => {});   // učitavanje koje je trajalo više ne vrijedi: novo, da podaci ne ostanu stari
+  }
   catch(e){ greska(e); try{ await osvjezi(); }catch(x){} }
 }
