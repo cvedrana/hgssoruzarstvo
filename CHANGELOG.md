@@ -313,6 +313,7 @@
   - Verzija sheme: aplikacija i `schema.sql` moraju tražiti istu verziju, a jednokratne nadogradnje ne smiju biti novije od nje.
   - Nadogradnja baze: probni podaci stare verzije moraju se upisati, a nakon nadogradnje broj redova u glavnim tablicama mora ostati isti.
   - CI koristi PostgREST 16.7, kao i lokalni testovi (Supabase koristi 17.1, koja još nije javno objavljena).
+- Pretraga opreme više ne crta cijeli zaslon na svako slovo: pričeka kratku stanku u tipkanju i osvježi samo popis. Polje za pretragu ostaje isto, pa se tipkovnica, kursor i prijedlozi na mobitelu ne prekidaju.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

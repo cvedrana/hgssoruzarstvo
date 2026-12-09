@@ -116,17 +116,23 @@ function vOprema(){
   if(!S.items.length) return `<div class="bar">${segOprema()}</div><div class="card"><div class="empty"><b>Bijela mrlja na karti</b>
     Inventar je još prazan.${or ? "" : " Oružar ga upravo popunjava."}</div>
     ${or ? `<button class="btn" onclick="go('novo')">Unesi opremu</button>` : ""}</div>`;
-  const prazno = !filt.q && !filt.zona && !filt.kat && !filt.status && !filt.dost && !filt.vrsta;
-  if(OPR_POGLED === "vrste" && poVrsti() && prazno) return vVrste();
-  const sve = filtrirana(true), list = filt.kat ? sve.filter(i => i.kat === filt.kat) : sve;
-  const poKat = {}; sve.forEach(i => { poKat[i.kat] = (poKat[i.kat] || 0) + 1; });
-  const gr = grupiraj(list).sort(poNazivu);
-  const imaFiltar = filt.q || filt.zona || filt.kat || filt.status || filt.dost || filt.vrsta;
+  if(poVrstamaSad()) return vVrste();
+  // popis ispod pretrage je zaseban dio: pretraga osvježava samo njega, a polje za pretragu ostaje isto
   return `<div class="bar">
       <input class="search" type="text" placeholder="Traži po nazivu, oznaci, proizvođaču ili mjestu" value="${esc(filt.q)}" oninput="traziOpremu(this)" aria-label="Traži opremu">
       ${segOprema()}
     </div>
-    ${filt.vrsta ? `<div class="vrsta-f"><span>Vrsta spašavanja</span><button class="chip on" onclick="filt.vrsta='';${poVrsti() ? "OPR_POGLED='vrste';" : ""}render()" aria-label="Makni filtar vrste">${esc(vrstaNaziv(filt.vrsta) || filt.vrsta)} <b aria-hidden="true">&times;</b></button></div>` : ""}
+    <div id="opr_popis">${vOpremaPopis()}</div>`;
+}
+/* Prikaz po vrstama spašavanja kad nijedan filtar nije postavljen. */
+const poVrstamaSad = () => OPR_POGLED === "vrste" && poVrsti() && !filt.q && !filt.zona && !filt.kat && !filt.status && !filt.dost && !filt.vrsta;
+function vOpremaPopis(){
+  const or = jeOruzar();
+  const sve = filtrirana(true), list = filt.kat ? sve.filter(i => i.kat === filt.kat) : sve;
+  const poKat = {}; sve.forEach(i => { poKat[i.kat] = (poKat[i.kat] || 0) + 1; });
+  const gr = grupiraj(list).sort(poNazivu);
+  const imaFiltar = filt.q || filt.zona || filt.kat || filt.status || filt.dost || filt.vrsta;
+  return `${filt.vrsta ? `<div class="vrsta-f"><span>Vrsta spašavanja</span><button class="chip on" onclick="filt.vrsta='';${poVrsti() ? "OPR_POGLED='vrste';" : ""}render()" aria-label="Makni filtar vrste">${esc(vrstaNaziv(filt.vrsta) || filt.vrsta)} <b aria-hidden="true">&times;</b></button></div>` : ""}
     <div class="chips"><button class="chip ${filt.kat ? "" : "on"}" onclick="filt.kat='';render()">Sve<b>${sve.length}</b></button>
       ${Object.keys(KAT).filter(k => poKat[k]).map(k => `<button class="chip ${filt.kat === k ? "on" : ""}" onclick="filt.kat=${js(k)};render()">${esc(KAT[k])}<b>${poKat[k]}</b></button>`).join("")}</div>
     <div class="bar">
@@ -144,10 +150,20 @@ function vOprema(){
         : `<div class="empty"><b>Bijela mrlja na karti</b>Nema opreme za zadane filtre.</div>`}
     </div>`;
 }
+/* Pretraga (korak 36 plana): ne crta cijeli zaslon na svako slovo. Pričeka kratku stanku u tipkanju, pa osvježi samo popis;
+   polje za pretragu ostaje isto (tipkovnica, kursor i prijedlozi na mobitelu se ne prekidaju). Cijeli zaslon crta se
+   samo kad se mijenja oblik prikaza (prikaz po vrstama spašavanja i popis). */
+let TRAZI_T = 0;
 function traziOpremu(e){
-  filt.q = e.value; const p = e.selectionStart; render();
-  const n = document.querySelector(".search");
-  if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(x){} }
+  filt.q = e.value;
+  clearTimeout(TRAZI_T);
+  TRAZI_T = setTimeout(() => {
+    const popis = el("opr_popis");
+    if(TAB === "oprema" && popis && !poVrstamaSad()){ popis.innerHTML = vOpremaPopis(); return; }
+    const p = e.selectionStart; render();
+    const n = document.querySelector(".search");
+    if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(x){} }
+  }, 150);
 }
 
 /* Skupina jednakih komada: koliko ih je, gdje su i koliko ih ide na zadužnicu. */
