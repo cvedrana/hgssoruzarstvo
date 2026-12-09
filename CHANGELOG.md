@@ -8,6 +8,10 @@
   - Oružar odbacuje neosnovanu prijavu s kartice komada, uz razlog. Prijava ostaje u povijesti („Odbačeno (ime): razlog“). Komad koji je bio u karanteni samo zbog nje vraća se u stanje prije prijave, zadužen ako je još kod člana.
   - Na Pregledima se sve prijave jednog člana koje drže tri ili više komada u karanteni mogu odbaciti odjednom.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Tablet bez blagajne i odluka admina (korak 40):
+  - S prijave PIN-om na tabletu nema blagajne, dežurstava ni odluke o nabavi. Tko vidi nečiji PIN od 4 znamenke, s njim više ne radi s novcem i ne odlučuje u tuđe ime. Na svom mobitelu sve ostaje isto.
+  - Račun tableta u stanici otvara i mijenja samo admin. S takvim računom PIN-ovi bi se mogli pogađati i izvan stanice.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 
