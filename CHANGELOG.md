@@ -299,6 +299,13 @@
   - Dok član snima fotografiju za zadužnicu, tablet ga ne odjavljuje (do 5 minuta).
   - Ponovno pokretanje sheme više ne briše i ne stvara iznova funkcije `lozinka_promijenjena` i `provjeri_pin`, pa ni nakratko nisu dostupne svima. Testovi to sada provjeravaju za sve funkcije.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Točna povijest:
+  - Povijest na kartici komada učitava se za taj komad, pa ne staje na zadnjih 300 zaduženja.
+  - Prijava oštećenja zaduženog komada stavlja ga u karantenu, a zaduženje ostaje otvoreno dok ga oružar stvarno ne zaprimi, pa se zna kod koga je. Prije se zatvaralo kao da ga je vratio onaj tko je prijavio. Ako prijavi netko drugi, član koji ga ima dobiva obavijest da ga vrati. Dok je komad u karanteni i još vani, ne vraća se u uporabu i ne rashoduje se.
+  - Dva oružara ne brišu jedan drugome izmjene: uređivanje opreme sprema samo promijenjena polja, a preslagivanje samo označeni korak.
+  - Provjera prije izdavanja zaključava komad, pa istodobnu karantenu ne može prepisati zaduženje.
+  - Poruka o isteklom servisu više nema dvije točke na kraju.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
