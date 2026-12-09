@@ -215,14 +215,20 @@ async function radnja(posao, poruka, ostaviList, ponisti){
     // možda se veza upravo vratila: provjeri jednom (bez mreže odmah), a ako je nema, ne šalji ništa
     if(navigator.onLine !== false){
       try{ await ucitaj(); }
-      catch(e){ if(e.odjava){ pusti(); greska(e); return false; } }   // prijava je istekla: na prijavu, a ne "nema veze"
+      catch(e){
+        if(e.odjava){ pusti(); greska(e); return false; }   // prijava je istekla: na prijavu, a ne "nema veze"
+        if(e.zastarjelo){ pusti(); return false; }          // u međuvremenu se prijavio drugi član: ova radnja nije njegova
+      }
       render();
     }
     if(BEZ_VEZE){ pusti(); toast("Nema veze, pa ništa nije spremljeno. Pokušaj ponovno kad se veza vrati.", "warn", 6000); return false; }
   }
   let rez;
   try{ rez = await posao(); }
-  catch(e){ pusti(); greska(e); osvjezi().catch(() => {}); return false; }
+  catch(e){
+    if(e && e.mreza) nakonSpremanja();   // spremanje je možda ipak stiglo do baze: ni tada starija učitavanja ne vrijede
+    pusti(); greska(e); osvjezi().catch(() => {}); return false;
+  }
   nakonSpremanja();
   if(rez === BEZ_PONISTI) ponisti = null;
   pusti();

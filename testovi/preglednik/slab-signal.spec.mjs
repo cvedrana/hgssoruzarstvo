@@ -252,17 +252,19 @@ test('nakon spremanja starije učitavanje ne vraća stanje od prije, ni kad osvj
   await page.evaluate(() => {
     const pravi = dohvatiPodatke; let n = 0;
     window.vratiDohvat = () => { window.dohvatiPodatke = pravi; };
+    let pusti; window.pustiStaro = new Promise((k) => { pusti = k; }); window.pustiStaroSad = () => pusti();
+    window.procitanoStaro = false;
     window.dohvatiPodatke = async () => {
-      if(n++ === 0){ const d = await pravi(); await new Promise((k) => setTimeout(k, 1500)); return d; }   // krenulo prije spremanja
-      const e = new Error('Nema veze'); e.mreza = true; throw e;                                         // osvježavanje nakon spremanja
+      if(n++ === 0){ const d = await pravi(); window.procitanoStaro = true; await window.pustiStaro; return d; }   // krenulo prije spremanja
+      const e = new Error('Nema veze'); e.mreza = true; throw e;                                                   // osvježavanje nakon spremanja
     };
     window.staro = ucitaj();
   });
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.procitanoStaro)).toBe(true);
   try {
     await page.locator('#sheet').getByRole('button', { name: 'Na servis' }).click();
     await expect(page.locator('.toast').filter({ hasText: 'na servisu' })).toBeVisible();
-    await page.evaluate(() => window.staro);
+    await page.evaluate(() => { window.pustiStaroSad(); return window.staro; });   // staro stiže tek nakon spremanja
     expect(await page.evaluate(() => BEZ_VEZE > 0)).toBe(true);           // podaci na zaslonu nisu svježi i to se vidi
     expect((await spremljeno(page)).kad).toBe(kadPrije);                  // staro stanje nije spremljeno kao svježe
   } finally {
@@ -296,9 +298,11 @@ test('poveznica s naljepnice: poznati komad otvara se odmah, a ona koja čeka ne
     await page.goto('/#o=ZB-RAS-778');
     await expect(poruka(page)).toContainText('Otvaram ZB-RAS-778');
     await page.evaluate(() => openItem('ZB-RAS-001'));
-    await page.waitForTimeout(2200);   // svježi podaci su stigli
+    await expect.poll(() => page.evaluate(() => ZADNJE_UCITANO > Date.now() - 60000 && !UCITAVA), { timeout: 8000 }).toBe(true);   // svježi su stigli
     await expect(page.locator('#sheet')).toContainText('ZB-RAS-001');
     await expect(page.locator('#sheet')).not.toContainText('Druga testna svjetiljka');
+    expect(await page.evaluate(() => localStorage.getItem('oruzarna_otvori_v1'))).toBeNull();   // ne ostaje za sljedeći put
+    await expect(page.locator('.toast').filter({ hasText: 'nije otvorena' }).getByRole('button', { name: 'Otvori' })).toBeVisible();
   } finally {
     await page.unroute(/\/rest\/v1\/oprema_stanje/);
     sql(`select set_config('oruzarna.rpc', '1', false); delete from public.oprema where id = 'ZB-RAS-778'`);
@@ -311,4 +315,19 @@ test('ručno osvježavanje bez veze kaže da podaci nisu osvježeni', async ({ p
   await page.evaluate(() => rucnoOsvjezi());
   await expect(poruka(page)).toContainText('Nema veze, pa podaci nisu osvježeni.');
   await page.unroute(REST);
+});
+
+test('komad otvoren s naljepnice iz spremljenih podataka osvježi se kad stignu svježi (pregled PR-a #60)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA SERVISU' where id = 'ZB-RAS-001'`);
+  try {
+    await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+    await page.goto('about:blank');
+    await page.goto('/#o=ZB-RAS-001');
+    await expect(page.locator('#sheet .pill').first()).toHaveText('Dostupno');          // odmah, iz spremljenih
+    await expect(page.locator('#sheet .pill').first()).toHaveText('Na servisu', { timeout: 8000 });   // svježe stanje
+  } finally {
+    await page.unroute(/\/rest\/v1\/oprema_stanje/);
+    sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
+  }
 });

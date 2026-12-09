@@ -60,7 +60,8 @@ async function tsTipka(k){
 }
 // PIN i s tipkovnicom tableta
 document.addEventListener("keydown", e => {
-  if(!el("ts_tipke") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(!jeStanica() || !el("ts_tipke") || !el("ov").classList.contains("on") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.target && e.target.closest && e.target.closest("input, textarea, select")) return;
   if(/^[0-9]$/.test(e.key)){ e.preventDefault(); tsTipka(e.key); }
   else if(e.key === "Backspace"){ e.preventDefault(); tsTipka("⌫"); }
 });
@@ -73,11 +74,14 @@ async function pocniNaStanici(s){
   try{ profil = await rpc("moj_profil"); }catch(e){ SES_KAO = null; throw e; }
   if(!profil || !profil[0] || profil[0].uloga === "stanica"){ SES_KAO = null; throw new Error("Član nije pronađen."); }
   NA_STANICI.stanica = stanica; NA_STANICI.zadnje = Date.now();
+  const kos = KOS.slice();   // što je složeno na tabletu prije „Tko si?“, ide na zadužnicu člana
   JA = profil[0]; TAB = "ploca"; KAO_CLAN = false;
-  kosZaKorisnika(); zaboraviUcitavanja(); closeSheet();
+  kosZaKorisnika(); KOS = [...new Set(KOS.concat(kos))]; kosSpremi();
+  zaboraviUcitavanja(); closeSheet();
   try{ await ucitaj(); }catch(e){ greska(e); }
   render();
   toast(JA.ime + " radi na tabletu. Kad završiš, dodirni Gotovo.", "ok", 5000);
+  if(kos.length) otvoriZaduznicu();
 }
 /* Kraj rada člana: njegova prijava na tabletu se odjavljuje, a tablet se vraća na pregled stanja. */
 async function zavrsiNaStanici(poruka){
@@ -86,7 +90,10 @@ async function zavrsiNaStanici(poruka){
   if(kao) authPoziv("logout?scope=local", {}, kao.access_token).catch(() => {});
   JA = NA_STANICI.stanica; NA_STANICI.stanica = null;
   TAB = "ploca"; KAO_CLAN = false; closeSheet(); ocistiOdabir();
-  kosZaKorisnika(); zaboraviUcitavanja();
+  // podaci člana odmah nestaju sa zaslona (na slabom signalu tablet se osvježava i dulje)
+  S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; CL = [];
+  BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};
+  kosZaKorisnika(); zaboraviUcitavanja(); render();
   try{ await ucitaj(); }catch(e){}
   render();
   if(poruka) toast(poruka, "ok", 4000);

@@ -70,6 +70,7 @@ function otvoriKod(){
 }
 /* Jedan skenirani komad u nizu. Vraća true ako je dodan. */
 function nizKod(c){
+  if(naStanici()) NA_STANICI.zadnje = Date.now();   // član koji skenira na tabletu je aktivan
   const javi = (t, v) => { NIZ.lista.unshift({t, v: v || "ok"}); NIZ.lista = NIZ.lista.slice(0, 6); nizPrikaz(); if(v === "warn") toast(t, "warn", 2200); };
   if(!c.startsWith("o:")){ javi("U nizu se skeniraju komadi, ne police.", "warn"); return false; }
   const i = byId(c.slice(2));
@@ -131,6 +132,7 @@ async function pokreniKameru(){
   let zadnje = 0, pauzaDo = 0;
   const korak = async t => {
     if(SK.stream !== tok) return;
+    if(naStanici()) NA_STANICI.zadnje = Date.now();   // kamera je upaljena: član je uz tablet
     if(t - zadnje > 180 && t > pauzaDo && v.readyState >= 2){
       zadnje = t;
       try{

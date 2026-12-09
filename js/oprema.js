@@ -280,7 +280,7 @@ function otvoriZaduznicu(){
       <div class="frm">
         ${or ? `<div class="f"><label for="k_clan">Kome</label><select id="k_clan" onchange="kosGumb()">
           <option value="">Odaberi člana…</option>
-          ${CL.filter(c => c.aktivan).map(c => `<option value="${esc(c.id)}" ${KOS_F.clan === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
+          ${CL.filter(c => c.aktivan && c.uloga !== "stanica").map(c => `<option value="${esc(c.id)}" ${KOS_F.clan === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
         <div class="f"><label for="k_vrsta">Vrsta zaduženja</label><select id="k_vrsta" onchange="el('k_rokf').style.display=this.value==='trajno'?'none':''">
           <option value="rok">S rokom povrata</option><option value="trajno" ${trajno ? "selected" : ""}>Trajno, osobna oprema</option></select></div>` : ""}
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>

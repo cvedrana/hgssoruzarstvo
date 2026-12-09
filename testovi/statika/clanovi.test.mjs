@@ -120,15 +120,17 @@ test('oružar ne postavlja lozinku članu koji vodi blagajnu, a admin smije', as
 });
 
 // Tablet u stanici (korak 30): PIN provjerava baza s prijavom tableta, a prijavu člana izdaje Admin API.
-function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr' }) {
+const ZETON_TABLETA = 'zaglavlje.' + Buffer.from(JSON.stringify({ sub: 'u-ana', session_id: 'sesija-1' })).toString('base64url') + '.potpis';
+function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr', user_id: 'u-ana' }, { racun = 'u-ana', vrsta = 'magiclink' } = {}) {
   const pozivi = [];
   const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
   const fetch = async (url, opc) => {
     const put = new URL(url).pathname;
     pozivi.push({ put, prijava: (opc.headers || {}).Authorization || '', tijelo: opc.body ? JSON.parse(opc.body) : null });
     if (put === '/rest/v1/rpc/provjeri_pin') return odg(200, [ishod]);
-    if (put === '/auth/v1/admin/generate_link') return odg(200, { hashed_token: 'jednokratno', verification_type: 'magiclink', email: 'clan@test.hr' });
-    if (put === '/auth/v1/verify') return odg(200, { access_token: 'clanov-zeton', refresh_token: 'clanov-osvjezi', expires_in: 3600, expires_at: 1 });
+    if (put === '/auth/v1/admin/generate_link') return odg(200, { id: racun, hashed_token: 'jednokratno', verification_type: vrsta, email: 'clan@test.hr' });
+    if (put === '/auth/v1/verify') return odg(200, { access_token: ZETON_TABLETA, refresh_token: 'clanov-osvjezi', expires_in: 3600, expires_at: 1, user: { id: 'u-ana' } });
+    if (put === '/rest/v1/rpc/zapisi_tablet_sesiju') return odg(204, null);
     return odg(404, { message: 'nema ' + put });
   };
   return { pozivi, env: { BAZA: 'http://supabase.test', KLJUC: 'servisni-kljuc', fetch } };
@@ -139,9 +141,11 @@ const naTabletu = (pin = '2468', clan = '10000000-0000-4000-8000-000000000003') 
 test('tablet u stanici: PIN s prijavom tableta, a prijava člana jednokratnom poveznicom', async () => {
   const o = okolinaStanice();
   const s = await obradi(naTabletu(), o.env);
-  assert.equal(s.access_token, 'clanov-zeton');
+  assert.equal(s.access_token, ZETON_TABLETA);
   assert.equal(s.refresh_token, 'clanov-osvjezi');
-  assert.deepEqual(o.pozivi.map((p) => p.put), ['/rest/v1/rpc/provjeri_pin', '/auth/v1/admin/generate_link', '/auth/v1/verify']);
+  assert.deepEqual(o.pozivi.map((p) => p.put), ['/rest/v1/rpc/provjeri_pin', '/auth/v1/admin/generate_link', '/auth/v1/verify', '/rest/v1/rpc/zapisi_tablet_sesiju']);
+  assert.deepEqual(o.pozivi[3].tijelo, { p_sesija: 'sesija-1', p_clan: '10000000-0000-4000-8000-000000000003' }, 'prijava s tableta zapisana je (rok 30 minuta)');
+  assert.equal(o.pozivi[3].prijava, 'Bearer servisni-kljuc');
   assert.equal(o.pozivi[0].prijava, 'Bearer zeton-tableta', 'PIN provjerava baza s prijavom tableta (samo račun „Stanica“)');
   assert.equal(o.pozivi[1].prijava, 'Bearer servisni-kljuc', 'poveznicu izdaje Admin API');
   assert.deepEqual(o.pozivi[1].tijelo, { type: 'magiclink', email: 'clan@test.hr' });
@@ -153,6 +157,8 @@ test('tablet u stanici: pogrešan, zaključan ili nepostojeći PIN ne izdaje pri
     [{ ishod: 'pogresan', email: null }, /Pogrešan PIN/, 400],
     [{ ishod: 'zakljucan', email: null }, /zaključan 15 minuta/, 429],
     [{ ishod: 'nema_pina', email: null }, /Još nemaš PIN/, 400],
+    [{ ishod: 'trajno_zakljucan', email: null }, /Postavi novi/, 429],
+    [{ ishod: 'pocetna_lozinka', email: null }, /zamijeni početnu lozinku/, 400],
   ]) {
     const o = okolinaStanice(ishod);
     await assert.rejects(obradi(naTabletu(), o.env), (e) => poruka.test(e.message) && e.status === status);
@@ -160,4 +166,12 @@ test('tablet u stanici: pogrešan, zaključan ili nepostojeći PIN ne izdaje pri
   }
   await assert.rejects(obradi(naTabletu('12a4'), okolinaStanice().env), /4 znamenke/);
   await assert.rejects(obradi(naTabletu('2468', 'nije-oznaka'), okolinaStanice().env), /Odaberi sebe/);
+});
+
+test('tablet u stanici: poveznica za novi ili tuđi račun nikoga ne prijavljuje', async () => {
+  for (const [opc, opis] of [[{ vrsta: 'signup' }, 'poveznica za novi račun'], [{ racun: 'netko-drugi' }, 'poveznica za drugi račun']]) {
+    const o = okolinaStanice(undefined, opc);
+    await assert.rejects(obradi(naTabletu(), o.env), /nije uspjela/, opis);
+    assert.ok(!o.pozivi.some((p) => p.put === '/auth/v1/verify'), opis + ': nema prijave');
+  }
 });
