@@ -280,7 +280,7 @@ function zatraziRobuForm(){
       <div class="f full"><label for="r_art">Što trebaš</label><select id="r_art" onchange="robaVelZahtjev()">
         ${arts.map(a => `<option value="${Number(a.id)}">${esc(a.n)}</option>`).join("")}</select></div>
       <div class="f"><label for="r_vel">Veličina</label><select id="r_vel"></select></div>
-      <div class="f full"><label for="r_razlog">Zašto</label><input type="text" id="r_razlog" placeholder="npr. stara je poderana"></div>
+      <div class="f full"><label for="r_razlog">Zašto</label><input type="text" id="r_razlog" maxlength="300" placeholder="npr. stara je poderana"></div>
     </div>
     <div class="acts"><button class="btn" onclick="posaljiZahtjevRobe()">Pošalji oružaru</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);

@@ -177,7 +177,7 @@ function prijaviDogadaj(id){
           <option>Dodir s kemikalijom</option><option>Oštar brid</option>
           <option>Velika vrućina ili hladnoća</option><option>Oštećenje</option><option>Drugo</option></select></div>
         <div class="f full"><label for="g_opis">Opis</label>
-          <textarea id="g_opis" rows="3" placeholder="Opiši što točnije možeš: gdje, kako i što se vidi na opremi."></textarea></div>
+          <textarea id="g_opis" rows="3" maxlength="500" placeholder="Opiši što točnije možeš: gdje, kako i što se vidi na opremi."></textarea></div>
       </div>
       <div class="acts">
         <button class="btn dgr" onclick="posaljiDogadaj(${js(id)})">Prijavi i stavi u karantenu</button>

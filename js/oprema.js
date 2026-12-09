@@ -302,7 +302,7 @@ function otvoriZaduznicu(){
           <option value="rok">S rokom povrata</option><option value="trajno" ${trajno ? "selected" : ""}>Trajno, osobna oprema</option></select></div>` : ""}
         <div class="f" id="k_rokf" style="${trajno ? "display:none" : ""}"><label for="k_rok">${or ? "Rok povrata" : "Do kada ti treba"}</label>
           <input type="date" id="k_rok" min="${iso(0)}" value="${esc(KOS_F.rok || iso(PRAG.zaduzenje_dana))}"></div>
-        <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
+        <div class="f"><label for="k_svrha">Aktivnost</label><input type="text" id="k_svrha" maxlength="200" placeholder="npr. visokogorstvo, speleo vježba, tečaj skijanja" value="${esc(KOS_F.svrha || "")}"></div>
         ${or ? "" : `<div class="f full"><label>Fotografija <span class="opc">(nije obavezna)</span></label>${slikeIzbor(KOS_SL, "kosSlika", "kosMakniSliku")}
           <div class="hint">Ako oružar nije u stanici, slikaj što uzimaš. Odobrit će na daljinu.</div></div>`}
       </div>

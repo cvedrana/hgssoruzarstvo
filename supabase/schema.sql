@@ -121,6 +121,8 @@ create table if not exists public.roba_zahtjevi (
   odluceno  date,
   odgovor   text not null default ''
 );
+alter table public.roba_zahtjevi drop constraint if exists roba_zahtjevi_duljina;   -- korak 43
+alter table public.roba_zahtjevi add constraint roba_zahtjevi_duljina check (length(razlog) <= 300 and length(velicina) <= 12) not valid;
 
 create table if not exists public.kategorije (
   kod   text primary key check (kod ~ '^[A-Z0-9]{2,5}$'),
@@ -235,6 +237,9 @@ alter table public.dogadaji add column if not exists status_prije text;
 alter table public.dogadaji add column if not exists odbaceno timestamptz;
 alter table public.dogadaji add column if not exists odbacio text not null default '';
 create index if not exists dogadaji_prijavio on public.dogadaji(prijavio_id, upisano) where vrsta = 'DOGADAJ';
+-- Najveće duljine teksta (korak 43); funkcije javljaju razumljivu poruku, ovo je zaštita za svaki drugi put upisa.
+alter table public.dogadaji drop constraint if exists dogadaji_opis_duljina;
+alter table public.dogadaji add constraint dogadaji_opis_duljina check (length(opis) <= 2000) not valid;
 
 create table if not exists public.zaduzenja (
   id            bigint generated always as identity primary key,
@@ -256,6 +261,8 @@ create table if not exists public.zaduzenja (
 -- Zadužnica povezuje više komada traženih ili izdanih zajedno.
 -- Trajno zaduženje (osobna oprema) nema rok povrata.
 alter table public.zaduzenja add column if not exists zaduznica uuid;
+alter table public.zaduzenja drop constraint if exists zaduzenja_svrha_duljina;   -- korak 43
+alter table public.zaduzenja add constraint zaduzenja_svrha_duljina check (length(svrha) <= 200) not valid;
 alter table public.zaduzenja add column if not exists trajno boolean not null default false;
 alter table public.zaduzenja alter column rok drop not null;
 alter table public.zaduzenja drop constraint if exists zaduzenja_rok_ili_trajno;
@@ -814,7 +821,7 @@ select o.*, p.datum as zadnji_pregled, p.pregledao,
        public.psa_razlog(o) as psa_razlog, public.zapreka(o) as zapreka,
        case when o.status in ('KARANTENA', 'NA PREGLEDU') then public.pregled_od(o) end as pregled_od,
        case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.nepregledani_sadrzaj(o) end as nepregledano,
-       d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko, d.id as prijava_id,
+       d.datum as prijava_datum, left(d.opis, 300) as prijava_opis, d.prijavio as prijava_tko, d.id as prijava_id,
        d.prijavio_id as prijava_clan, d.upisano as prijava_upisano,
        -- zadnja provjera kompleta: potvrda da je potpun ili ispravan pregled (spremnost Zone 0, korak 41)
        (select max(k.datum) from public.pregledi k where k.oprema_id = o.id
@@ -1089,6 +1096,8 @@ begin
   select * into o from public.oprema where id = p_oprema for no key update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if coalesce(trim(p_opis), '') = '' then raise exception 'Opiši što se dogodilo.'; end if;
+  -- najviše 500 znakova (korak 43): zadnju prijavu svi dobivaju pri svakom učitavanju
+  if length(trim(p_opis)) > 500 then raise exception 'Opis je predug: najviše 500 znakova.'; end if;
   insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio, prijavio_id, status_prije)
   values (o.id, v_datum, trim(p_opis), 'Karantena do pregleda.', public.moje_ime(), public.ja(), o.status);
   if o.status <> 'RASHODOVANO' then
@@ -1215,6 +1224,7 @@ create or replace function public.zatrazi_vise(p_oprema text[], p_rok date, p_sv
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v_ja uuid := public.ja(); v_z uuid := gen_random_uuid(); v_id text; o public.oprema;
 begin
+  if length(coalesce(trim(p_svrha), '')) > 200 then raise exception 'Svrha je preduga: najviše 200 znakova.'; end if;   -- korak 43
   if v_ja is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
   if p_oprema is null or coalesce(array_length(p_oprema, 1), 0) = 0 then
     raise exception 'Zadužnica je prazna.';
@@ -1580,6 +1590,9 @@ begin
                 and not (trim(p_velicina) = any(velicine))) then
     raise exception 'Te veličine nema za taj artikl.';
   end if;
+  -- korak 43: veličina i razlog kratki (zahtjevi ostaju u povijesti koju oružari učitavaju)
+  if length(trim(p_velicina)) > 12 then raise exception 'Veličina je preduga: najviše 12 znakova.'; end if;
+  if length(coalesce(trim(p_razlog), '')) > 300 then raise exception 'Razlog je predug: najviše 300 znakova.'; end if;
   if exists (select 1 from public.roba_zahtjevi
               where clan = public.ja() and artikl = p_artikl and status in ('CEKA','NARUCENO')) then
     raise exception 'Takav zahtjev već čeka oružara.';
@@ -2069,8 +2082,15 @@ drop policy if exists "zaduznice citanje" on storage.objects;
 create policy "zaduznice citanje" on storage.objects for select to authenticated
   using (bucket_id = 'zaduznice' and ((storage.foldername(name))[1] = public.ja()::text or public.je_oruzar()));
 drop policy if exists "zaduznice unos" on storage.objects;
+-- Korak 43: samo naziv kakav aplikacija daje, za zadužnicu koja je otvorena i pripada članu (oružar sprema i za druge), i
+-- najviše 12 fotografija po zadužnici. Inače bi član svojim nazivima i brojem datoteka mogao napuniti besplatni 1 GB.
 create policy "zaduznice unos" on storage.objects for insert to authenticated
-  with check (bucket_id = 'zaduznice' and (storage.foldername(name))[1] = public.ja()::text);
+  with check (bucket_id = 'zaduznice' and (storage.foldername(name))[1] = public.ja()::text
+    and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(uzeto|vraceno)-[0-9]+-[0-9]+\.jpg$'
+    and exists (select 1 from public.zaduzenja z where z.zaduznica::text = (storage.foldername(name))[2]
+                  and z.status in ('ZAHTJEV', 'AKTIVNO') and (z.clan_id = public.ja() or public.je_oruzar()))
+    and (select count(*) from storage.objects o where o.bucket_id = 'zaduznice'
+          and (storage.foldername(o.name))[2] = (storage.foldername(name))[2]) < 12);
 drop policy if exists "zaduznice brisanje" on storage.objects;
 create policy "zaduznice brisanje" on storage.objects for delete to authenticated
   using (bucket_id = 'zaduznice' and public.je_oruzar());
@@ -2107,6 +2127,8 @@ create table if not exists public.obavijesti_pretplate (
   uredaj    text not null default '',
   dodano    timestamptz not null default now()
 );
+alter table public.obavijesti_pretplate drop constraint if exists obavijesti_pretplate_kljucevi;   -- korak 43
+alter table public.obavijesti_pretplate add constraint obavijesti_pretplate_kljucevi check (length(p256dh) <= 100 and length(auth) <= 50) not valid;
 alter table public.obavijesti_pretplate enable row level security;
 drop policy if exists citanje on public.obavijesti_pretplate;
 create policy citanje on public.obavijesti_pretplate for select to authenticated using (clan_id = public.ja());
@@ -2147,6 +2169,11 @@ begin
   do update set naslov = excluded.naslov, tekst = excluded.tekst, hitno = excluded.hitno, stvoreno = now();
   return true;
 end $$;
+
+-- Je li obavijest s tom oznakom poslana u zadnjih 10 minuta (korak 43): tada se nova ne šalje.
+create or replace function public.nedavno_poslano(p_oznaka text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.obavijesti_red where oznaka = p_oznaka and poslano > now() - interval '10 minutes') $$;
 
 -- Obavijest svim oružarima (ili samo adminu), osim onome tko je napravio promjenu.
 create or replace function public.obavijest_oruzarima(p_naslov text, p_tekst text, p_url text default '',
@@ -2228,10 +2255,15 @@ begin
     raise exception 'Ovaj preglednik koristi nepoznat servis za obavijesti.';
   end if;
   if coalesce(p_p256dh, '') = '' or coalesce(p_auth, '') = '' then raise exception 'Pretplata je nepotpuna.'; end if;
+  -- pravi ključevi imaju 87 i 22 znaka (korak 43)
+  if length(p_p256dh) > 100 or length(p_auth) > 50 then raise exception 'Pretplata nije ispravna.'; end if;
   insert into public.obavijesti_pretplate(clan_id, endpoint, p256dh, auth, uredaj)
   values (public.ja(), p_endpoint, p_p256dh, p_auth, left(coalesce(p_uredaj, ''), 80))
   on conflict (endpoint) do update set clan_id = excluded.clan_id, p256dh = excluded.p256dh, auth = excluded.auth,
     uredaj = excluded.uredaj, dodano = now();
+  -- najviše 5 uređaja po članu, najnoviji ostaju: tisuće pretplata jednog člana usporile bi slanje svima (korak 43)
+  delete from public.obavijesti_pretplate where clan_id = public.ja() and id not in
+    (select id from public.obavijesti_pretplate where clan_id = public.ja() order by dodano desc, id desc limit 5);
 end $$;
 create or replace function public.makni_pretplatu(p_endpoint text) returns void
 language sql security definer set search_path = public as
@@ -2264,9 +2296,13 @@ begin
   if tg_op = 'INSERT' and new.status = 'ZAHTJEV' and new.zaduznica is not null then
     select count(*), min(rok), min(svrha) into n, v_rok, v_svrha from public.zaduzenja
      where zaduznica = new.zaduznica and status = 'ZAHTJEV';
-    perform public.obavijest_oruzarima('Nova zadužnica', new.clan_ime || ' traži ' || public.komada(n)
-      || coalesce(' za ' || nullif(trim(v_svrha), ''), '') || coalesce(', do ' || to_char(v_rok, 'FMDD. FMMM'), '') || '.',
-      'zaduznice', 'zad-' || new.zaduznica);
+    -- jedna obavijest po članu, a nova tek 10 minuta nakon poslane: zahtjev i otkazivanje u krugu inače šalju
+    -- oružarima obavijest za obaviješću (korak 43); zahtjevi su ionako na Početnoj
+    if not public.nedavno_poslano('zad-' || new.clan_id) then
+      perform public.obavijest_oruzarima('Nova zadužnica', new.clan_ime || ' traži ' || public.komada(n)
+        || coalesce(' za ' || nullif(trim(v_svrha), ''), '') || coalesce(', do ' || to_char(v_rok, 'FMDD. FMMM'), '') || '.',
+        'zaduznice', 'zad-' || new.clan_id);
+    end if;
   elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'AKTIVNO' then
     select count(*), min(rok) into n, v_rok from public.zaduzenja
      where status = 'AKTIVNO' and (zaduznica = new.zaduznica or id = new.id);
@@ -2294,8 +2330,10 @@ begin
   select naziv into v_art from public.roba_artikli where id = new.artikl;
   if tg_op = 'INSERT' and new.status = 'CEKA' then
     select ime into v_ime from public.clanovi where id = new.clan;
-    perform public.obavijest_oruzarima('Zahtjev za robu', coalesce(v_ime, 'Član') || ' traži: ' || coalesce(v_art, 'robu')
-      || coalesce(', ' || nullif(new.velicina, ''), '') || '.', 'roba', 'roba-' || new.id);
+    if not public.nedavno_poslano('roba-' || new.clan) then   -- kao kod zadužnica (korak 43)
+      perform public.obavijest_oruzarima('Zahtjev za robu', coalesce(v_ime, 'Član') || ' traži: ' || coalesce(v_art, 'robu')
+        || coalesce(', ' || nullif(new.velicina, ''), '') || '.', 'roba', 'roba-' || new.clan);
+    end if;
   elsif tg_op = 'UPDATE' and new.status is distinct from old.status and new.status in ('NARUCENO','IZDANO','ODBIJENO') then
     perform public.obavijest(new.clan,
       case new.status when 'IZDANO' then 'Roba je izdana' when 'NARUCENO' then 'Roba je naručena' else 'Zahtjev za robu je odbijen' end,
@@ -2688,7 +2726,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261241'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261242'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
