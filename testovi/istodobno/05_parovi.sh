@@ -6,9 +6,9 @@ par() {   # opis, priprema (kao vlasnik), komad koji drži treća radnja, prva r
   local opis="$1" prip="$2" drzi_komad="$3" r1="$4" r2="$5" prov="$6" r
   for red in 12 21; do
     svjeza_baza; sql "$prip" >/dev/null || pao "$opis: priprema nije prošla"
-    drzi "$drzi_komad"; sleep 0.5
-    if [ $red = 12 ]; then pokreni a "$r1"; sleep 0.5; pokreni b "$r2"; else pokreni b "$r2"; sleep 0.5; pokreni a "$r1"; fi
-    wait
+    drzi "$drzi_komad"
+    if [ $red = 12 ]; then pokreni a "$r1"; pokreni b "$r2"; else pokreni b "$r2"; pokreni a "$r1"; fi
+    pusti; wait
     bez_zastoja "$opis [$red]"
     if [ -n "$prov" ]; then r=$(sql "$prov"); [ -z "$r" ] || pao "$opis [$red]: $r"; fi
   done

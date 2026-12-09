@@ -356,6 +356,7 @@
   - Pretraga koja čeka stanku više ne vraća fokus u polje nakon „Poništi filtre“ ni ne crta popis na drugoj kartici.
   - Učitavanje koje stigne nakon promjene prijavljenog više ne sprema tuđe podatke na uređaj.
   - Testovi: istodobne radnje s dvije veze na bazu, nadogradnja uspoređuje sadržaj tablica (ne samo broj redova) i upisuje dodatne podatke kroz funkcije stare sheme, posebni znakovi i u dnevniku, kartonu člana, povratu i izvještajima, a spremište fotografija zadužnica nije javno.
+  - Nakon pregleda PR-ova #74 i #75: premještanje ili rashod kompleta i skupni pregled njegova sadržaja, kao i član koji javlja povrat dok ga oružar zaprima, više ne zapnu jedno na drugome (sadržaj kompleta i komadi zaključavaju se istim redom). Testovi istodobnih radnji ne ovise o pauzama, nego redoslijed slažu po stanju veza u bazi, a pravi zastoj padne za 30 s.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Kopija baze koja se stvarno radi i vraća (korak 4, nalazi pregleda od 9. 12.):
   - Noćna kopija nije se pokretala po rasporedu: posao je svaku noć prepisivao granu na kojoj je i sam raspored. U repozitoriju s kopijama kopije su sad na zasebnoj grani, a radi ih `supabase/kopija.sh` iz ovog repozitorija.

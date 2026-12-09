@@ -756,11 +756,15 @@ create trigger oprema_prije before insert or update on public.oprema
 create or replace function public.oprema_poslije() returns trigger
 language plpgsql as $$
 begin
+  -- sadržaj se zaključava po oznaci, istim redom kao u zakljucaj_opremu: inače bi premještanje ili rashod kompleta i
+  -- skupni pregled njegova sadržaja mogli zapeti jedan na drugome (pregled PR-ova #74 i #75)
   if new.zona is distinct from old.zona or new.mjesto_id is distinct from old.mjesto_id then
+    perform 1 from public.oprema where komplet = new.id order by id for no key update;
     update public.oprema set zona = new.zona, mjesto_id = new.mjesto_id where komplet = new.id;
   end if;
   -- Komplet rashodovan iz karantene: sigurnosna oprema iz njega prije ponovne uporabe ide na pregled (karantena).
   if old.status = 'KARANTENA' and new.status = 'RASHODOVANO' then
+    perform 1 from public.oprema where komplet = new.id order by id for no key update;
     perform set_config('oruzarna.rpc', '1', true);
     insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
     select d.id, public.danas(), 'Komplet ' || new.id || ' rashodovan je iz karantene.', 'Karantena do pregleda.', coalesce(public.moje_ime(), '')
@@ -1238,6 +1242,9 @@ create or replace function public.otkazi_zaduznicu(p_zaduznica uuid)
 returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
+  -- komadi prije zaduženja, kao kod odluke o zadužnici
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where zaduznica = p_zaduznica and status = 'ZAHTJEV'
+                                          and (clan_id = public.ja() or public.je_oruzar())));
   update public.zaduzenja set status = 'OTKAZANO', odluceno = now()
    where zaduznica = p_zaduznica and status = 'ZAHTJEV'
      and (clan_id = public.ja() or public.je_oruzar());
@@ -2073,6 +2080,8 @@ returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  -- komadi prije zaduženja, kao kod zaprimanja: inače član i oružar u istoj sekundi zapnu (pregled PR-ova #74 i #75)
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where id = any(p_ids) and clan_id = public.ja()));
   update public.zaduzenja set javljen_povrat = now(), povrat_napomena = left(coalesce(trim(p_napomena), ''), 500)
    where id = any(p_ids) and clan_id = public.ja() and status = 'AKTIVNO' and javljen_povrat is null;
   get diagnostics n = row_count;
@@ -2679,7 +2688,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261240'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261241'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
