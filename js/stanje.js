@@ -91,7 +91,7 @@ async function ucitaj(){
       BEZ_VEZE = s.kad;
       return;
     }
-    if(br < UCITAJ_OK) return;   // novije učitavanje je već na zaslonu
+    if(br < UCITAJ_OK || !d) return;   // novije učitavanje je već na zaslonu, ili se prijavljeni u međuvremenu promijenio
     UCITAJ_OK = br; BEZ_VEZE = 0; STARI_PODACI = 0; PODACI_OD = Date.now();
     spremiPodatke(d);
     primijeniPodatke(d);

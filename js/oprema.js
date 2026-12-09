@@ -158,11 +158,12 @@ function traziOpremu(e){
   filt.q = e.value;
   clearTimeout(TRAZI_T);
   TRAZI_T = setTimeout(() => {
+    if(TAB !== "oprema" || !e.isConnected) return;   // u međuvremenu je dodirnuto nešto drugo (kartica, filtar, vrste)
     const popis = el("opr_popis");
-    if(TAB === "oprema" && popis && !poVrstamaSad()){ popis.innerHTML = vOpremaPopis(); return; }
-    const p = e.selectionStart; render();
+    if(popis && !poVrstamaSad()){ popis.innerHTML = vOpremaPopis(); return; }
+    const fokus = document.activeElement === e, p = e.selectionStart; render();
     const n = document.querySelector(".search");
-    if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(x){} }
+    if(n && fokus){ n.focus(); try{ n.setSelectionRange(p, p); }catch(x){} }
   }, 150);
 }
 

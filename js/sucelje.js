@@ -532,6 +532,7 @@ function render(){
   povSkladi();
 }
 function go(t){
+  clearTimeout(TRAZI_T);   // pretraga koja je čekala stanku ne dolazi poslije na drugu karticu
   TAB = t; render(); window.scrollTo(0, 0);   // render() usklađuje i povijest
 }
 function otvoriVise(){

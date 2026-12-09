@@ -329,6 +329,16 @@
   - Uređivanje opreme sprema zonu, mjesto i komplet zajedno, kao i sigurnosna polja. Dio rashodovanog kompleta može se izvaditi iz njega.
   - Obavijest o karanteni počinje s „Ne koristi ga i vrati ga u oružarstvo“. Poruke s datumom više nemaju dvije točke na kraju. Brisanje probnih podataka radi i kad je komplet sa sigurnosnom opremom u karanteni. Povijest komada učitava se s indeksom, a prvo označavanje koraka preslagivanja jedan je zapis u dnevniku.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Ispravci nakon neovisnog pregleda PR-ova #71 do #73:
+  - Istodobne radnje više ne zapnu jedna na drugoj: komplet se zaključava odmah prije svojih dijelova, uvijek istim redom, i u skupnom pregledu, potvrdi kompleta, servisu, promjeni stanja i poništavanju povrata.
+  - Zahtjev člana zadržava komade dok se ne upiše: izdavanje ili prijava oštećenja pričeka ga, a dva zahtjeva i dalje ne čekaju jedan drugoga.
+  - Uklonjene su stare funkcije `zatrazi_opremu` i `zaduzi`; aplikacija ih više ne koristi.
+  - S prijave s tableta ne prolazi ni promjena velikih i malih slova u adresi e-pošte člana.
+  - Uređivanje opreme: izmjena samo norme ne briše datum proizvodnje koji je u međuvremenu upisao pregled. Kad se komplet ne može odabrati (npr. rashodovan je), obrazac to kaže, a spremanje vadi komad iz njega.
+  - Pretraga koja čeka stanku više ne vraća fokus u polje nakon „Poništi filtre“ ni ne crta popis na drugoj kartici.
+  - Učitavanje koje stigne nakon promjene prijavljenog više ne sprema tuđe podatke na uređaj.
+  - Testovi: istodobne radnje s dvije veze na bazu, nadogradnja uspoređuje sadržaj tablica (ne samo broj redova) i upisuje dodatne podatke kroz funkcije stare sheme, posebni znakovi i u dnevniku, kartonu člana, povratu i izvještajima, a spremište fotografija zadužnica nije javno.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

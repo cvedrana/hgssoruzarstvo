@@ -51,6 +51,9 @@ select t.greska($$ update public.clanovi set email = 'ivo-novi@test.hr' where em
 select t.greska($$ update public.clanovi set user_id = null where email = 'oruzar@test.hr' $$, 'svom mobitelu', 'ni svoj račun');
 select t.greska($$ update public.clanovi set uloga = 'oruzar' where email = 'clan@test.hr' $$, 'svom mobitelu', 'ni tuđu ulogu');
 select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = true where email = 'clan@test.hr' $$, 'svom mobitelu', 'ni oznaku početne lozinke');
+select t.greska($$ update public.clanovi set aktivan = false where email = 'clan@test.hr' $$, 'svom mobitelu', 'ni ne isključuje člana');
+select t.greska($$ update public.clanovi set blagajna = true where email = 'clan2@test.hr' $$, 'svom mobitelu', 'ni ne daje pravo na blagajnu');
+select t.greska($$ update public.clanovi set email = 'IVO@TEST.HR' where email = 'oruzar@test.hr' $$, 'svom mobitelu', 'ni samo velikim slovima');
 select t.greska($$ insert into public.clanovi (email, ime, uloga, aktivan) values ('novi@test.hr', 'Novi Član', 'clan', true) $$, 'svom mobitelu',
   'ni ne dodaje članove');
 update public.clanovi set ime = 'Ivo Oružar' where email = 'oruzar@test.hr';
