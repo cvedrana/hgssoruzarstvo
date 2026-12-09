@@ -17,6 +17,11 @@
   - Kartica kompleta i spremnost Zone 0 pokazuju zadnju provjeru kompleta (potvrdu ili ispravan pregled). U povijesti piše „Provjera kompleta: potpun“.
   - Dosadašnje potvrde kompleta pri nadogradnji postaju provjere kompleta. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Otvaranje bez čekanja mreže (korak 42): instalirana aplikacija na slabom signalu više ne ostaje prazna. Stranica čeka mrežu najviše 3 sekunde, a onda se otvara iz spremljene verzije. `config.js`, fontovi i manifest dolaze iz spremnika te verzije, kao i ostale datoteke. Kad mreža radi, i dalje stiže svježa stranica, pa i nova verzija nakon objave.
+- Ograničenja protiv zatrpavanja (korak 43):
+  - Tekst koji upisuje član ima najveću duljinu: opis prijave 500 znakova, svrha zadužnice 200, razlog za robu 300, veličina 12. Polja u aplikaciji ne primaju više, a baza odbija i ono što stigne mimo njih. Zadnja prijava u pregledu opreme ima najviše 300 znakova. Dosad je jedan član s nekoliko dugih tekstova mogao svima napuhati svako učitavanje.
+  - Fotografije zadužnica: samo naziv kakav daje aplikacija, uz otvorenu zadužnicu toga člana (oružar sprema i uz tuđu), i najviše 12 po zadužnici.
+  - Član ima najviše 5 pretplata na obavijesti, a ostaju najnovije. O zahtjevu za opremu ili robu oružari dobivaju jednu obavijest po članu, a novu tek 10 minuta nakon poslane, pa zahtjev i otkazivanje u krugu više ne šalju obavijest za obaviješću.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 
