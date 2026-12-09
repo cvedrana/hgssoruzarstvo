@@ -246,6 +246,14 @@
   - Ikone za tehničko spašavanje, veze i komplete prikazuju karabiner, radio stanicu i ruksak.
   - Na mobitelu kvačica u popisu pregleda više nije zalijepljena za oznaku komada.
   - Fontovi Inter i Sora, koji se nisu koristili, više se ne spremaju na mobitel (138 kB manje).
+- Blagajna, manji ispravci nakon pregleda PR-a #52:
+  - Blagajnu otvara samo prijava koja još postoji. Kad član dobije pravo (ili mu se promijeni lozinka), stare prijave odmah gube pristup, a ne tek kad im istekne žeton (do sat vremena).
+  - Oružar blagajniku, pročelniku ni drugom oružaru ne može postaviti oznaku početne lozinke (time bi, npr., blagajniku zatvorio blagajnu).
+  - Prijave člana odjavljuju se samo kad pročelnik daje pravo na blagajnu, a ne izravnim pozivom. Pročelnik se pritom ne odjavljuje. Isto vrijedi kad se upisuje novi član s pravom i kad se pravo prenosi na drugi račun.
+  - Jasnije poruke: oružar čuje da pravo daje pročelnik, a pravo uz novu početnu lozinku u istom spremanju kaže da se daje kad je član zamijeni svojom.
+  - Obrazac člana oružaru ne nudi ono što smije samo pročelnik: e-poštu, pristup i ulogu pročelnika, e-poštu i pristup blagajnika te e-poštu i ulogu drugog oružara.
+  - Brisanje probnih podataka više ne pada kad je probni član dobio predujam. Takav član ostaje, isključen.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.

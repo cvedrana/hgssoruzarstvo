@@ -23,7 +23,8 @@ let ROBA = {art: [], zal: {}, izd: [], zah: []}, MOJE_VEL = {};
 let PLAN = [], UNOS_PLAN = null;
 /* Blagajna i dežurstva (samo uz pravo na blagajnu): upisi knjige, popisi gotovine, dežurstva i imena članova. */
 let BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};
-const smijeBlagajnu = () => !!JA && !KAO_CLAN && (JA.uloga === "procelnik" || !!JA.blagajna);
+// kao u bazi (smije_blagajnu): član s pravom tek kad zamijeni početnu lozinku svojom
+const smijeBlagajnu = () => !!JA && !KAO_CLAN && (JA.uloga === "procelnik" || (!!JA.blagajna && !JA.pocetnaLozinka));
 let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
 let IDX = new Map(), DJECA = {};
 let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;
@@ -129,6 +130,8 @@ async function dohvatiPodatke(){
   if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
   // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
   if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
+  // za blagajnu vrijedi stanje iz baze i kad se oznaka postavi tijekom rada (npr. pročelnik postavi novu početnu lozinku)
+  if(ja && typeof ja.mora_promijeniti_lozinku === "boolean") JA.pocetnaLozinka = ja.mora_promijeniti_lozinku;
   // blagajna i dežurstva samo za pročelnika i člana s pravom blagajne
   // ako se knjiga ne učita, vrijednost je null (ne prazan popis): aplikacija tada ne nudi upis početnog stanja
   const ili = p => p.catch(e => { if(e && e.mreza) throw e; return null; });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
 test.describe.configure({ mode: 'serial' });
@@ -109,4 +110,30 @@ test('oružar ne preuzima pročelnikov račun kao "novog člana" s istom adresom
   const odg = await pozoviClanove(page, { clan: { ime: 'Netko Novi', email: 'procelnik@test.hr', uloga: 'clan' }, lozinka: 'tuda-lozinka-1234' });
   expect(odg.status).toBe(400);
   await pročelnikSePrijavljuje(page);
+});
+
+const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
+
+test('oružar u obrascu pročelnika i blagajnika ne mijenja ono što smije samo pročelnik (pregled PR-a #52)', async ({ page }) => {
+  sql(`update public.clanovi set blagajna = true where email = 'clan@test.hr'`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    const obrazac = (email) => page.evaluate((e) => clanForm(CL.find((c) => c.email === e).id), email);
+    await obrazac('procelnik@test.hr');
+    for (const id of ['#c_email', '#c_akt', '#c_uloga']) await expect(page.locator(id)).toBeDisabled();
+    await expect(page.locator('#sheet')).toContainText('Adresu ovog računa mijenja pročelnik.');
+    await obrazac('clan@test.hr');   // vodi blagajnu
+    await expect(page.locator('#c_email')).toBeDisabled();
+    await expect(page.locator('#c_akt')).toBeDisabled();
+    await expect(page.locator('#c_uloga')).toBeEnabled();
+    await obrazac('clan2@test.hr');  // običan član
+    for (const id of ['#c_email', '#c_akt', '#c_uloga']) await expect(page.locator(id)).toBeEnabled();
+    // ime se i dalje sprema (zaključana polja šalju dosadašnje vrijednosti, pa ih baza ne odbija)
+    await obrazac('clan@test.hr');
+    await page.locator('#c_ime').fill('Ana Članica');
+    await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'Spremljeno.' })).toBeVisible();
+  } finally {
+    sql(`update public.clanovi set blagajna = false where email = 'clan@test.hr'`);
+  }
 });

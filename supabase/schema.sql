@@ -358,10 +358,22 @@ create or replace function public.eur_tekst(p_centi bigint) returns text languag
 $$;
 
 -- Smije li prijavljeni voditi blagajnu i dežurstva (pročelnik ili član s pravom blagajne koji je postavio svoju lozinku).
+-- Zahtjev dolazi iz prijave koja još postoji. Odjava sa svih uređaja (npr. kad član dobije pravo na blagajnu) i promjena
+-- lozinke brišu prijave, ali žeton za pristup inače vrijedi još do sat vremena; blagajnu takav žeton više ne otvara.
+-- Bez tablice auth.sessions (lokalni testovi) ili bez session_id u žetonu ne ograničava.
+create or replace function public.sesija_ziva() returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_sid text := nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', ''); v boolean;
+begin
+  if v_sid is null or to_regclass('auth.sessions') is null then return true; end if;
+  execute 'select exists (select 1 from auth.sessions where id = $1::uuid)' into v using v_sid;
+  return v;
+end $$;
 create or replace function public.smije_blagajnu() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan
-                  and (uloga = 'procelnik' or (blagajna and not mora_promijeniti_lozinku))) $$;
+                  and (uloga = 'procelnik' or (blagajna and not mora_promijeniti_lozinku)))
+          and public.sesija_ziva() $$;
 
 -- Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu.
 create or replace function public.je_procelnik() returns boolean
@@ -485,7 +497,10 @@ end $$;
 create or replace function public.odjavi_racun_clana(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and not public.je_procelnik() then raise exception 'Ovo smije samo pročelnik.'; end if;
+  -- samo iz okidača na clanovi, kad pročelnik daje pravo na blagajnu (to je zapisano u dnevniku), ne kao samostalni poziv
+  if auth.uid() is not null and (pg_trigger_depth() = 0 or not public.je_procelnik()) then
+    raise exception 'Prijave člana odjavljuju se samo kad pročelnik daje pravo na blagajnu.';
+  end if;
   if p_user is not null and to_regclass('auth.sessions') is not null then
     execute 'delete from auth.sessions where user_id = $1' using p_user;
   end if;
@@ -497,13 +512,19 @@ declare v_ja uuid;
 begin
   new.email := lower(trim(new.email));
   new.ime := trim(new.ime);
-  -- pravo na blagajnu daje se tek kad član postavi svoju lozinku (početnu zna oružar), i tada se stare prijave odjavljuju
-  if new.blagajna and (tg_op = 'INSERT' or not old.blagajna) then
+  -- Pravo na blagajnu daje pročelnik, i to tek kad je član postavio svoju lozinku (početnu zna i onaj tko ju je postavio).
+  -- Isto vrijedi kad se upisuje novi član s pravom i kad se pravo s jednog računa prijave prenosi na drugi. Tada se
+  -- prijave toga računa odjavljuju, osim pročelniku, koji blagajnu ionako vidi. Povezivanje računa pri prvoj prijavi
+  -- (račun do tada nije bio povezan) nije novo pravo: pristup tada određuje oznaka početne lozinke.
+  if new.blagajna and (tg_op = 'INSERT' or not old.blagajna
+                       or (old.user_id is not null and new.user_id is not null and new.user_id <> old.user_id)) then
+    if auth.uid() is not null and not public.je_procelnik() then raise exception 'Pravo na blagajnu daje pročelnik.'; end if;
     if new.mora_promijeniti_lozinku then
-      raise exception 'Član još nije postavio svoju lozinku. Pravo na blagajnu daj nakon što je postavi.';
+      raise exception '%', case when tg_op = 'UPDATE' and not old.mora_promijeniti_lozinku
+        then 'Član sad dobiva početnu lozinku. Pravo na blagajnu daj kad je zamijeni svojom.'
+        else 'Član još nije postavio svoju lozinku. Pravo na blagajnu daj nakon što je postavi.' end;
     end if;
-    -- (pravo daje samo pročelnik; drugome to javlja pravilo niže)
-    if tg_op = 'UPDATE' and (auth.uid() is null or public.je_procelnik()) then perform public.odjavi_racun_clana(new.user_id); end if;
+    if new.uloga <> 'procelnik' then perform public.odjavi_racun_clana(new.user_id); end if;
   end if;
   -- Oznaku početne lozinke briše samo lozinka_promijenjena (servisna uloga, nakon stvarne promjene lozinke),
   -- ni oružar ni pročelnik izravno.
@@ -540,6 +561,13 @@ begin
   if old.uloga = 'oruzar' and old.id is distinct from v_ja
      and (new.email is distinct from old.email or new.user_id is distinct from old.user_id) then
     raise exception 'E-poštu i prijavu oružara mijenja samo pročelnik ili taj oružar.';
+  end if;
+  -- Oznaku početne lozinke postavlja onaj tko članu postavlja lozinku (funkcija clanovi). Pročelniku, drugom oružaru i
+  -- članu koji vodi blagajnu lozinku postavlja samo pročelnik, pa oružar tim računima ne može ni postaviti oznaku
+  -- (time bi, npr., blagajniku zatvorio blagajnu).
+  if new.mora_promijeniti_lozinku and not old.mora_promijeniti_lozinku and old.id is distinct from v_ja
+     and (old.uloga in ('procelnik', 'oruzar') or old.blagajna) then
+    raise exception 'Početnu lozinku pročelniku, oružaru i članu koji vodi blagajnu postavlja samo pročelnik.';
   end if;
   -- član s pravom na blagajnu: tuđi oružar ne smije preuzeti njegov račun i raditi u njegovo ime
   if old.blagajna and old.id is distinct from v_ja
@@ -1245,7 +1273,9 @@ begin
   delete from public.roba_zaliha;   -- popis artikala ostaje: upisan je prema policama u skladištu robe
   update public.oprema set komplet = null where komplet is not null;
   delete from public.oprema;
-  delete from public.clanovi where email like '%@primjer.test';
+  -- probni član koji ima upis u blagajni ostaje, isključen: blagajna se ne briše
+  update public.clanovi set aktivan = false where email like '%@primjer.test' and id in (select clan_id from public.blagajna where clan_id is not null);
+  delete from public.clanovi where email like '%@primjer.test' and id not in (select clan_id from public.blagajna where clan_id is not null);
   delete from auth.users where email like '%@primjer.test';
   update public.postavke set vrijednost = 'false'::jsonb where kljuc = 'probni_podaci';
   delete from public.dnevnik
@@ -2182,7 +2212,7 @@ grant execute on function
   public.javi_povrat(bigint[], text),
   public.unesi_opremu(jsonb, jsonb, bigint),
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid),
-  public.smije_blagajnu(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
+  public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text)
 to authenticated;
@@ -2251,7 +2281,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261226'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261227'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
