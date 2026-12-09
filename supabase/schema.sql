@@ -522,18 +522,27 @@ language sql stable set search_path = public as $$
                         and p.upisano >= coalesce(o.status_od, '-infinity'::timestamptz))
 $$;
 
--- Zajednička provjera prije zahtjeva, odobrenja i izdavanja: pravila su u zapreka(). Komad i njegov sadržaj ostaju
--- zaključani do kraja radnje, pa istodobna karantena (prijava, drugi oružar) ne može biti prepisana zaduženjem.
+-- Zajednička provjera prije zahtjeva, odobrenja i izdavanja: pravila su u zapreka(). Sama ne zaključava: zahtjev člana
+-- ne treba (inače bi dva zahtjeva s istim komadima različitim redom zapela jedan na drugome), a izdavanje i povrat
+-- prije provjere zaključaju sve komade odjednom (zakljucaj_opremu).
 create or replace function public.provjeri_posudivost(p_oprema text) returns public.oprema
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
 declare o public.oprema; r text;
 begin
-  select * into o from public.oprema where id = p_oprema for update;
+  select * into o from public.oprema where id = p_oprema;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
-  perform 1 from public.oprema where komplet = o.id for update;
   r := public.zapreka(o, true);
   if r is not null then raise exception '%', r; end if;
   return o;
+end $$;
+
+-- Zaključava komade i sadržaj njihovih kompleta do kraja radnje, svi odjednom i poredani po oznaci, pa dvije radnje s
+-- istim komadima ne čekaju jedna drugu (izdavanje, odobrenje, povrat, poništavanje i prijava zaključavaju komad prije
+-- zaduženja). FOR NO KEY UPDATE ne priječi upis pregleda, događaja ni zaduženja koja se pozivaju na komad.
+create or replace function public.zakljucaj_opremu(p_ids text[]) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform 1 from public.oprema where id = any(p_ids) or komplet = any(p_ids) order by id for no key update;
 end $$;
 
 -- ---------- okidači ----------
@@ -826,6 +835,8 @@ returns void language plpgsql security definer set search_path = public as $$
 declare z public.zaduzenja; o public.oprema; v_rok date;
 begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  -- komad pa zahtjev, kao drugdje (prijava zaključava komad pa odbija zahtjeve za njega)
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where id = p_id and status = 'ZAHTJEV'));
   select * into z from public.zaduzenja where id = p_id and status = 'ZAHTJEV' for update;
   if not found then raise exception 'Otvoren zahtjev nije pronađen.'; end if;
 
@@ -862,6 +873,7 @@ begin
   if p_rok is null or p_rok < public.danas() then
     raise exception 'Rok povrata mora biti danas ili kasnije.';
   end if;
+  perform public.zakljucaj_opremu(array[upper(trim(p_oprema))]);
   o := public.provjeri_posudivost(upper(trim(p_oprema)));
   perform set_config('oruzarna.rpc', '1', true);
   insert into public.zaduzenja(oprema_id, clan_id, clan_ime, status, svrha, rok, od, odlucio, odluceno)
@@ -893,13 +905,18 @@ $$;
 drop function if exists public.razduzi(bigint, text, text);
 create or replace function public.razduzi_komad(p_id bigint, p_stanje text, p_opis text)
 returns text language plpgsql security definer set search_path = public as $$
-declare z public.zaduzenja; o public.oprema; v_novi text; v_opis text := left(public.ocisti_tekst(p_opis), 500);
+declare z public.zaduzenja; o public.oprema; v_novi text; v_opis text := left(public.ocisti_tekst(p_opis), 500); v_opr text;
 begin
   if not public.je_oruzar() then raise exception 'Povrat zaprima oružar.'; end if;
   -- bez stanja se ne pretpostavlja da je komad u redu
   if p_stanje is null or p_stanje not in ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD','OŠTEĆENO') then
     raise exception 'Nepoznato stanje pri povratu: %.', p_stanje;
   end if;
+  -- komad pa zaduženje, kao prijava, izdavanje i pregled: istodobna prijava oštećenja čeka povrat ili povrat nju,
+  -- pa se karantena ne može izgubiti
+  select oprema_id into v_opr from public.zaduzenja where id = p_id and status = 'AKTIVNO';
+  if not found then raise exception 'Otvoreno zaduženje nije pronađeno.'; end if;
+  perform public.zakljucaj_opremu(array[v_opr]);
   select * into z from public.zaduzenja where id = p_id and status = 'AKTIVNO' for update;
   if not found then raise exception 'Otvoreno zaduženje nije pronađeno.'; end if;
   if p_stanje = 'OŠTEĆENO' and v_opis = '' then raise exception 'Opiši što nije u redu sa %.', z.oprema_id; end if;
@@ -911,7 +928,10 @@ begin
     else 'NA STANJU' end;
   perform set_config('oruzarna.rpc', '1', true);
   update public.zaduzenja set status = 'VRACENO', vrat = public.danas(),
-         zaprimio = public.moje_ime(), stanje_povrat = p_stanje, povrat_opis = v_opis, zaprimljeno = now(), zaprimio_id = public.ja()
+         zaprimio = public.moje_ime(), povrat_opis = v_opis, zaprimljeno = now(), zaprimio_id = public.ja(),
+         -- komad je u karanteni zbog prijave dok je bio vani: povrat to i bilježi (prijava je u povijesti komada)
+         stanje_povrat = case when o.status = 'KARANTENA' and p_stanje in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
+                              then 'PRIJAVLJEN DOGAĐAJ' else p_stanje end
    where id = p_id;
   update public.oprema set status = v_novi where id = o.id;
   if p_stanje in ('ZA RASHOD', 'OŠTEĆENO') and o.status not in ('RASHODOVANO', 'KARANTENA') then
@@ -939,10 +959,15 @@ begin
   if not public.je_oruzar() then raise exception 'Povrat poništava oružar.'; end if;
   if p_ids is null or coalesce(array_length(p_ids, 1), 0) = 0 then raise exception 'Nije odabran nijedan komad.'; end if;
   if array_length(p_ids, 1) > 500 then raise exception 'U jednom poništavanju može biti najviše 500 komada.'; end if;
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where id = any(p_ids)));   -- komadi pa zaduženja
   foreach v_id in array p_ids loop
     select * into z from public.zaduzenja where id = v_id for update;
     if not found or z.status <> 'VRACENO' or z.zaprimljeno is null then
       raise exception 'Povrat nije pronađen ili je već poništen.';
+    end if;
+    -- komad je u karanteni zbog prijave oštećenja dok je bio vani: ostaje u karanteni do pregleda
+    if z.stanje_povrat = 'PRIJAVLJEN DOGAĐAJ' then
+      raise exception '% je u karanteni zbog prijave oštećenja, pa se povrat ne poništava.', z.oprema_id;
     end if;
     -- isti član (oznaka, ne ime: ime se može promijeniti)
     if z.zaprimio_id is null or z.zaprimio_id is distinct from public.ja() then raise exception 'Povrat poništava samo onaj tko ga je zaprimio.'; end if;
@@ -1048,7 +1073,6 @@ begin
   return n;
 end $$;
 
--- Svaki član može prijaviti značajan događaj. Oprema odmah ide u karantenu.
 -- Prijava oštećenja: komad odmah ide u karantenu (ne koristi se dok ga oružar ne pregleda). Ako je zadužen, zaduženje
 -- ostaje otvoreno dok ga oružar stvarno ne zaprimi, pa se do tada zna kod koga je (korak 34 plana; prije se zatvaralo
 -- kao da ga je vratio onaj tko je prijavio). Ako je prijavio netko drugi, član koji ga ima dobiva obavijest da ga vrati.
@@ -1057,7 +1081,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema; z public.zaduzenja;
 begin
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
-  select * into o from public.oprema where id = p_oprema for update;
+  select * into o from public.oprema where id = p_oprema for no key update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if coalesce(trim(p_opis), '') = '' then raise exception 'Opiši što se dogodilo.'; end if;
   insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
@@ -1065,9 +1089,11 @@ begin
   if o.status <> 'RASHODOVANO' then
     perform set_config('oruzarna.rpc', '1', true);
     update public.oprema set status = 'KARANTENA' where id = o.id;
-    for z in select * from public.zaduzenja where oprema_id = o.id and status = 'AKTIVNO' and clan_id is distinct from public.ja() loop
-      perform public.obavijest(z.clan_id, o.id || ' je u karanteni',
-        'Prijava oštećenja (' || public.moje_ime() || '): ' || left(trim(p_opis), 200) || '. Ne koristi ga i vrati ga u oružarstvo.',
+    -- i kad je prijavljen dio kompleta koji je zadužen: komplet je kod člana
+    for z in select * from public.zaduzenja where oprema_id in (o.id, o.komplet) and status = 'AKTIVNO' and clan_id is distinct from public.ja() loop
+      perform public.obavijest(z.clan_id, o.id || coalesce(' (u kompletu ' || o.komplet || ')', '') || ' je u karanteni',
+        'Ne koristi ga i vrati ga u oružarstvo. ' || left(regexp_replace(trim(p_opis), '[.\s]+$', ''), 200)
+          || ' (prijava: ' || public.moje_ime() || ').',
         'zaduznice', 'karantena-' || o.id, true);
     end loop;
     update public.zaduzenja set status = 'ODBIJENO', odluceno = now(),
@@ -1171,6 +1197,7 @@ returns int language plpgsql security definer set search_path = public as $$
 declare z record; n int := 0; nadeno boolean := false;
 begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where zaduznica = p_zaduznica and status = 'ZAHTJEV'));
   for z in select id from public.zaduzenja
             where zaduznica = p_zaduznica and status = 'ZAHTJEV' order by id loop
     nadeno := true;
@@ -1207,6 +1234,7 @@ begin
   if not v_trajno and (p_rok is null or p_rok < public.danas()) then
     raise exception 'Rok povrata mora biti danas ili kasnije.';
   end if;
+  perform public.zakljucaj_opremu(array(select upper(trim(x)) from unnest(p_oprema) x));
   perform set_config('oruzarna.rpc', '1', true);
   foreach v_id in array p_oprema loop
     o := public.provjeri_posudivost(upper(trim(v_id)));
@@ -1254,6 +1282,8 @@ begin
   if (select count(*) <> count(distinct (e->>'id')::numeric) from jsonb_array_elements(p_stavke) x(e)) then
     raise exception 'Isti komad je u povratu dvaput.';
   end if;
+  perform public.zakljucaj_opremu(array(select z.oprema_id from public.zaduzenja z
+    where z.id in (select (x.e->>'id')::numeric::bigint from jsonb_array_elements(p_stavke) x(e))));   -- svi komadi odjednom
   for v_st in select x.e from jsonb_array_elements(p_stavke) x(e) loop
     v_opis := public.ocisti_tekst(v_st->>'opis');
     perform public.razduzi_komad((v_st->>'id')::numeric::bigint,
@@ -1272,6 +1302,7 @@ begin
   if p_ids is null or coalesce(array_length(p_ids, 1), 0) = 0 then
     raise exception 'Nije odabran nijedan komad.';
   end if;
+  perform public.zakljucaj_opremu(array(select oprema_id from public.zaduzenja where id = any(p_ids)));
   foreach v_id in array p_ids loop
     perform public.razduzi_komad(v_id, p_stanje, '');
     n := n + 1;
@@ -1331,12 +1362,13 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if p_korak is null or p_korak < 1 or p_korak > 1000 or p_napravljeno is null then raise exception 'Korak nije ispravan.'; end if;
-  insert into public.postavke(kljuc, vrijednost) values ('preslagivanje_stanje', '{}'::jsonb) on conflict (kljuc) do nothing;
-  update public.postavke
+  insert into public.postavke as p (kljuc, vrijednost)
+  values ('preslagivanje_stanje', case when p_napravljeno
+            then jsonb_build_object(p_korak::text, jsonb_build_object('d', public.danas(), 'tko', public.moje_ime())) else '{}'::jsonb end)
+  on conflict (kljuc) do update
      set vrijednost = case when p_napravljeno
-           then coalesce(vrijednost, '{}'::jsonb) || jsonb_build_object(p_korak::text, jsonb_build_object('d', public.danas(), 'tko', public.moje_ime()))
-           else coalesce(vrijednost, '{}'::jsonb) - p_korak::text end
-   where kljuc = 'preslagivanje_stanje';
+           then coalesce(p.vrijednost, '{}'::jsonb) || jsonb_build_object(p_korak::text, jsonb_build_object('d', public.danas(), 'tko', public.moje_ime()))
+           else coalesce(p.vrijednost, '{}'::jsonb) - p_korak::text end;
 end $$;
 
 -- Briše probne podatke. Radi samo dok je u postavkama uključena oznaka probni_podaci,
@@ -1358,7 +1390,7 @@ begin
   delete from public.roba_zahtjevi;
   delete from public.roba_izdano;
   delete from public.roba_zaliha;   -- popis artikala ostaje: upisan je prema policama u skladištu robe
-  update public.oprema set komplet = null where komplet is not null;
+  delete from public.oprema where komplet is not null;   -- sadržaj prije kompleta, bez vađenja iz kompleta (i u karanteni)
   delete from public.oprema;
   -- probni član koji ima upis u blagajni ostaje, isključen: blagajna se ne briše
   update public.clanovi set aktivan = false where email like '%@primjer.test' and id in (select clan_id from public.blagajna where clan_id is not null);
@@ -2165,13 +2197,13 @@ begin
     select count(*), min(rok), min(svrha) into n, v_rok, v_svrha from public.zaduzenja
      where zaduznica = new.zaduznica and status = 'ZAHTJEV';
     perform public.obavijest_oruzarima('Nova zadužnica', new.clan_ime || ' traži ' || public.komada(n)
-      || coalesce(' za ' || nullif(trim(v_svrha), ''), '') || coalesce(', do ' || to_char(v_rok, 'FMDD. FMMM.'), '') || '.',
+      || coalesce(' za ' || nullif(trim(v_svrha), ''), '') || coalesce(', do ' || to_char(v_rok, 'FMDD. FMMM'), '') || '.',
       'zaduznice', 'zad-' || new.zaduznica);
   elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'AKTIVNO' then
     select count(*), min(rok) into n, v_rok from public.zaduzenja
      where status = 'AKTIVNO' and (zaduznica = new.zaduznica or id = new.id);
     perform public.obavijest(new.clan_id, 'Zadužnica je odobrena', 'Zaduženo na tebe: ' || public.komada(n)
-      || coalesce(', rok povrata ' || to_char(v_rok, 'FMDD. FMMM.'), '') || '.', 'zaduznice', 'odobreno-' || coalesce(new.zaduznica::text, new.id::text));
+      || coalesce(', rok povrata ' || to_char(v_rok, 'FMDD. FMMM'), '') || '.', 'zaduznice', 'odobreno-' || coalesce(new.zaduznica::text, new.id::text));
   elsif tg_op = 'UPDATE' and old.status = 'ZAHTJEV' and new.status = 'ODBIJENO' then
     perform public.obavijest(new.clan_id, 'Zadužnica je odbijena', coalesce(nullif(trim(new.razlog), ''), 'Razlog nije upisan.'),
       'zaduznice', 'odbijeno-' || coalesce(new.zaduznica::text, new.id::text));
@@ -2285,7 +2317,7 @@ begin
   insert into public.dogadaji (oprema_id, datum, vrsta, opis, odluka, prijavio)
   values (o.id, p_datum, 'SERVIS', coalesce(nullif(trim(p_napomena), ''), 'Servis obavljen.'),
           case when p_servis_do is null then 'Sljedeći servis nije zadan.'
-               else 'Sljedeći servis do ' || to_char(p_servis_do, 'FMDD. FMMM. YYYY.') || '.' end,
+               else 'Sljedeći servis do ' || to_char(p_servis_do, 'FMDD. FMMM. YYYY') || '.' end,
           coalesce(public.moje_ime(), ''));
   if o.status = 'NA SERVISU' then
     perform set_config('oruzarna.rpc', '1', true);
@@ -2308,6 +2340,7 @@ create table if not exists privatno.pinovi (
 );
 alter table privatno.pinovi add column if not exists ukupno int not null default 0;   -- pogrešnih od zadnjeg uspjeha
 -- Prijave koje je izdao tablet (funkcija clanovi, kao_clan): rok im je 30 minuta i kad nitko ne dodirne Gotovo.
+create index if not exists zaduzenja_oprema_od on public.zaduzenja (oprema_id, od desc);
 create table if not exists privatno.tablet_sesije (
   session_id uuid primary key,
   clan_id    uuid not null references public.clanovi(id) on delete cascade,

@@ -322,6 +322,13 @@
   - Vrijeme za snimanje fotografije je ukupno najviše 5 minuta, a nakon povratka iz kamere opet vrijedi obični rok mirovanja.
   - Prijava PIN-om: profil člana dohvaća se s njegovom novom prijavom, a tablet na člana prelazi tek kad ga ima. Učitavanje koje u međuvremenu krene ne može tabletu dati članovu blagajnu, a prijava koja ne uspije odmah se odjavljuje.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Točna povijest, ispravci nakon neovisnog pregleda PR-a #70:
+  - Prijava oštećenja istodobna s povratom više ne može izgubiti karantenu: povrat, izdavanje, odobrenje, poništavanje i prijava zaključavaju komad prije zaduženja, a više komada odjednom i poredano. Zahtjevi članova ne zaključavaju ništa, pa dva zahtjeva s istim komadima ne zapnu jedan na drugome.
+  - Povrat komada koji je u karanteni zbog prijave dok je bio vani pokazuje prijavu, ostaje u karanteni i bilježi se kao povrat uz prijavu oštećenja. Takav se povrat ne poništava, uz jasnu poruku.
+  - Komplet u karanteni koji je još zadužen: ni njegov sadržaj nije u oružarstvu (npr. za skupni pregled). Prijava dijela zaduženog kompleta javlja članu koji ima komplet.
+  - Uređivanje opreme sprema zonu, mjesto i komplet zajedno, kao i sigurnosna polja. Dio rashodovanog kompleta može se izvaditi iz njega.
+  - Obavijest o karanteni počinje s „Ne koristi ga i vrati ga u oružarstvo“. Poruke s datumom više nemaju dvije točke na kraju. Brisanje probnih podataka radi i kad je komplet sa sigurnosnom opremom u karanteni. Povijest komada učitava se s indeksom, a prvo označavanje koraka preslagivanja jedan je zapis u dnevniku.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

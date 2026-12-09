@@ -288,7 +288,8 @@ const zaSkupniPregled = it => it.psa && !["KARANTENA", "NA SERVISU", "RASHODOVAN
 /* U oružarstvu: na mjestu ili čeka pregled, i nije u kompletu koji je zadužen, u akciji ili na servisu
    (izdavanjem kompleta mijenja se samo status kompleta, sadržaj ostaje "na stanju"). */
 const KOMPLET_VANI = ["ZADUŽENO", "U AKCIJI", "NA SERVISU"];
-const kompletVani = it => { const k = it.komplet ? byId(it.komplet) : null; return k && KOMPLET_VANI.includes(k.status) ? k : null; };
+// i komplet u karanteni koji je još zadužen (prijava oštećenja dok je bio vani) je vani, zajedno sa sadržajem
+const kompletVani = it => { const k = it.komplet ? byId(it.komplet) : null; return k && (KOMPLET_VANI.includes(k.status) || (k.status === "KARANTENA" && S.vani[k.id])) ? k : null; };
 const uOruzarstvu = it => (it.status === "NA STANJU" || it.status === "NA PREGLEDU") && !kompletVani(it);
 /* "a", "a i b", "a, b i c" */
 const nabroji = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " i " + a[a.length - 1];
@@ -360,7 +361,7 @@ const jeKomplet = i => !!(DJECA[i.id] && DJECA[i.id].length);
    kao provjera prije izdavanja). Ovdje se dodaje samo istek pregleda, roka uporabe ili servisa od učitavanja, jer
    spremljeni podaci mogu biti od jučer; za sigurnosnu opremu tekst kaže i prije koliko je dana pregled istekao. */
 function zapreka(i){
-  // baza još nije ažurirana (nema razloga iz nje): aplikacija ne nudi posudbu, a baza bi je ionako odbila
+  // baza još nije ažurirana (nema razloga iz nje): aplikacija ne nudi posudbu dok baza ne dobije pravila
   if(i.zapreka === null) return "Baza još nije ažurirana";
   const ps = psaStanje(i), sv = servisStanje(i);
   if(i.zapreka) return ps && ps.k === "bad" && i.zapreka === i.psaRazlog ? ps.t : i.zapreka;
