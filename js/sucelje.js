@@ -181,6 +181,7 @@ const IKONE = {
   ploca: ik('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
   oprema: ik('<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>'),
   zaduznice: ik('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>'),
+  tko: ik('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>'),
   scan: ik('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/>'),
   vise: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`
 };
@@ -268,9 +269,20 @@ function prikaziBezPristupa(){
     <button class="btn" onclick="start()">Pokušaj ponovno</button>
     <div class="prijava-alt"><a href="#" onclick="odjavaSad();return false">Odjava</a></div></div>`);
 }
-function odjava(){ potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad, false, true); }
+function odjava(){
+  if(naStanici()){ zavrsiNaStanici("Rad člana je završen."); return; }   // na tabletu odjava člana vraća tablet
+  potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad, false, true);
+}
 async function odjavaSad(){
   const tk = SES && SES.access_token;
+  if(SES_KAO){ authPoziv("logout?scope=local", {}, SES_KAO.access_token).catch(() => {}); SES_KAO = null; NA_STANICI.stanica = null; }
+  // odjava miče obavijesti s ovog uređaja: tko se ovdje prijavi poslije, ne dobiva tuđe obavijesti
+  const sub = OBAV.pretplata; OBAV.pretplata = null;
+  if(sub){
+    if(tk) dohvatiNaVrijeme(BAZA + "/rest/v1/rpc/makni_pretplatu", {method: "POST", headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk,
+      "Content-Type": "application/json"}, body: JSON.stringify({p_endpoint: sub.endpoint})}, true).catch(() => {});
+    try{ Promise.resolve(sub.unsubscribe()).catch(() => {}); }catch(e){}
+  }
   spremiSes(null);
   // odjavljuje samo ovaj uređaj (bez scope=local Supabase odjavi člana i na mobitelu i svim drugim uređajima),
   // a na slabom signalu aplikacija ne čeka odgovor
@@ -431,11 +443,11 @@ function render(){
   const hitno = or
     ? new Set([...psaAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...servisAlerts().filter(x => x.s.k === "bad").map(x => x.i.id), ...quarantine().map(i => i.id), ...kas.map(l => l.opr)]).size + zahZ.length + poClanovima(javljeni()).length
     : kas.filter(moja).length;
-  const tabs = [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
+  const tabs = jeStanica() ? [["ploca", "Početna", 0], ["oprema", "Oprema", 0], ["karta", "Karta", 0]] : [["ploca", "Početna", hitno], ["oprema", "Oprema", 0],
     ["zaduznice", or ? "Zadužnice" : "Moje zadužnice", or ? zahZ.length + new Set(kas.concat(javljeni()).map(l => l.z || l.id)).size : kas.filter(moja).length],
     ...(imaRobu() ? [["roba", "Roba", or ? robaOtvoreni().filter(z => z.status === "CEKA").length : 0]] : [])];
   // Pregledi, nabava i alati oružarstva ne trebaju članu: on zadužuje, vidi što je kod njega i traži robu.
-  if(or) tabs.push(["pregledi", "Pregledi", psaAlerts().length + servisAlerts().length],
+  if(or && !jeStanica()) tabs.push(["pregledi", "Pregledi", psaAlerts().length + servisAlerts().length],
     ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
     ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0], ["izvjestaji", "Izvještaji", 0]);
   if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
@@ -443,7 +455,7 @@ function render(){
   if(smijeBlagajnu()) tabs.push(["blagajna", "Blagajna", blPredujmovi().filter(x => !x.s.zakljucen).length],
     ["dezurstva", "Dežurstva", BLAG.dez.filter(d => !d.placeno).length]);
   // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.
-  const dio = {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
+  const dio = jeStanica() ? {} : {karta: "oprema", ...(or ? {novo: "oprema"} : {})};
   if(!tabs.some(t => t[0] === TAB) && !dio[TAB]) TAB = "ploca";
   TABS = tabs;
   el("nav").innerHTML = tabs.map(([k, l, n]) =>
@@ -455,12 +467,15 @@ function render(){
   el("tabbar").innerHTML = gumb("ploca", "Početna", tb("ploca")[2], TAB === "ploca")
     + gumb("oprema", "Oprema", 0, TAB === "oprema" || !!dio[TAB])
     + `<button class="tb-scan" onclick="scanPrompt()" aria-label="Skeniraj naljepnicu">${IKONE.scan}</button>`
-    + gumb("zaduznice", "Zadužnice", tb("zaduznice")[2], TAB === "zaduznice")
+    + (jeStanica() ? `<button onclick="tkoSi()">${IKONE.tko}Tko si?</button>` : gumb("zaduznice", "Zadužnice", tb("zaduznice")[2], TAB === "zaduznice"))
     + `<button class="${glavne.includes(TAB) ? "" : "on"}" onclick="otvoriVise()">${IKONE.vise}Više${viseN > 0 ? `<span class="n">${viseN}</span>` : ""}</button>`;
   el("hja").textContent = JA ? (JA.ime + " · " + (KAO_CLAN ? "pogled člana" : (ULOGE[JA.uloga] || "član"))) : "";
   el("hmeni").textContent = JA ? JA.ime.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase() : "";
   const staraBaza = pravaOruzara() && Number(POST.verzija_sheme || 0) < SHEMA_TREBA;
-  el("probni").innerHTML = (staraBaza ? `<div class="probni" role="alert"><b>Baza je starija od aplikacije</b>
+  prikazStanice();
+  el("probni").innerHTML = (naStanici() ? `<div class="probni na-stanici" role="status"><b>${esc(JA.ime)}</b><span>radi na tabletu u stanici.</span>
+      <button class="btn sm" onclick="zavrsiNaStanici('Rad člana je završen.')">Gotovo</button></div>` : "")
+    + (staraBaza ? `<div class="probni" role="alert"><b>Baza je starija od aplikacije</b>
     <span>Neke radnje neće raditi dok se u Supabaseu ponovno ne pokrene supabase/schema.sql (POSTAVLJANJE.md, korak 2).</span></div>` : "")
     + (BEZ_VEZE ? `<div class="probni bezveze" role="status"><b>Nema veze</b>
     <span>Prikazani su podaci od ${esc(new Date(BEZ_VEZE).toLocaleString("hr-HR", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}))}.
@@ -491,11 +506,12 @@ function otvoriVise(){
       ${pravaOruzara() ? `<button onclick="pogledClana()"><span>${KAO_CLAN ? "Vrati pogled oružara" : "Pogledaj kao član"}</span></button>` : ""}
       <div class="izgled"><span>Izgled</span><div class="seg" role="group" aria-label="Izgled">${Object.entries(IZGLEDI).map(([k, n]) =>
         `<button class="${izgled() === k ? "on" : ""}" aria-pressed="${izgled() === k}" onclick="odaberiIzgled(this, ${js(k)})">${n}</button>`).join("")}</div></div>
-      <button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
+      ${jeStanica() || naStanici() ? "" : `<button onclick="obavijestiForm()"><span>Obavijesti na mobitel</span><span class="sub">${OBAV.pretplata ? "uključene" : "isključene"}</span></button>
+      <button onclick="pinForm()"><span>PIN za tablet u stanici</span></button>`}
       <button onclick="closeSheet();rucnoOsvjezi()"><span>Osvježi podatke</span></button>
-      <button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>
+      ${jeStanica() || naStanici() ? "" : `<button onclick="lozinkaForm()"><span>Promijeni lozinku</span></button>`}
       ${pravaOruzara() && POST.probni_podaci === true ? `<button onclick="obrisiProbne()"><span>Obriši probne podatke</span></button>` : ""}
-      <button onclick="closeSheet();odjava()"><span>Odjava</span></button>
+      <button onclick="closeSheet();odjava()"><span>${naStanici() ? "Gotovo, natrag na tablet" : "Odjava"}</span></button>
     </div></div>`);
 }
 function pogledClana(){

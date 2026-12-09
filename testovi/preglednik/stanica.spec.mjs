@@ -1,0 +1,127 @@
+import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
+
+// Tablet u stanici (korak 30 plana): račun „Stanica“ vidi pregled stanja; prije izmjene član odabere sebe i upiše PIN,
+// pa tablet radi s njegovim pravima dok ne dodirne Gotovo ili dok tablet ne miruje. Odjava miče obavijesti s uređaja.
+const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
+test.use({ serviceWorkers: 'block' });
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(() => {
+  sql(`select t.admin_novi('stanica@test.hr', 'lozinka-za-testove');
+       insert into public.clanovi (id, user_id, email, ime, uloga, aktivan)
+       select '10000000-0000-4000-8000-0000000000aa', id, 'stanica@test.hr', 'Stanica', 'stanica', true from auth.users where email = 'stanica@test.hr';
+       insert into privatno.pinovi (clan_id, hash) values
+         ('10000000-0000-4000-8000-000000000001', extensions.crypt('1357', extensions.gen_salt('bf', 4))),
+         ('10000000-0000-4000-8000-000000000003', extensions.crypt('2468', extensions.gen_salt('bf', 4)))`);
+});
+test.afterAll(() => {
+  sql(`delete from privatno.pinovi; delete from public.clanovi where email = 'stanica@test.hr'; delete from auth.users where email = 'stanica@test.hr'`);
+});
+const upisiPin = async (page, pin) => { for (const z of pin) await page.locator('#ts_tipke').getByRole('button', { name: z, exact: true }).click(); };
+async function tkoSi(page, ime, pin) {
+  await page.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click();
+  await page.locator('#sheet').getByRole('button', { name: new RegExp(ime) }).click();
+  await upisiPin(page, pin);
+}
+
+test('tablet: pregled stanja, a donja traka i gumb za skeniranje ostaju i na širokom zaslonu', async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR', timezoneId: 'Europe/Zagreb',
+    viewport: { width: 1138, height: 712 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  await expect(page.locator('#view')).toContainText('Tablet u stanici');
+  await expect(page.locator('#tabbar .tb-scan')).toBeVisible();
+  await expect(page.locator('#tabbar')).toContainText('Tko si?');
+  await expect(page.locator('#nav')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(720);   // prikaz kao na mobitelu
+  // tablet ne vidi alate oružara ni tuđe zadužnice
+  expect(await page.evaluate(() => TABS.map((t) => t[0]))).toEqual(['ploca', 'oprema', 'karta']);
+  expect(greske).toEqual([]);
+  await ctx.close();
+});
+
+test('tablet: Tko si? i PIN, oružar radi sa svojim pravima i u dnevniku je on, a Gotovo vraća tablet', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ivo Oružar', '1357');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oružar');
+  expect(await page.evaluate(() => TABS.map((t) => t[0]))).toContain('pregledi');   // sve što oružar smije
+  try {
+    await page.evaluate(() => openItem('ZB-RAS-001'));
+    await page.locator('#sheet').getByRole('button', { name: 'Na servis' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'na servisu' })).toBeVisible();
+    expect(sql(`select tko_ime from public.dnevnik where tablica = 'oprema' and redak = 'ZB-RAS-001' order by id desc limit 1`)).toBe('Ivo Oružar');
+    // podaci člana ne ostaju na tabletu
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('oruzarna_podaci_v1') || '{"ja":{}}').ja.uloga)).toBe('stanica');
+    await page.locator('#probni .na-stanici').getByRole('button', { name: 'Gotovo' }).click();
+    await expect(page.locator('#view')).toContainText('Tablet u stanici');
+    await expect(page.locator('#probni .na-stanici')).toHaveCount(0);
+    expect(await page.evaluate(() => SES_KAO)).toBeNull();
+  } finally {
+    sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
+  }
+  expect(greske).toEqual([]);
+});
+
+test('tablet: član bez PIN-a ne može na popis, pogrešan PIN se javlja, a pet pogrešnih zaključa PIN', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await page.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click();
+  await expect(page.locator('#sheet').getByRole('button', { name: /Marko Član/ })).toBeDisabled();
+  await page.locator('#sheet').getByRole('button', { name: /Ana Članica/ }).click();
+  try {
+    for (let i = 0; i < 5; i++) {
+      await upisiPin(page, '0000');
+      await expect(page.locator('#sheet .ts-gr')).toContainText('Pogrešan PIN.');
+    }
+    await upisiPin(page, '2468');
+    await expect(page.locator('#sheet .ts-gr')).toContainText('zaključan 15 minuta');
+    await expect(page.locator('#probni .na-stanici')).toHaveCount(0);
+  } finally {
+    sql(`update privatno.pinovi set pogresno = 0, zakljucan_do = null`);
+  }
+});
+
+test('tablet sam ništa ne mijenja: radnja prvo pita Tko si?', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await page.evaluate(() => radnja(() => rpc('postavi_status', { p_oprema: 'ZB-RAS-001', p_status: 'NA SERVISU' }), 'x'));
+  await expect(page.locator('#sheet')).toContainText('Tko si?');
+  await expect(page.locator('#sheet')).toContainText('Prije izmjene odaberi sebe');
+  expect(sql(`select status from public.oprema where id = 'ZB-RAS-001'`)).toBe('NA STANJU');
+});
+
+test('član postavlja svoj PIN u izborniku', async ({ page }) => {
+  await prijavi(page, 'clan2@test.hr');
+  await page.evaluate(() => pinForm());
+  await page.locator('#pin1').fill('9753');
+  await page.locator('#pin2').fill('9750');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi PIN' }).click();
+  await expect(page.locator('#pin2_gr')).toHaveText('PIN-ovi nisu jednaki.');
+  await page.locator('#pin2').fill('9753');
+  await page.locator('#sheet').getByRole('button', { name: 'Spremi PIN' }).click();
+  await expect(poruka(page)).toContainText('PIN je spremljen.');
+  expect(sql(`select count(*) from privatno.pinovi where clan_id = '10000000-0000-4000-8000-000000000004'`)).toBe('1');
+});
+
+test('član koji ode od tableta ne ostaje prijavljen', async ({ page }) => {
+  await page.addInitScript(() => { window.CEKANJE = { stanica: 1500 }; });
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  await expect(page.locator('#probni .na-stanici')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator('#view')).toContainText('Tablet u stanici');
+  await expect(poruka(page)).toContainText('Tablet je mirovao');
+});
+
+test('odjava miče obavijesti s uređaja', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  let maknuto = null;
+  await page.route(/\/rest\/v1\/rpc\/makni_pretplatu/, async (r) => { maknuto = r.request().postDataJSON(); await r.fulfill({ status: 204, body: '' }); });
+  await page.evaluate(() => { window.odjavljeno = false; OBAV.pretplata = { endpoint: 'https://push.test/uredaj-1', unsubscribe: async () => { window.odjavljeno = true; return true; } }; });
+  await page.evaluate(() => odjavaSad());
+  await expect(page.locator('#p_email')).toBeVisible();
+  await expect.poll(() => maknuto && maknuto.p_endpoint).toBe('https://push.test/uredaj-1');
+  expect(await page.evaluate(() => window.odjavljeno)).toBe(true);
+});

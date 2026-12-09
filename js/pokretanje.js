@@ -34,6 +34,10 @@ window.addEventListener("online", () => { if(JA && BEZ_VEZE) osvjezi().catch(() 
 // događaj "online" ne stiže pouzdano na svakom uređaju, pa se bez veze pokušava i sam, svakih 20 sekundi
 // (ne dok prethodno učitavanje još traje: na slabom signalu inače se gomilaju)
 setInterval(() => { if(JA && BEZ_VEZE && !UCITAVA && navigator.onLine !== false && !document.hidden) osvjezi().catch(() => {}); }, 20000);
+// tablet u stanici osvježava pregled svakih par minuta (kad nitko ne radi u listu)
+setInterval(() => {
+  if(jeStanica() && !document.hidden && !UCITAVA && !el("ov").classList.contains("on") && Date.now() - ZADNJE_UCITANO > 170000) osvjezi().catch(() => {});
+}, 30000);
 window.addEventListener("hashchange", () => {
   const p = new URLSearchParams(location.hash.replace(/^#/, ""));
   if(!(p.get("o") || p.get("m") || p.get("t"))) return;

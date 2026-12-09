@@ -43,7 +43,7 @@ function zadKartica(g){
 }
 
 /* ---------- ploča ---------- */
-function vPloca(){ return jeOruzar() ? vPlocaOruzar() : vPlocaClan(); }
+function vPloca(){ return jeStanica() ? vPlocaStanica() : jeOruzar() ? vPlocaOruzar() : vPlocaClan(); }
 
 function heroSpremnost(){
   const s = spremnost();

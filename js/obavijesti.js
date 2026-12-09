@@ -35,7 +35,8 @@ async function obavPokreni(){
     });
     if(OBAV.podrzano) OBAV.pretplata = await reg.pushManager.getSubscription();
     // uređaj već ima pretplatu: osvježi je u bazi (na uređaju se mogao prijaviti drugi član)
-    if(OBAV.pretplata && JA) obavSpremi(OBAV.pretplata).catch(() => {});
+    // (ne na tabletu u stanici: obavijesti člana koji tamo radi ne idu na tablet)
+    if(OBAV.pretplata && JA && !jeStanica() && !naStanici()) obavSpremi(OBAV.pretplata).catch(() => {});
   }catch(e){}
   OBAV.provjereno = true;
   if(JA && TAB === "ploca") render();
@@ -104,6 +105,7 @@ function obavijestiForm(){
 function obavNeSad(){ try{ localStorage.setItem(OBAV_K, String(Date.now())); }catch(e){} render(); }
 // Kartica na Početnoj dok uređaj nema obavijesti. "Ne sad" je skriva na 30 dana.
 function karticaObavijesti(){
+  if(jeStanica() || naStanici()) return "";   // tablet u stanici ne prima obavijesti
   if(!OBAV.provjereno || OBAV.pretplata || KAO_CLAN || !(OBAV.podrzano || OBAV.ios)) return "";
   let ne = 0; try{ ne = Number(localStorage.getItem(OBAV_K) || 0); }catch(e){}
   if(ne && Date.now() - ne < 30 * 864e5) return "";

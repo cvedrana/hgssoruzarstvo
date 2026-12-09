@@ -42,7 +42,8 @@ async function servisRpc(ime, arg) {
 // Sesije kao u Supabaseu (GoTrue): svako osvježavanje daje novi žeton za osvježavanje. Ponovno se smije poslati samo
 // prethodni žeton (odgovor se izgubio) i tada vrijedi aktivni; stariji zatvara cijelu sesiju ("Already Used").
 // Odjava bez scope=local zatvara sve sesije člana, na svim uređajima.
-const SESIJE = new Map();   // id sesije -> { korisnik, aktivni, prethodni, zatvorena }
+const SESIJE = new Map();
+const VEZE = new Map();     // jednokratna poveznica (hashed_token) -> id korisnika   // id sesije -> { korisnik, aktivni, prethodni, zatvorena }
 const ZETONI = new Map();   // žeton za osvježavanje -> id sesije
 function sesija(korisnik, sid, bezZamjene) {
   if (!sid) { sid = crypto.randomUUID(); SESIJE.set(sid, { korisnik: korisnik.id, aktivni: null, prethodni: null, zatvorena: false }); }
@@ -83,7 +84,19 @@ async function auth(req, res, put, url) {
     s.zatvorena = true;
     return json(res, 400, { error_code: 'refresh_token_already_used', msg: 'Invalid Refresh Token: Already Used' });
   }
+  if (put === 'verify' && ulaz.token_hash) {
+    const id = VEZE.get(String(ulaz.token_hash)); VEZE.delete(String(ulaz.token_hash));
+    const [k] = id ? await servisRpc('korisnik', { p_id: id }) : [];
+    return k ? json(res, 200, sesija(k)) : json(res, 403, { error_code: 'otp_expired', msg: 'Email link is invalid or has expired' });
+  }
   const tvrdnje = procitaj((req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (put === 'admin/generate_link') {
+    if (!tvrdnje || tvrdnje.role !== 'service_role') return json(res, 403, { msg: 'Admin API traži servisni ključ.' });
+    const [k] = await servisRpc('korisnik_email', { p_email: String(ulaz.email || '') });
+    if (!k) return json(res, 404, { error_code: 'user_not_found', msg: 'User not found' });
+    const hash = crypto.randomUUID(); VEZE.set(hash, k.id);
+    return json(res, 200, { id: k.id, email: k.email, hashed_token: hash, verification_type: 'magiclink' });
+  }
   if (put.startsWith('admin/users')) {
     if (!tvrdnje || tvrdnje.role !== 'service_role') return json(res, 403, { msg: 'Admin API traži servisni ključ.' });
     const id = put.split('/')[2];

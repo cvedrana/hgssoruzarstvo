@@ -16,13 +16,13 @@ create table if not exists public.clanovi (
   user_id    uuid unique references auth.users(id) on delete set null,
   email      text not null unique,
   ime        text not null check (length(trim(ime)) > 0),
-  uloga      text not null default 'clan' check (uloga in ('oruzar','procelnik','clan')),
+  uloga      text not null default 'clan' check (uloga in ('oruzar','procelnik','clan','stanica')),
   aktivan    boolean not null default true,
   created_at timestamptz not null default now()
 );
 -- Za bazu postavljenu prije uloge pročelnika.
 alter table public.clanovi drop constraint if exists clanovi_uloga_check;
-alter table public.clanovi add constraint clanovi_uloga_check check (uloga in ('oruzar','procelnik','clan'));
+alter table public.clanovi add constraint clanovi_uloga_check check (uloga in ('oruzar','procelnik','clan','stanica'));
 -- Veličine za robu: {"kroj":"M","majica":"L","jakna":"L","jakna_br":"50","hlace":"M","hlace_br":"48","obuca":"43"}
 alter table public.clanovi add column if not exists velicine jsonb not null default '{}'::jsonb;
 -- Spol: aplikacija prema njemu piše uzeo ili uzela. Prazno dok ga oružar ne upiše.
@@ -343,9 +343,18 @@ create table if not exists public.dezurstva (
 create or replace function public.danas() returns date
 language sql stable as $$ select (now() at time zone 'Europe/Zagreb')::date $$;
 
+-- Član koji radi u svoje ime. Račun „Stanica“ (tablet u stanici, korak 30 plana) nije član: čita opće stanje, ali
+-- ništa ne upisuje. Zato mu ja() vraća null, pa ga svaka radnja člana odbija; čitanje ide preko prijavljen().
 create or replace function public.ja() returns uuid
 language sql stable security definer set search_path = public as
-$$ select id from public.clanovi where user_id = auth.uid() and aktivan $$;
+$$ select id from public.clanovi where user_id = auth.uid() and aktivan and uloga <> 'stanica' $$;
+-- Prijavljen je aktivan član ili tablet u stanici: oboje čitaju opće stanje (oprema, tko ima što, karta).
+create or replace function public.prijavljen() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan) $$;
+create or replace function public.je_stanica() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and uloga = 'stanica') $$;
 
 create or replace function public.je_oruzar() returns boolean
 language sql stable security definer set search_path = public as
@@ -512,6 +521,7 @@ declare v_ja uuid;
 begin
   new.email := lower(trim(new.email));
   new.ime := trim(new.ime);
+  if new.uloga = 'stanica' and new.blagajna then raise exception 'Tablet u stanici ne vodi blagajnu.'; end if;
   -- Pravo na blagajnu daje pročelnik, i to tek kad je član postavio svoju lozinku (početnu zna i onaj tko ju je postavio).
   -- Isto vrijedi kad se upisuje novi član s pravom i kad se pravo s jednog računa prijave prenosi na drugi. Tada se
   -- prijave toga računa odjavljuju, osim pročelniku, koji blagajnu ionako vidi. Povezivanje računa pri prvoj prijavi
@@ -1232,7 +1242,7 @@ returns table(oprema_id text, clan_ime text, rok date, trajno boolean)
 language sql stable security definer set search_path = public as
 $$ select z.oprema_id, z.clan_ime, z.rok, z.trajno
      from public.zaduzenja z
-    where z.status = 'AKTIVNO' and public.ja() is not null $$;
+    where z.status = 'AKTIVNO' and public.prijavljen() $$;
 
 -- Oznaku probni_podaci uključuje samo vlasnik baze (SQL Editor, alat za probne podatke). Iz aplikacije i
 -- preko API-ja smije se samo isključiti: dok je uključena, "Obriši probne podatke" briše sve iz inventara.
@@ -1770,7 +1780,7 @@ begin
   foreach t in array array['zone','kategorije','oprema','pregledi','dogadaji','potrosno','rokovi','mjesta','postavke','fotografije',
                            'vrste','roba_artikli','roba_zaliha','nabava_plan'] loop
     execute format('drop policy if exists citanje on public.%I', t);
-    execute format('create policy citanje on public.%I for select to authenticated using (public.ja() is not null)', t);
+    execute format('create policy citanje on public.%I for select to authenticated using (public.prijavljen())', t);
     execute format('drop policy if exists unos on public.%I', t);
     execute format('drop policy if exists izmjena on public.%I', t);
     -- povijest pregleda i prijava piše samo baza, kroz funkcije; aplikacija je samo čita
@@ -1797,7 +1807,7 @@ drop policy if exists citanje on public.fotografije;
 create policy citanje on public.fotografije for select to authenticated using (public.je_oruzar());
 drop policy if exists citanje on public.postavke;
 create policy citanje on public.postavke for select to authenticated
-  using (public.je_oruzar() or (public.ja() is not null and kljuc in ('tlocrt', 'probni_podaci')));
+  using (public.je_oruzar() or (public.prijavljen() and kljuc in ('tlocrt', 'probni_podaci')));
 
 -- roba: član vidi svoje izdano i svoje zahtjeve, oružar sve; mijenja se samo kroz funkcije
 drop policy if exists citanje on public.roba_izdano;
@@ -2191,6 +2201,66 @@ begin
   end if;
 end $$;
 
+-- ---------- tablet u stanici: PIN člana (korak 30 plana) ----------
+-- Na tabletu je prijavljen račun „Stanica“. Prije izmjene član odabere sebe i upiše svoj PIN (4 znamenke), a tablet
+-- tada dobije kratku prijavu toga člana (funkcija clanovi, akcija kao_clan): radi s njegovim pravima i u dnevniku je on.
+-- PIN je spremljen kao bcrypt i nije dostupan preko API-ja. Pet pogrešnih pokušaja zaključa ga na 15 minuta.
+create table if not exists privatno.pinovi (
+  clan_id      uuid primary key references public.clanovi(id) on delete cascade,
+  hash         text not null,
+  pogresno     int not null default 0,
+  zakljucan_do timestamptz,
+  postavljen   timestamptz not null default now()
+);
+create or replace function public.postavi_pin(p_pin text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_ja uuid := public.ja();
+begin
+  if v_ja is null then raise exception 'PIN postavlja član na svom računu, ne na tabletu u stanici.'; end if;
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then raise exception 'PIN ima točno 4 znamenke.'; end if;
+  insert into privatno.pinovi(clan_id, hash) values (v_ja, crypt(p_pin, gen_salt('bf', 8)))
+  on conflict (clan_id) do update set hash = excluded.hash, pogresno = 0, zakljucan_do = null, postavljen = now();
+end $$;
+create or replace function public.ima_pin() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from privatno.pinovi where clan_id = public.ja()) $$;
+create or replace function public.makni_pin() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  delete from privatno.pinovi where clan_id = public.ja();
+end $$;
+-- Popis za „Tko si?“: aktivni članovi s računom za prijavu i oznaka imaju li PIN. Vidi ga samo tablet u stanici.
+create or replace function public.stanica_clanovi() returns table(id uuid, ime text, ima_pin boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.je_stanica() then raise exception 'Popis je samo za tablet u stanici.'; end if;
+  return query select c.id, c.ime, exists (select 1 from privatno.pinovi p where p.clan_id = c.id)
+    from public.clanovi c where c.aktivan and c.uloga <> 'stanica' and c.user_id is not null order by c.ime;
+end $$;
+-- Provjera PIN-a na tabletu. Pogrešan PIN ne baca grešku (greška bi poništila i brojač pokušaja), nego vraća ishod:
+-- ok (uz e-poštu člana, za njegovu prijavu), pogresan, zakljucan ili nema_pina.
+create or replace function public.provjeri_pin(p_clan uuid, p_pin text) returns table(ishod text, email text)
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.clanovi; p privatno.pinovi;
+begin
+  if not public.je_stanica() then raise exception 'PIN se provjerava samo na tabletu u stanici.'; end if;
+  select * into c from public.clanovi where id = p_clan and aktivan and uloga <> 'stanica' and user_id is not null;
+  if not found then raise exception 'Član nije pronađen.'; end if;
+  select * into p from privatno.pinovi where clan_id = c.id for update;
+  if not found then return query select 'nema_pina'::text, null::text; return; end if;
+  if p.zakljucan_do > now() then return query select 'zakljucan'::text, null::text; return; end if;
+  if p_pin is not null and crypt(p_pin, p.hash) = p.hash then
+    update privatno.pinovi set pogresno = 0, zakljucan_do = null where clan_id = c.id;
+    return query select 'ok'::text, c.email;
+  else
+    update privatno.pinovi set pogresno = case when pogresno + 1 >= 5 then 0 else pogresno + 1 end,
+           zakljucan_do = case when pogresno + 1 >= 5 then now() + interval '15 minutes' end
+     where clan_id = c.id;
+    return query select 'pogresan'::text, null::text;
+  end if;
+end $$;
+
 revoke execute on all functions in schema public from public, anon, authenticated;
 
 grant execute on function
@@ -2214,7 +2284,9 @@ grant execute on function
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid),
   public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
-  public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text)
+  public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
+  public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(),
+  public.stanica_clanovi(), public.provjeri_pin(uuid, text)
 to authenticated;
 -- Unutarnje funkcije obavijesti ne smije pozivati prijavljeni korisnik (Supabase im zadano daje pravo).
 revoke execute on function public.obavijest(uuid, text, text, text, text, boolean),
@@ -2281,7 +2353,7 @@ on conflict (kljuc) do nothing;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261227'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261228'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

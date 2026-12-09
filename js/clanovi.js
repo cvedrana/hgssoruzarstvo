@@ -48,7 +48,8 @@ function clanForm(id){
       <div class="f full"><label for="c_uloga">Uloga</label><select id="c_uloga" ${zakUloga ? "disabled" : ""}>
         <option value="clan" ${c && c.uloga !== "clan" ? "" : "selected"}>Član</option>
         <option value="oruzar" ${c && c.uloga === "oruzar" ? "selected" : ""}>Oružar, puna prava</option>
-        <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Pročelnik, puna prava</option></select></div>
+        <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Pročelnik, puna prava</option>
+        <option value="stanica" ${c && c.uloga === "stanica" ? "selected" : ""}>Tablet u stanici: pregled, član se prijavi PIN-om</option></select></div>
       <div class="f"><label for="c_spol">Spol</label><select id="c_spol">
         <option value="" ${c && c.spol ? "" : "selected"}>${c ? "Nije upisan" : "Odaberi…"}</option>
         <option value="M" ${c && c.spol === "M" ? "selected" : ""}>Muški</option>
@@ -79,7 +80,7 @@ function spremiClana(id){
   if(el("c_blag")) p.blagajna = el("c_blag").checked;   // polje vidi samo pročelnik; baza to i provjerava
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
   if(!p.ime){ greskaPolja("c_ime", "Upiši ime i prezime."); return; }
-  if(!id && !p.spol){ greskaPolja("c_spol", "Odaberi spol. Prema njemu aplikacija piše uzeo ili uzela."); return; }
+  if(!id && !p.spol && p.uloga !== "stanica"){ greskaPolja("c_spol", "Odaberi spol. Prema njemu aplikacija piše uzeo ili uzela."); return; }
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){ greskaPolja("c_email", "Upiši ispravnu adresu e-pošte."); return; }
   if(loz && loz.length < 10){ greskaPolja("c_loz", "Lozinka mora imati najmanje 10 znakova."); return; }
   const stari = id ? CL.find(x => x.id === id) : null;
