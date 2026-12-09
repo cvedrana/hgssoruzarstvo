@@ -56,7 +56,7 @@ function izOdgovora(t){
           expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261230;
+const SHEMA_TREBA = 20261231;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIz(s){
@@ -242,7 +242,7 @@ async function rest(put, opc, ponovi){
   return t;
 }
 /* RPC-ovi koji samo čitaju idu kao čitanje: kraće čekanje i poruka "nema veze", a ne "provjeri je li se spremilo". */
-const RPC_CITANJE = new Set(["moj_profil", "vani", "clanovi_za_blagajnu"]);
+const RPC_CITANJE = new Set(["moj_profil", "vani", "clanovi_za_blagajnu", "stanje"]);
 const rpc = (ime, arg) => rest("rpc/" + ime, {method: "POST", body: arg || {}, citanje: RPC_CITANJE.has(ime)});
 /* Poziv Edge Functiona (supabase/functions), s prijavom korisnika. */
 async function funkcija(ime, tijelo, ponovi){

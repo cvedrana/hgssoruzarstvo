@@ -108,7 +108,24 @@ function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE 
 /* Spremanje je uspjelo: učitavanja koja su krenula prije njega nose stanje od prije spremanja, pa se ne primjenjuju
    (ni kad osvježavanje nakon spremanja ne uspije: tada ostaju podaci na zaslonu i traka "Nema veze"). */
 function nakonSpremanja(){ UCITAJ_OK = ++UCITAJ_BR; }
+/* Cijelo stanje jednim pozivom (korak 32 plana): umjesto 19 zahtjeva jedan, a svi podaci su iz istog trenutka.
+   Baza koja još nema funkciju stanje() (aplikacija je objavljena prije baze) učitava se kao prije, dio po dio. */
 async function dohvatiPodatke(){
+  let s;
+  try{ s = await rpc("stanje"); }
+  catch(e){ if(e && e.status === 404) return dohvatiPodatkePoDijelovima(); throw e; }
+  const ja = s.ja || null;
+  // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
+  if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
+  // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
+  if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
+  if(ja && typeof ja.mora_promijeniti_lozinku === "boolean") JA.pocetnaLozinka = ja.mora_promijeniti_lozinku;
+  // blagajna: kad je aplikacija misli smjeti, a baza je ne da, knjiga se nije učitala (ne prazan obrazac za početno stanje)
+  return {zone: s.zone, mj: s.mj, kat: s.kat, oprema: s.oprema, otvorena: s.otvorena, povijest: s.povijest, pot: s.pot, rok: s.rok,
+    post: s.post, vani: s.vani, vrste: s.vrste, rArt: s.rArt, rZal: s.rZal, rIzd: s.rIzd, rZah: s.rZah, plan: s.plan, slz: s.slz,
+    cl: pravaOruzara() ? (s.cl || []) : [], bl: smijeBlagajnu() ? (s.bl || [null, null, null, null]) : null, vel: (ja && ja.velicine) || {}};
+}
+async function dohvatiPodatkePoDijelovima(){
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
   const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });

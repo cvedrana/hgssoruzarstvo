@@ -39,11 +39,11 @@ test('kad zahtjev padne zbog veze, spremljena kopija ostaje cijela', async ({ pa
   await prijavi(page, 'oruzar@test.hr');
   const prije = (await spremljeno(page)).d.rArt.length;
   expect(prije).toBeGreaterThan(0);
-  await page.route(/\/rest\/v1\/roba_artikli/, (r) => r.abort('internetdisconnected'));
+  await page.route(/\/rest\/v1\/rpc\/stanje/, (r) => r.abort('internetdisconnected'));
   await page.evaluate(() => osvjezi().catch(() => {}));
   expect((await spremljeno(page)).d.rArt.length).toBe(prije);   // prazan popis nije prepisao spremljeni
   await expect(page.locator('#probni .bezveze')).toBeVisible();
-  await page.unroute(/\/rest\/v1\/roba_artikli/);
+  await page.unroute(/\/rest\/v1\/rpc\/stanje/);
 });
 
 test('bez veze gumb za spremanje kaže da čeka vezu, a upisano ostaje', async ({ page }) => {
@@ -86,10 +86,10 @@ test('dok se bez veze provjerava ima li je, gumb je zaključan', async ({ page }
 
 test('starije učitavanje koje stigne zadnje ne vraća stanje od prije radnje', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
-  const OPREMA = /\/rest\/v1\/oprema_stanje/;
+  const STANJE = /\/rest\/v1\/rpc\/stanje/;
   let procitano, pusti, prvi = true;
   const staroProcitano = new Promise((k) => { procitano = k; }), novoGotovo = new Promise((k) => { pusti = k; });
-  await page.route(OPREMA, async (r) => {
+  await page.route(STANJE, async (r) => {
     if(!prvi) return r.continue();
     prvi = false;
     const odg = await r.fetch(); procitano();   // stanje iz baze prije radnje
@@ -108,7 +108,7 @@ test('starije učitavanje koje stigne zadnje ne vraća stanje od prije radnje', 
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('oruzarna_podaci_v1')).d.oprema
       .find((i) => i.id === 'ZB-RAS-001').status)).toBe('NA SERVISU');
   }finally{
-    await page.unroute(OPREMA);
+    await page.unroute(STANJE);
     await page.evaluate(() => rpc('postavi_status', { p_oprema: 'ZB-RAS-001', p_status: 'NA STANJU' }));   // za ostale testove
   }
 });
@@ -121,19 +121,19 @@ const ODBIJENA = { status: 400, contentType: 'application/json', body: '{"error_
 test('odgovor koji pukne usred tijela vrijedi kao bez veze: inventar ostaje, a spremljeno se ne prepisuje', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   const prije = await page.evaluate(() => S.items.length);
-  await page.route(/\/rest\/v1\/oprema_stanje/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[{"id":"ZB-UZE-001","naz' }));
+  await page.route(/\/rest\/v1\/rpc\/stanje/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"zone":[{"id":"Z1","naz' }));
   await page.evaluate(() => osvjezi().catch(() => {}));
   await expect(page.locator('#probni .bezveze')).toBeVisible();
   expect(await page.evaluate(() => S.items.length)).toBe(prije);
   expect((await spremljeno(page)).d.oprema.length).toBe(prije);
-  await page.unroute(/\/rest\/v1\/oprema_stanje/);
+  await page.unroute(/\/rest\/v1\/rpc\/stanje/);
 });
 
 test('odgovor koji zastane usred tijela odustaje, a aplikacija radi sa spremljenim podacima', async ({ page }) => {
   await page.addInitScript(() => { window.CEKANJE = { citanje: 1500, spremanje: 3000 }; });
   await prijavi(page, 'oruzar@test.hr');
   const prije = await page.evaluate(() => S.items.length);
-  await page.request.post('/test/zastoj', { data: { put: 'oprema_stanje', bajtova: 40 } });
+  await page.request.post('/test/zastoj', { data: { put: 'rpc/stanje', bajtova: 40 } });
   const t0 = Date.now();
   await page.evaluate(() => osvjezi().catch(() => {}));
   expect(Date.now() - t0).toBeLessThan(6000);
@@ -172,13 +172,13 @@ test('poveznica s naljepnice otvara komad iz svježih podataka i kad se aplikaci
   sql(`select set_config('oruzarna.rpc', '1', false); insert into public.oprema (id, kat, naziv, proizvodac, zona, mjesto_id, psa, dat_proiz, vijek, vrijednost, nabava)
        values ('ZB-RAS-777', 'RAS', 'Testna svjetiljka', 'Petzl', 'Z6', 'R-RAS', false, null, 0, 0, null)`);
   try {
-    await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 800)); await r.continue().catch(() => {}); });
+    await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 800)); await r.continue().catch(() => {}); });
     await page.goto('about:blank');
     await page.goto('/#o=ZB-RAS-777');
     await expect(page.locator('#sheet')).toContainText('Testna svjetiljka');
     await expect(page.locator('.toast').filter({ hasText: 'nije u inventaru' })).toHaveCount(0);
   } finally {
-    await page.unroute(/\/rest\/v1\/oprema_stanje/);
+    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
     sql(`select set_config('oruzarna.rpc', '1', false); delete from public.oprema where id = 'ZB-RAS-777'`);
   }
 });
@@ -275,18 +275,18 @@ test('nakon spremanja starije učitavanje ne vraća stanje od prije, ni kad osvj
 
 test('greška baze pri pokretanju sa spremljenim podacima: traka kaže da podaci nisu osvježeni', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
-  await page.route(/\/rest\/v1\/oprema_stanje/, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"canceling statement due to statement timeout"}' }));
+  await page.route(/\/rest\/v1\/rpc\/stanje/, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"canceling statement due to statement timeout"}' }));
   await page.reload();
   await expect(page.locator('#app')).toBeVisible();
   await expect(page.locator('#probni')).toContainText('Podaci nisu osvježeni');
-  await page.unroute(/\/rest\/v1\/oprema_stanje/);
+  await page.unroute(/\/rest\/v1\/rpc\/stanje/);
   await page.evaluate(() => osvjezi());
   await expect(page.locator('#probni')).not.toContainText('Podaci nisu osvježeni');
 });
 
 test('poveznica s naljepnice: poznati komad otvara se odmah, a ona koja čeka ne prekriva list koji je član otvorio', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
-  await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+  await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
   await page.goto('about:blank');
   await page.goto('/#o=ZB-UZE-001');
   await expect(page.locator('#sheet')).toContainText('ZB-UZE-001', { timeout: 1200 });   // već je u spremljenim podacima
@@ -304,7 +304,7 @@ test('poveznica s naljepnice: poznati komad otvara se odmah, a ona koja čeka ne
     expect(await page.evaluate(() => localStorage.getItem('oruzarna_otvori_v1'))).toBeNull();   // ne ostaje za sljedeći put
     await expect(page.locator('.toast').filter({ hasText: 'nije otvorena' }).getByRole('button', { name: 'Otvori' })).toBeVisible();
   } finally {
-    await page.unroute(/\/rest\/v1\/oprema_stanje/);
+    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
     sql(`select set_config('oruzarna.rpc', '1', false); delete from public.oprema where id = 'ZB-RAS-778'`);
   }
 });
@@ -321,13 +321,13 @@ test('komad otvoren s naljepnice iz spremljenih podataka osvježi se kad stignu 
   await prijavi(page, 'oruzar@test.hr');
   sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA SERVISU' where id = 'ZB-RAS-001'`);
   try {
-    await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+    await page.route(/\/rest\/v1\/rpc\/stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
     await page.goto('about:blank');
     await page.goto('/#o=ZB-RAS-001');
     await expect(page.locator('#sheet .pill').first()).toHaveText('Dostupno');          // odmah, iz spremljenih
     await expect(page.locator('#sheet .pill').first()).toHaveText('Na servisu', { timeout: 8000 });   // svježe stanje
   } finally {
-    await page.unroute(/\/rest\/v1\/oprema_stanje/);
+    await page.unroute(/\/rest\/v1\/rpc\/stanje/);
     sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
   }
 });
