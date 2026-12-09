@@ -1140,7 +1140,17 @@ svg.zig{display:block;width:100%;height:auto}
 .vani{display:flex;flex-direction:column}
 .vani-r{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 2px;border:0;border-bottom:1px solid var(--line2);
   background:none;color:var(--ink);text-align:left;cursor:pointer;min-height:44px}
-.vani-r.kasni .tsub{color:var(--crit)}
+.vani-r.kasni .tsub, .vani-g.kasni > summary .tsub{color:var(--warn-fg)}   /* čitljivo i u svijetlom izgledu (korak 47) */
+.vani-g{border-bottom:1px solid var(--line2)}
+.vani-g > summary{display:flex;flex-direction:column;gap:2px;padding:10px 2px;min-height:44px;cursor:pointer;list-style:none}
+.vani-g > summary::-webkit-details-marker{display:none}
+.vani-g > summary .tname::after{content:" ›";color:var(--muted)}
+.vani-g[open] > summary .tname::after{content:" ⌄"}
+.vani-g .vani-r{padding-left:14px}
+/* „Još si tu?“ na tabletu, iznad donje trake (korak 47) */
+.mir-traka{position:fixed;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom, 0px));z-index:70;display:flex;gap:14px;
+  align-items:center;justify-content:center;flex-wrap:wrap;padding:12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+  background:var(--warn-bg);color:var(--ink);border-top:1px solid color-mix(in srgb, var(--gold) 45%, transparent);font-weight:600}
 /* Tablet položeno (korak 45): puna širina zaslona, a donja traka, okrugli gumb za skeniranje i izbornik kao na mobitelu.
    Spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno je tablet širok 720 px i dobiva mobilni prikaz (js/stanica.js). */
 @media screen and (min-width:721px){

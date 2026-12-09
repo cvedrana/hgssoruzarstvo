@@ -94,6 +94,52 @@ test('tablet: prijava oštećenja prvo pita Tko si?, a nakon PIN-a otvara obraza
   expect(greske).toEqual([]);
 });
 
+// Korak 47: „Vani“ po članu, bez „kasni“ za javljen povrat; tablet ne odjavljuje tko god prođe; „Još si tu?“ prije kraja.
+test('tablet: Vani po članu, a javljen povrat ne piše kasni', async ({ page }) => {
+  const greske = pratiGreske(page);
+  sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od) values
+    ('ZB-UZE-002', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date - 2, current_date - 9),
+    ('ZB-RAS-002', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date + 3, current_date - 1);
+    insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od, javljen_povrat) values
+    ('ZB-UZE-003', '10000000-0000-4000-8000-000000000004', 'Marko Član', 'AKTIVNO', current_date - 3, current_date - 9, now())`);
+  try {
+    await prijavi(page, 'stanica@test.hr');
+    const grupe = page.locator('#view .vani-g');
+    await expect(grupe).toHaveCount(2);
+    await expect(grupe.nth(0).locator('summary')).toContainText('Ana Članica');
+    await expect(grupe.nth(0).locator('summary')).toContainText('2 komada · 1 kasni');
+    await expect(grupe.nth(1).locator('summary')).toContainText('Marko Član');
+    await expect(grupe.nth(1).locator('summary')).toContainText('1 komad · povrat javljen');
+    await expect(grupe.nth(1)).not.toContainText('kasni');
+    await grupe.nth(0).locator('summary').click();
+    await expect(grupe.nth(0)).toContainText('kasni, rok');
+    expect(greske).toEqual([]);
+  } finally {
+    sql(`delete from public.zaduzenja where oprema_id in ('ZB-UZE-002', 'ZB-RAS-002', 'ZB-UZE-003') and status = 'AKTIVNO'`);
+  }
+});
+
+test('tablet: Odjavu tableta nudi samo oružaru nakon PIN-a, a prije kraja rada pita Još si tu?', async ({ page }) => {
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  await page.evaluate(() => otvoriVise());
+  await expect(page.locator('#sheet')).not.toContainText('Odjava');
+  await page.evaluate(() => closeSheet());
+  await tkoSi(page, 'Ivo Oružar', '1357');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oružar');
+  await page.evaluate(() => otvoriVise());
+  await expect(page.locator('#sheet')).toContainText('Odjavi tablet');
+  await page.evaluate(() => closeSheet());
+  // zadnje sekunde mirovanja: traka „Još si tu?“, a Nastavi produžuje rad
+  await page.evaluate(() => { NA_STANICI.zadnje = Date.now() - (STANICA_MIR - STANICA_UPOZORI / 2); mirTraka(); });
+  await expect(page.locator('#mir_traka')).toContainText('Još si tu?');
+  await page.locator('#mir_traka').getByRole('button', { name: 'Nastavi' }).click();
+  await expect(page.locator('#mir_traka')).toHaveCount(0);
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ivo Oružar');
+  await page.evaluate(() => zavrsiNaStanici());
+  expect(greske).toEqual([]);
+});
+
 test('tablet: Tko si? i PIN, oružar radi sa svojim pravima i u dnevniku je on, a Gotovo vraća tablet', async ({ page }) => {
   const greske = pratiGreske(page);
   await prijavi(page, 'stanica@test.hr');
