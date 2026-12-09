@@ -121,7 +121,8 @@ Adresa aplikacije je i u QR kodu na naljepnicama, pa je dobro prijeći na vlasti
 ## Na što paziti
 
 - **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
-- **Sigurnosne kopije:** besplatni plan nema automatske kopije. Povremeno napravi "Izvoz (CSV)" na kartici Oprema.
+- **Sigurnosne kopije:** besplatni plan Supabasea nema automatske kopije. Noćnu kopiju baze radi zaseban privatni repozitorij s kopijama: GitHub Actions svake noći pokrene `supabase/kopija.sh` ulogom koja u bazi smije samo čitati. Kopija se vraća u novi Supabase projekt sa `supabase/obnova.sh`, a testovi to provjeravaju na svakom pull requestu.
+  - Nije u kopiji: fotografije zadužnica (Storage), tajne (`privatno.tajne` i tajne Edge Functiona), PIN-ovi za tablet i postavke prijave u Supabaseu (SMTP, Site URL). Nakon obnove ponovi korake 3 do 6, 9 i 10 (e-pošta, adresa, `config.js`, Pages, obavijesti, funkcija `clanovi`). Članovi na tabletu postavljaju PIN iznova.
 - **Promjena adrese aplikacije:** treba promijeniti Site URL (korak 4) i ponovno ispisati naljepnice, jer je adresa dio QR koda.
 - **Novi oružar ili admin:** na kartici Članovi članu promijeni ulogu. Ulogu admina daje samo admin, a ulogu drugog oružara mijenja samo admin. Uvijek mora ostati barem jedan s punim pravima.
 - **Prvi admin:** dok ga nema, postavi ga u SQL Editoru. U bazi se ta uloga zove `procelnik`: `update public.clanovi set uloga = 'procelnik' where email = 'adresa@primjer.hr';`

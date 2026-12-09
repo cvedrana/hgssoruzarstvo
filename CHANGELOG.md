@@ -339,6 +339,11 @@
   - Učitavanje koje stigne nakon promjene prijavljenog više ne sprema tuđe podatke na uređaj.
   - Testovi: istodobne radnje s dvije veze na bazu, nadogradnja uspoređuje sadržaj tablica (ne samo broj redova) i upisuje dodatne podatke kroz funkcije stare sheme, posebni znakovi i u dnevniku, kartonu člana, povratu i izvještajima, a spremište fotografija zadužnica nije javno.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Kopija baze koja se stvarno radi i vraća (korak 4, nalazi pregleda od 9. 12.):
+  - Noćna kopija nije se pokretala po rasporedu: posao je svaku noć prepisivao granu na kojoj je i sam raspored. U repozitoriju s kopijama kopije su sad na zasebnoj grani, a radi ih `supabase/kopija.sh` iz ovog repozitorija.
+  - `supabase/obnova.sh` vraća kopiju u novi Supabase projekt, sve ili ništa, i ne kreće u bazu koja već ima podatke. Dosad opisani postupak padao je na pola (dnevnik iz sheme sudarao se s dnevnikom iz kopije) i ostavljao račune bez opreme.
+  - Testovi na svakom pull requestu naprave kopiju probne baze, vrate je u praznu bazu i usporede sve tablice i brojače.
+  - U kopiji više nema PIN-ova za tablet ni sesija tableta. POSTAVLJANJE.md kaže što nije u kopiji i što ponoviti nakon obnove.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
