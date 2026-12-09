@@ -1141,6 +1141,29 @@ svg.zig{display:block;width:100%;height:auto}
 .vani-r{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 2px;border:0;border-bottom:1px solid var(--line2);
   background:none;color:var(--ink);text-align:left;cursor:pointer;min-height:44px}
 .vani-r.kasni .tsub{color:var(--crit)}
+/* Tablet položeno (korak 45): puna širina zaslona, a donja traka, okrugli gumb za skeniranje i izbornik kao na mobitelu.
+   Spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno je tablet širok 720 px i dobiva mobilni prikaz (js/stanica.js). */
+@media screen and (min-width:721px){
+  body.stanica .wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom, 0px))}
+  body.stanica nav, body.stanica .hbtns{display:none}
+  body.stanica .hmeni{display:grid;place-items:center;margin-left:auto;width:44px;height:44px;background:transparent;
+    border:1px solid var(--line-strong);color:var(--ink);cursor:pointer;font:600 12px var(--f-display)}
+  body.stanica .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;justify-content:center;align-items:flex-end;gap:8px;
+    background:color-mix(in srgb, var(--surface) 92%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);
+    padding:6px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))}
+  body.stanica .tabbar button{flex:1 1 0;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;
+    font:600 12px var(--f-body);color:var(--muted);padding:6px 0;min-height:52px;position:relative;cursor:pointer;min-width:0}
+  body.stanica .tabbar button.on{color:var(--accent-ink)}
+  body.stanica .tabbar svg{width:24px;height:24px}
+  body.stanica .tabbar .tb-scan{flex:0 0 auto;width:60px;height:60px;border-radius:50%;background:var(--accent);color:var(--onaccent);
+    display:grid;place-items:center;margin:-26px 12px 4px;padding:0}
+  body.stanica .tabbar .tb-scan svg{width:26px;height:26px}
+  body.stanica .tabbar .n{position:absolute;top:-2px;left:calc(50% + 6px);font-size:9.5px;padding:0 5px;line-height:16px}
+  body.stanica .kos{bottom:calc(88px + env(safe-area-inset-bottom, 0px))}
+  body.stanica .toasti{bottom:calc(88px + env(safe-area-inset-bottom, 0px))}
+  body.stanica .stanica-st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+}
 
 @media print{
   @page{size:A4 portrait;margin:15.1mm 7mm}

@@ -22,6 +22,7 @@
   - Fotografije zadužnica: samo naziv kakav daje aplikacija, uz otvorenu zadužnicu toga člana (oružar sprema i uz tuđu), i najviše 12 po zadužnici.
   - Član ima najviše 5 pretplata na obavijesti, a ostaju najnovije. O zahtjevu za opremu ili robu oružari dobivaju jednu obavijest po članu, a novu tek 10 minuta nakon poslane, pa zahtjev i otkazivanje u krugu više ne šalju obavijest za obaviješću.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Tablet položeno (korak 45): prikaz se više ne smanjuje na 720 px, jer je tada ostajalo samo oko 450 px visine. PIN tipke 7 do 0, popis „Vani“, karta i kartica komada nisu stali na zaslon. Položeno je prikaz u punoj širini, s donjom trakom i gumbom za skeniranje kao na mobitelu, a spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno ostaje kao dosad.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

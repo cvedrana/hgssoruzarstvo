@@ -11,16 +11,21 @@ const jeStanica = () => !!JA && JA.uloga === "stanica";   // tablet, bez člana
 const naStanici = () => !!NA_STANICI.stanica;              // član radi na tabletu
 let TS = {id: "", ime: "", pin: "", greska: ""}, TS_TECE = false;
 
-/* Na tabletu prikaz kao na mobitelu, i kad je zaslon širi. */
+/* Na tabletu donja traka i okrugli gumb za skeniranje, kao na mobitelu. Uspravno je prikaz širok 720 px, kao velik
+   mobitel. Položeno se ne smanjuje: na 1138 × 712 ostalo bi samo 451 px visine, pa PIN tipke 7 do 0, „Vani“ i karta ne
+   bi stali (korak 45). Tada je prikaz u punoj širini, a traku i gumb daje body.stanica (css/aplikacija.css). */
 function prikazStanice(){
   const da = jeStanica() || naStanici();
   document.body.classList.toggle("stanica", da);
   const m = document.querySelector('meta[name="viewport"]');
   if(!m) return;
   if(!m.dataset.izvorno) m.dataset.izvorno = m.content;
-  const zeli = da ? "width=720, viewport-fit=cover" : m.dataset.izvorno;
+  const polozeno = !!window.matchMedia && matchMedia("(orientation: landscape)").matches;
+  const zeli = da && !polozeno ? "width=720, viewport-fit=cover" : m.dataset.izvorno;
   if(m.content !== zeli) m.content = zeli;
 }
+// okretanje tableta: uspravno 720 px, položeno puna širina
+if(window.matchMedia) matchMedia("(orientation: landscape)").addEventListener("change", () => { try{ prikazStanice(); }catch(e){} });
 
 async function tkoSi(uvod){
   if(!jeStanica()) return;
@@ -143,11 +148,11 @@ function vPlocaStanica(){
   return `<div class="hero"><div class="hm"><div class="k">Tablet u stanici</div><h2>${esc(danasTekst())}</h2>
       <p>Za zaduženje, povrat, pregled ili prijavu oštećenja odaberi sebe i upiši svoj PIN.</p></div>
       <div class="ha"><button class="btn" onclick="tkoSi()">Tko si?</button></div></div>
-    ${heroSpremnost()}
+    <div class="stanica-st">${heroSpremnost()}
     <div class="card"><h2>Vani</h2>
       ${vani.length ? `<div class="vani">${vani.map(x => `<button class="vani-r${kasni(x) ? " kasni" : ""}" onclick="openItem(${js(x.id)})">
         <span class="tname">${esc(x.i.naziv)}</span><span class="tsub">${esc(x.clan)}${x.trajno ? " · trajno" : x.rok ? (kasni(x) ? " · kasni, rok " : " · rok ") + fmt(x.rok) : ""}</span></button>`).join("")}</div>`
-        : `<p class="hint">Sva oprema je u stanici.</p>`}</div>`;
+        : `<p class="hint">Sva oprema je u stanici.</p>`}</div></div>`;
 }
 
 /* PIN za tablet: član ga postavlja na svom računu. */
