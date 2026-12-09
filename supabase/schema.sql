@@ -1305,9 +1305,17 @@ drop function if exists public.postavi_lozinku(uuid, text);
 -- Početnu lozinku postavlja oružar; član je pri prvoj prijavi mora zamijeniti svojom.
 alter table public.clanovi add column if not exists mora_promijeniti_lozinku boolean not null default false;
 -- Oznaku briše samo Edge Function clanovi, nakon što je članu promijenila lozinku. Smije je zvati samo servisna uloga.
-create or replace function public.lozinka_promijenjena(p_clan uuid) returns void
-language sql security definer set search_path = public as
-$$ update public.clanovi set mora_promijeniti_lozinku = false where id = p_clan $$;
+-- Član je sam promijenio lozinku (Edge Function clanovi, nakon svake uspješne promjene): oznaka početne lozinke se
+-- briše, a PIN za tablet prestaje vrijediti. PIN je postavljen uz prijašnju lozinku, a nju je mogao znati i netko drugi,
+-- npr. oružar koji je postavio početnu, prijavio se kao član i sam je zamijenio. Vraća je li član imao PIN.
+drop function if exists public.lozinka_promijenjena(uuid);
+create function public.lozinka_promijenjena(p_clan uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.clanovi set mora_promijeniti_lozinku = false where id = p_clan and mora_promijeniti_lozinku;
+  delete from privatno.pinovi where clan_id = p_clan;
+  return found;
+end $$;
 
 -- Edge Function traži račun za prijavu po adresi e-pošte. Smije je zvati samo servisna uloga.
 create or replace function public.korisnik_po_emailu(p_email text) returns uuid
@@ -2443,10 +2451,18 @@ insert into public.postavke(kljuc, vrijednost) values
   ('probni_podaci', 'false'::jsonb), ('amortizacija_godina', '5'::jsonb)
 on conflict (kljuc) do nothing;
 
+-- Jednokratno, pri nadogradnji na 20261232: PIN-ovi postavljeni prije toga brišu se. Mogao ih je postaviti i netko tko
+-- je znao članovu početnu lozinku (pravila iz PR-a #59 to nisu priječila), a članovi PIN jednostavno postave ponovno.
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261232 then
+    delete from privatno.pinovi;
+  end if;
+end $$;
+
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261231'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261232'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

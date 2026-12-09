@@ -323,11 +323,13 @@ async function spremiLozinku(p){
   const gumb = el(p + "_loz1").form && el(p + "_loz1").form.querySelector("button[type=submit]");
   LOZ_TECE = true; if(gumb) gumb.disabled = true;
   try{
-    await funkcija("clanovi", {akcija: "moja_lozinka", lozinka: a});
+    const o = await funkcija("clanovi", {akcija: "moja_lozinka", lozinka: a});
     const prva = !!(JA && JA.mora_promijeniti_lozinku);
     if(JA) JA.mora_promijeniti_lozinku = false;
     if(p === "m") closeSheet();
-    toast("Lozinka je spremljena.", "ok");
+    // PIN za tablet postavljen je uz prijašnju lozinku, pa s njom prestaje vrijediti
+    if(o && o.pin_obrisan) toast("Lozinka je spremljena. Stari PIN za tablet više ne vrijedi: novi postavi u Više, PIN za tablet u stanici.", "ok", 7000);
+    else toast("Lozinka je spremljena.", "ok");
     if(prva){ render(); otvoriCekano(); }
   }catch(e){ greska(e); }
   finally{ LOZ_TECE = false; if(gumb) gumb.disabled = false; }
@@ -361,7 +363,9 @@ function otvoriCekanoAkoPoznato(){
   toast("Otvaram " + ceka.slice(2) + " čim stignu svježi podaci.", "ok", 3000);
   return "";
 }
-const naKomadu = id => el("ov").classList.contains("on") && ((el("sheet").querySelector(".sheet-h .code") || {}).textContent || "") === id;
+/* Je li otvorena baš kartica toga komada. Obrasci otvoreni s kartice (prijava, servis, pregled, uređivanje) imaju istu
+   oznaku u zaglavlju, a kartica sigurnosne opreme uz oznaku piše i „sigurnosna oprema“, pa se gleda oznaka kartice. */
+const naKomadu = id => { const h = el("ov").classList.contains("on") && el("sheet").querySelector(".sheet-h[data-komad]"); return !!h && h.dataset.komad === id; };
 /* Poveznica koja je čekala svježe podatke, a član je u međuvremenu otvorio drugi list: ne otvara se preko njega,
    nego se nudi u poruci, i ne ostaje na uređaju za sljedeće pokretanje ili sljedećeg člana. */
 function odbaciCekano(){

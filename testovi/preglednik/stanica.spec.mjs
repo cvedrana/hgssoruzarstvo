@@ -164,3 +164,53 @@ test('nakon Gotovo podaci člana odmah nestaju s tableta, i dok se tablet osvje�
   await expect(page.locator('#view')).toContainText('Tablet u stanici');
   await page.unroute(/\/rest\/v1\/rpc\/stanje/);
 });
+
+// Nalazi neovisnog pregleda PR-a #63
+test('upaljena kamera ne drži člana prijavljenim na tabletu kad nitko nije uz tablet', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.CEKANJE = { stanica: 1500 };
+    window.BarcodeDetector = class { async detect() { return []; } };   // kamera radi, ali ništa ne skenira
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
+      setInterval(() => { x.fillStyle = '#' + Math.floor(Math.random() * 4095).toString(16).padStart(3, '0'); x.fillRect(0, 0, 8, 8); }, 50);
+      return c.captureStream();
+    };
+  });
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  await page.evaluate(() => scanPrompt('kos'));
+  await expect.poll(() => page.evaluate(() => !!SK.stream)).toBe(true);
+  await expect(page.locator('#probni .na-stanici')).toHaveCount(0, { timeout: 6000 });   // bez dodira i skeniranja
+  await expect(page.locator('#view')).toContainText('Tablet u stanici');
+});
+
+test('kao rad na tabletu računa se samo skeniranje koje doda komad, a ne ista naljepnica ponovno', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  try {
+    const [prvi, drugi] = await page.evaluate(() => {
+      NIZ.nacin = 'kos';
+      NA_STANICI.zadnje = 1; const dodan = nizKod('o:ZB-RAS-001'); const a = NA_STANICI.zadnje;
+      NA_STANICI.zadnje = 1; nizKod('o:ZB-RAS-001'); return [dodan && a, NA_STANICI.zadnje];   // isti kod: već je na zadužnici
+    });
+    expect(prvi).toBeGreaterThan(1);
+    expect(drugi).toBe(1);
+  } finally {
+    await page.evaluate(() => { NA_STANICI.zadnje = Date.now(); KOS = []; kosSpremi(); zavrsiNaStanici(); });
+  }
+});
+
+test('prijava člana na tabletu traje najviše 30 minuta, i dok član radi', async ({ page }) => {
+  await page.addInitScript(() => { window.CEKANJE = { stanica: 60000, stanicaNajdulje: 2500 }; });
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
+  for (let i = 0; i < 8 && await page.locator('#probni .na-stanici').count(); i++) {
+    await page.keyboard.press('Shift');   // član radi: tablet ne miruje
+    await page.waitForTimeout(500);
+  }
+  await expect(page.locator('#probni .na-stanici')).toHaveCount(0);
+  await expect(poruka(page)).toContainText('najviše 30 minuta');
+});

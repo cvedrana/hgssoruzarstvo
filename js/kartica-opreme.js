@@ -84,7 +84,7 @@ function openItem(id){
   const vrh = glavna || druge.length ? `<div class="glavno">${glavna}${druge.length ? `<div class="glavno-d n${druge.length}">${druge.join("")}</div>` : ""}</div>` : "";
   const razlog = zap && !z0 && !i.komplet && i.status === "NA STANJU" ? zap : "";
   list(`
-    <div class="sheet-h">
+    <div class="sheet-h" data-komad="${eid}">
       ${qr(qrSadrzaj(i.id))}
       <div><div class="code">${eid}${i.psa ? " · sigurnosna oprema" : ""}</div><h3>${esc(i.naziv)}</h3>
         <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap">${statusPill(i)}${ps && ps.k !== "ok" ? psaPill(ps) : ""}${sv && sv.k !== "ok" ? servisPill(sv) : ""}</div></div>

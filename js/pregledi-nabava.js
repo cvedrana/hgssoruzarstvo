@@ -386,10 +386,15 @@ function brisi(tablica, id, naziv){
 async function adj(cid, delta){
   const c = S.cons.find(x => x.id === cid); if(!c) return;
   c.kol = Math.max(0, c.kol + delta); render();
+  const ok = UCITAJ_OK;
   try{
-    c.kol = await rpc("potrosno_promjena", {p_id: cid, p_delta: delta});
+    const kol = await rpc("potrosno_promjena", {p_id: cid, p_delta: delta});
+    // učitavanje koje je završilo dok se ovo spremalo zamijenilo je popis: količina ide u stavku koja je sad na zaslonu
+    const sad = S.cons.find(x => x.id === cid); if(sad) sad.kol = kol;
+    const ucitano = UCITAJ_OK !== ok;
     nakonSpremanja(); render();
-    if(UCITAVA) osvjezi().catch(() => {});   // učitavanje koje je trajalo više ne vrijedi: novo, da podaci ne ostanu stari
+    // učitavanje koje je trajalo ili je u međuvremenu stiglo moglo je pročitati stanje prije promjene: novo, da podaci ne ostanu stari
+    if(UCITAVA || ucitano) osvjezi().catch(() => {});
   }
   catch(e){ greska(e); try{ await osvjezi(); }catch(x){} }
 }

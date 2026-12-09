@@ -3,8 +3,10 @@
    pita „Tko si?“ i traži PIN. Član tada radi sa svojim pravima, kao na svom mobitelu, dok ne dodirne Gotovo ili dok
    tablet ne miruje 90 sekundi. Njegova prijava je samo u memoriji (SES_KAO u jezgra.js), a podaci se ne spremaju na
    tablet. Na tabletu ostaju donja traka i okrugli gumb za skeniranje: prikaz je kao na mobitelu. */
-const NA_STANICI = {stanica: null, zadnje: 0};   // stanica: profil tableta dok na njemu radi član
+const NA_STANICI = {stanica: null, zadnje: 0, od: 0};   // stanica: profil tableta dok na njemu radi član
 const STANICA_MIR = (window.CEKANJE && window.CEKANJE.stanica) || 90000;
+// prijava člana na tabletu traje najviše 30 minuta, i dok radi; baza je tada gasi (prijava se više ne može osvježiti)
+const STANICA_NAJDULJE = (window.CEKANJE && window.CEKANJE.stanicaNajdulje) || 30 * 60000;
 const jeStanica = () => !!JA && JA.uloga === "stanica";   // tablet, bez člana
 const naStanici = () => !!NA_STANICI.stanica;              // član radi na tabletu
 let TS = {id: "", ime: "", pin: "", greska: ""}, TS_TECE = false;
@@ -73,7 +75,7 @@ async function pocniNaStanici(s){
   let profil;
   try{ profil = await rpc("moj_profil"); }catch(e){ SES_KAO = null; throw e; }
   if(!profil || !profil[0] || profil[0].uloga === "stanica"){ SES_KAO = null; throw new Error("Član nije pronađen."); }
-  NA_STANICI.stanica = stanica; NA_STANICI.zadnje = Date.now();
+  NA_STANICI.stanica = stanica; NA_STANICI.zadnje = NA_STANICI.od = Date.now();
   const kos = KOS.slice();   // što je složeno na tabletu prije „Tko si?“, ide na zadužnicu člana
   JA = profil[0]; TAB = "ploca"; KAO_CLAN = false;
   kosZaKorisnika(); KOS = [...new Set(KOS.concat(kos))]; kosSpremi();
@@ -101,7 +103,9 @@ async function zavrsiNaStanici(poruka){
 // član koji ode od tableta ne ostaje prijavljen
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach(d => document.addEventListener(d, () => { NA_STANICI.zadnje = Date.now(); }, {passive: true, capture: true}));
 setInterval(() => {
-  if(naStanici() && !RADNJA_TECE && Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");
+  if(!naStanici() || RADNJA_TECE) return;
+  if(Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");
+  else if(Date.now() - NA_STANICI.od > STANICA_NAJDULJE) zavrsiNaStanici("Prijava na tabletu traje najviše 30 minuta. Za nastavak odaberi sebe ponovno.");
 }, 1000);
 
 /* Početna tableta: tko si, spremnost i što je vani. */

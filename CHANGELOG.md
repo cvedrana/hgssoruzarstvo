@@ -282,6 +282,13 @@
   - Spremanje koje ne dobije odgovor također poništava starija učitavanja. Promjena količine potrošnog materijala pokreće novo učitavanje kad je jedno trajalo.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Brže učitavanje na slabom signalu: nakon svake radnje aplikacija sve podatke dobiva jednim zahtjevom (funkcija `stanje` u bazi), umjesto 18 do 21 zasebnih. Svi podaci su iz istog trenutka, a prava su ista kao prije. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Tablet i kartice, ispravci nakon neovisnog pregleda PR-a #63:
+  - Kad član sam promijeni lozinku, PIN za tablet prestaje vrijediti i član to dozna u poruci. Prije je PIN ostajao kad oznake početne lozinke više nije bilo, pa je PIN koji je postavio netko tko je znao početnu lozinku i dalje otvarao članov račun na tabletu. PIN-ovi postavljeni prije ovog ispravka brišu se jednom.
+  - Upaljena kamera na tabletu više ne drži člana prijavljenim: kao rad se računa samo skeniranje koje doda komad, a ne ista naljepnica ponovno. Prijava člana na tabletu traje najviše 30 minuta, i dok član radi.
+  - Prijava s tableta koja se ne uspije zapisati u bazu odmah se odjavljuje.
+  - Kartica sigurnosne opreme otvorena iz spremljenih podataka osvježi se kad stignu svježi. Obrazac otvoren s kartice komada (prijava oštećenja, servis, pregled, uređivanje) tada ostaje otvoren, a upisano se ne gubi.
+  - Kad se količina potrošnog materijala promijeni dok traje učitavanje, na zaslonu ostaje spremljena količina.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
