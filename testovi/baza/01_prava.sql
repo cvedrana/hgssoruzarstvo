@@ -35,8 +35,11 @@ select t.ok(t.broj($q$ select * from public.postavke where kljuc not in ('tlocrt
   'od postavki član vidi samo tlocrt i oznaku probnih podataka');
 select t.greska($$ select public.zaduzi('ZB-RAS-001', public.ja(), public.danas() + 1) $$, 'permission denied',
   'stare funkcije za jedan komad nisu dostupne');
-select t.greska($$ select public.psa_razlog(o) from public.oprema o limit 1 $$, 'permission denied',
+select t.greska($$ select public.provjeri_posudivost('ZB-RAS-001') $$, 'permission denied',
   'unutarnje funkcije nisu dostupne preko API-ja');
+select t.ok(not exists (select 1 from pg_proc where oid in ('public.psa_razlog(public.oprema)'::regprocedure,
+  'public.zapreka(public.oprema, boolean)'::regprocedure, 'public.rok_uporabe(public.oprema)'::regprocedure) and prosecdef),
+  'pravila za opremu rade s pravima korisnika, pa ne otkrivaju ništa što on ne vidi');
 select t.ok(t.broj($q$ select * from public.clanovi where uloga = 'oruzar' $q$) = 0, 'član ne vidi popis oružara');
 reset role;
 

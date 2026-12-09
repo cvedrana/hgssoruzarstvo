@@ -289,6 +289,7 @@
   - Kartica sigurnosne opreme otvorena iz spremljenih podataka osvježi se kad stignu svježi. Obrazac otvoren s kartice komada (prijava oštećenja, servis, pregled, uređivanje) tada ostaje otvoren, a upisano se ne gubi.
   - Kad se količina potrošnog materijala promijeni dok traje učitavanje, na zaslonu ostaje spremljena količina.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
+- Pravila samo u bazi: koji pregled vrijedi i koliko dugo, rok uporabe sigurnosne opreme i može li se komad posuditi računa samo baza (pogled `oprema_stanje`, funkcija `zapreka`). Aplikacija to prikazuje, pa se pravilo mijenja na jednom mjestu, a aplikacija i provjera prije izdavanja uvijek kažu isto. Bez veze aplikacija i dalje sama vidi kad je od učitavanja istekao pregled, rok uporabe ili servis. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

@@ -45,8 +45,8 @@ function mapirajOpremu(o){
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
     pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
-    rokRashoda: (o.psa && o.vijek && o.dat_proiz) ? addM(o.dat_proiz, o.vijek * 12) : null,
-    sljPregl: o.zadnji_pregled ? addM(o.zadnji_pregled, 12) : null};
+    // pravila računa baza (pogled oprema_stanje, korak 33): datum sljedećeg pregleda, rok uporabe i razlozi
+    rokRashoda: o.rok_rashoda || null, sljPregl: o.slj_pregled || null, psaRazlog: o.psa_razlog || "", zapreka: o.zapreka || ""};
 }
 const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
   svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
@@ -98,7 +98,11 @@ async function ucitaj(){
 /* Zadnji podaci s uređaja na zaslon. Spremljeno u starijem obliku (nakon nove verzije aplikacije) ne smije srušiti
    pokretanje: tada se zaboravlja, a podaci se učitavaju ispočetka. */
 function prikaziSpremljene(s){
-  try{ primijeniPodatke(s.d); PODACI_OD = s.kad; ZADNJE_UCITANO = s.kad; return true; }
+  try{
+    // spremljeno prije koraka 33 nema razloge iz baze: bez njih bi sva sigurnosna oprema izgledala kao da nema pregleda
+    if(s.d.oprema.length && !("zapreka" in s.d.oprema[0])) throw new Error("Spremljeni podaci su u starijem obliku.");
+    primijeniPodatke(s.d); PODACI_OD = s.kad; ZADNJE_UCITANO = s.kad; return true;
+  }
   catch(e){ zaboraviPodatke(); return false; }
 }
 /* Odjava ili istek prijave: učitavanje koje još traje ne smije donijeti podatke na zaslon. PRIJAVA_BR se tada poveća,
@@ -279,15 +283,19 @@ function gdjeJe(i){
   if(i.status === "ZADUŽENO" && S.vani[i.id]) return "zaduženo, " + S.vani[i.id].clan;
   return i.status === "KARANTENA" ? "u karanteni" : (STATUS_NAZIV[i.status] || i.status).toLowerCase();
 }
+/* Sigurnosna oprema. Pravila (koji pregled vrijedi i koliko dugo, rok uporabe) računa baza: razlog, datum sljedećeg
+   pregleda i rok uporabe dolaze iz pogleda oprema_stanje. Ovdje se ti datumi samo uspoređuju s današnjim, jer spremljeni
+   podaci bez veze mogu biti od jučer, a pragovi upozorenja (PRAG) služe samo prikazu. */
+const PSA_REDOSLIJED = {"Istekao rok uporabe": -9999, "Nema datuma proizvodnje": -9998, "Nema pregleda": -9997};
 function psaStanje(it){
   if(!it.psa) return null;
-  const r = rashod(it);
-  if(r && d(r) <= TODAY) return {k: "bad", t: "Istekao rok uporabe", n: -9999};
-  if(it.vijek && !it.datProiz) return {k: "bad", t: "Nema datuma proizvodnje", n: -9998};
-  const s = sljPregled(it);
-  if(!s) return {k: "bad", t: "Nema pregleda", n: -9997};
-  const n = days(d(s), TODAY);
-  if(n < 0) return {k: "bad", t: "Pregled istekao prije " + Math.abs(n) + " d", n};
+  const r = rashod(it), s = sljPregled(it), n = s ? days(d(s), TODAY) : null;
+  let razlog = it.psaRazlog;
+  if(!razlog && r && d(r) <= TODAY) razlog = "Istekao rok uporabe";
+  if(!razlog && n === null) razlog = "Nema pregleda";
+  if(!razlog && n < 0) razlog = "Pregled istekao";
+  if(razlog === "Pregled istekao" && n !== null && n < 0) return {k: "bad", t: "Pregled istekao prije " + (-n) + " d", n};
+  if(razlog) return {k: "bad", t: razlog, n: PSA_REDOSLIJED[razlog] || -9996};
   if(n <= PRAG.pregled_dana) return {k: "warn", t: "Pregled za " + n + " d", n};
   if(r && days(d(r), TODAY) <= 365) return {k: "warn", t: "Rashod za " + Math.max(1, Math.round(days(d(r), TODAY) / 30)) + " mj", n: n - 1000};
   return {k: "ok", t: "Pregled vrijedi", n};
@@ -325,21 +333,17 @@ const quarantine = () => S.items.filter(i => i.status === "KARANTENA");
 const prijavaTekst = i => { const p = i && i.prijava; return p ? [fmt(p.datum), p.prijavio].filter(Boolean).join(", ") + ": " + String(p.opis).replace(/\.+$/, "") : ""; };
 /* Sigurnosna oprema u kompletu izvan uporabe koja još nema ispravan pregled od prijave nadalje: popis iz baze (pogled oprema_stanje). */
 const nepregledaniSadrzaj = k => (k.nepregledano ? k.nepregledano.split(", ") : []).map(byId).filter(Boolean);
-const NEDOSTUPNO = ["KARANTENA", "NA PREGLEDU", "NA SERVISU"];
 const zonaOd = id => ZONE.find(z => z.id === id);
 const mjOd = id => id ? MJ.find(m => m.id === id) : null;
 const jeKomplet = i => !!(DJECA[i.id] && DJECA[i.id].length);
-/* Može li se komad trenutno tražiti ili izdati, i ako ne, zašto. */
+/* Može li se komad trenutno tražiti ili izdati, i ako ne, zašto. Razlog računa baza (pogled oprema_stanje, ista pravila
+   kao provjera prije izdavanja). Ovdje se dodaje samo istek pregleda, roka uporabe ili servisa od učitavanja, jer
+   spremljeni podaci mogu biti od jučer; za sigurnosnu opremu tekst kaže i prije koliko je dana pregled istekao. */
 function zapreka(i){
-  if(i.komplet) return "Dio kompleta " + i.komplet;
-  const z = zonaOd(i.zona);
-  if(z && !z.posudiva) return "Zona " + z.id + " se ne posuđuje";
-  if(i.status !== "NA STANJU") return STATUS_NAZIV[i.status] || i.status;
-  const ps = psaStanje(i);
+  const ps = psaStanje(i), sv = servisStanje(i);
+  if(i.zapreka) return ps && ps.k === "bad" && i.zapreka === i.psaRazlog ? ps.t : i.zapreka;
   if(ps && ps.k === "bad") return ps.t;
-  const sv = servisStanje(i);
   if(sv && sv.k === "bad") return "Rok servisa je istekao";
-  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x), s = servisStanje(x); return NEDOSTUPNO.includes(x.status) || (p && p.k === "bad") || (s && s.k === "bad"); })) return "U kompletu je oprema koja nije za uporabu";
   return "";
 }
 function statusPrikaz(i){
