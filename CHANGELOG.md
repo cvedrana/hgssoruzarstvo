@@ -29,6 +29,7 @@
   - Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“; dodir ili „Nastavi“ rad produžuje.
   - Račun tableta ne odjavljuje tko god prođe: „Odjava“ na tabletu se ne nudi, a „Odjavi tablet“ ima samo oružar ili admin nakon PIN-a.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Povrat s kartice komada i skenerom (korak 48): na svojem komadu član ima „Javi povrat“ (označen je samo taj komad), umjesto onemogućenog „Kod tebe do …“. Skener ima način „Vraćam“: skeniraš što vraćaš, a „Gotovo“ otvara Javi povrat s tim komadima. Dio kompleta vodi na zaduženje kompleta. Na svojem komadu piše „Kod tebe do …“ umjesto vlastitog imena u trećem licu.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 
