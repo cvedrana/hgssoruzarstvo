@@ -46,7 +46,9 @@ function mapirajOpremu(o){
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
     pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
     // pravila računa baza (pogled oprema_stanje, korak 33): datum sljedećeg pregleda, rok uporabe i razlozi
-    rokRashoda: o.rok_rashoda || null, sljPregl: o.slj_pregled || null, psaRazlog: o.psa_razlog || "", zapreka: o.zapreka || ""};
+    // baza starija od aplikacije nema te stupce: razlog je tada nepoznat (null), a ne "nema razloga"
+    rokRashoda: o.rok_rashoda || null, sljPregl: o.slj_pregled || null,
+    psaRazlog: "psa_razlog" in o ? o.psa_razlog || "" : null, zapreka: "zapreka" in o ? o.zapreka || "" : null};
 }
 const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z.clan_ime, status: z.status,
   svrha: z.svrha, zatrazeno: z.zatrazeno, rok: z.rok, od: z.od, odlucio: z.odlucio, odluceno: z.odluceno,
@@ -302,6 +304,8 @@ function gdjeJe(i){
 const PSA_REDOSLIJED = {"Istekao rok uporabe": -9999, "Nema datuma proizvodnje": -9998, "Nema pregleda": -9997};
 function psaStanje(it){
   if(!it.psa) return null;
+  // baza još nije ažurirana: pravila (i datumi) iz nje nisu stigli, pa se stanje ne pogađa
+  if(it.psaRazlog === null) return {k: "warn", t: "Stanje nije poznato", n: -9000};
   const r = rashod(it), s = sljPregled(it), n = s ? days(d(s), TODAY) : null;
   let razlog = it.psaRazlog;
   if(!razlog && r && d(r) <= TODAY) razlog = "Istekao rok uporabe";
@@ -353,10 +357,15 @@ const jeKomplet = i => !!(DJECA[i.id] && DJECA[i.id].length);
    kao provjera prije izdavanja). Ovdje se dodaje samo istek pregleda, roka uporabe ili servisa od učitavanja, jer
    spremljeni podaci mogu biti od jučer; za sigurnosnu opremu tekst kaže i prije koliko je dana pregled istekao. */
 function zapreka(i){
+  // baza još nije ažurirana (nema razloga iz nje): aplikacija ne nudi posudbu, a baza bi je ionako odbila
+  if(i.zapreka === null) return "Baza još nije ažurirana";
   const ps = psaStanje(i), sv = servisStanje(i);
   if(i.zapreka) return ps && ps.k === "bad" && i.zapreka === i.psaRazlog ? ps.t : i.zapreka;
   if(ps && ps.k === "bad") return ps.t;
   if(sv && sv.k === "bad") return "Rok servisa je istekao";
+  // i dio kompleta mogao je isteći od učitavanja (pregled, rok uporabe ili servis)
+  if((DJECA[i.id] || []).some(x => { const p = psaStanje(x), s = servisStanje(x); return (p && p.k === "bad") || (s && s.k === "bad"); }))
+    return "U kompletu je oprema koja nije za uporabu";
   return "";
 }
 function statusPrikaz(i){

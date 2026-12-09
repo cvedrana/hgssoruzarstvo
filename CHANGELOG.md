@@ -291,6 +291,7 @@
   - Kad se količina potrošnog materijala promijeni dok traje učitavanje, na zaslonu ostaje spremljena količina.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Pravila samo u bazi: koji pregled vrijedi i koliko dugo, rok uporabe sigurnosne opreme i može li se komad posuditi računa samo baza (pogled `oprema_stanje`, funkcija `zapreka`). Aplikacija to prikazuje, pa se pravilo mijenja na jednom mjestu, a aplikacija i provjera prije izdavanja uvijek kažu isto. Bez veze aplikacija i dalje sama vidi kad je od učitavanja istekao pregled, rok uporabe ili servis. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+  - Ispravci nakon neovisnog pregleda: komplet kojemu je dio od učitavanja istekao (pregled, rok uporabe ili servis) više se ne prikazuje kao dostupan, ni bez veze. Ako bi aplikacija bila objavljena prije baze, ne nudi posudbu, a za sigurnosnu opremu kaže da stanje nije poznato, umjesto da pogađa. Spremljeni podaci iz starije verzije, bez razloga iz baze, ne prikazuju se, pa prvo pokretanje bez veze nakon nadogradnje nema podataka.
 - Tablet, ispravci nakon neovisnog pregleda PR-a #65:
   - S prijave na tabletu lozinka i PIN ne mijenjaju se ni mimo aplikacije: baza zna koja je prijava s tableta, pa funkcija `clanovi` odbija promjenu lozinke, a baza postavljanje PIN-a. Tako PIN od 4 znamenke ne otvara cijeli račun.
   - Kad član postane oružar ili admin, PIN prestaje vrijediti, jer je postavljen uz manja prava.

@@ -66,3 +66,31 @@ test('spremljeni podaci bez razloga iz baze (stariji oblik) ne prikazuju se, neg
     await page.unroute(STANJE);
   }
 });
+
+// Pregled PR-a #66
+test('komplet kojemu je dio istekao od učitavanja nije dostupan ni sa starim podacima', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  const [danas, zaGodinu] = await page.evaluate(() => {
+    const k = byId('ZB-KPL-001'), prije = zapreka(k), stari = TODAY;
+    TODAY = new Date(TODAY.getTime() + 400 * 864e5);   // podaci su od danas, a na uređaju je prošlo 400 dana
+    try { return [prije, zapreka(k)]; } finally { TODAY = stari; }
+  });
+  expect(danas).toBe('');
+  expect(zaGodinu).toBe('U kompletu je oprema koja nije za uporabu');
+});
+
+test('baza koja još nije ažurirana: aplikacija ne nudi posudbu i ne kaže da sigurnosna oprema nema pregled', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await promijeniStanje(page, (s) => s.oprema.forEach((o) => { delete o.zapreka; delete o.psa_razlog; delete o.slj_pregled; delete o.rok_rashoda; }));
+  try {
+    await page.evaluate(() => osvjezi());
+    await page.evaluate(() => openItem('ZB-RAS-002'));   // oprema za akciju se ne posuđuje
+    await expect(page.locator('#sheet .sheet-h')).toContainText('ZB-RAS-002');
+    await expect(page.locator('#sheet').getByRole('button', { name: 'Dodaj u zadužnicu' })).toHaveCount(0);
+    await page.evaluate(() => openItem('ZB-UZE-001'));
+    await expect(page.locator('#sheet')).toContainText('Stanje nije poznato');
+    await expect(page.locator('#sheet')).not.toContainText('Nema pregleda');
+  } finally {
+    await page.unroute(STANJE);
+  }
+});
