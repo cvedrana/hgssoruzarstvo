@@ -162,6 +162,7 @@ async function addItem(sljedeci){
     await rpc("unesi_opremu", {p_komadi: ids.map(id => Object.assign({id}, p)),
       p_pregledi: pregled ? ids.map(id => ({oprema_id: id, datum: pregled, pregledao, nalaz: "ISPRAVNO", napomena: "Upisano pri unosu."})) : [],
       p_nabava: UNOS_PLAN || null});
+    nakonSpremanja();
     UNOS_PLAN = null;
     await ucitaj();
     toast(n === 1 ? prva + " je u inventaru." : komada(n) + " u inventaru, " + ids[0] + " do " + ids[n - 1] + ".", "ok");
@@ -324,6 +325,7 @@ async function provediUvoz(){
   try{
     /* Cijela datoteka u jednoj radnji: ako jedan red ne prođe, ne upisuje se ništa. */
     await rpc("unesi_opremu", {p_komadi: u.oprema, p_pregledi: u.pregledi});
+    nakonSpremanja();
     await ucitaj(); go("oprema");
     toast("Uvezeno: " + komada(u.oprema.length) + ".", "ok");
   }catch(e){

@@ -50,3 +50,17 @@ test('izbor izgleda stane i na uski mobitel, a izbornik ne skače na vrh', async
   await expect(page.locator('#sheet').getByRole('button', { name: 'Tamni' })).toHaveAttribute('aria-pressed', 'false');
   expect(await tijelo.evaluate((e) => e.scrollTop)).toBe(vrh);
 });
+
+test('hitan posao na Početnoj razlikuje se po svjetlini i u svijetlom izgledu, a obrub fokusa na izboru izgleda nije odrezan (pregled PR-a #57)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => { document.documentElement.dataset.tema = 'svijetla'; });
+  const boje = await page.evaluate(() => {
+    const h = document.querySelector('#view .posao.hit'), z = document.createElement('i');
+    z.style.color = 'var(--znak)'; document.body.appendChild(z);
+    const r = [h && getComputedStyle(h).borderTopColor, getComputedStyle(z).color]; z.remove(); return r;
+  });
+  expect(boje[0]).toBeTruthy();
+  expect(boje[0]).toBe(boje[1]);   // tamnozlatna oznaka za pažnju, a ne svijetlo zlatna
+  await page.evaluate(() => otvoriVise());
+  expect(await page.locator('.vise .izgled .seg').evaluate((e) => getComputedStyle(e).overflowX)).toBe('visible');
+});

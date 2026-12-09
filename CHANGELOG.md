@@ -160,6 +160,7 @@
   - Uspjeh ima kvačicu i svijetlu podlogu u tamnom izgledu, odnosno tamnu u svijetlom, pa se uvijek vidi. Na mobitelu stoji odmah iznad donje trake.
   - Dok je list otvoren, poruka je na vrhu, da ne prekrije gumbe na dnu lista.
   - „Na servis“ greškom poništava se gumbom „Poništi“, osim za sigurnosnu opremu, koja sa servisa izlazi pregledom.
+  - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Blagajna, ispravci nakon neovisnog pregleda:
   - Oružar bez prava na blagajnu više ne vidi upise blagajne, popise gotovine ni dežurstva u dnevniku promjena.
   - Račun člana koji vodi blagajnu zaštićen je kao račun oružara: lozinku, e-poštu i prijavu mijenja samo pročelnik ili taj član.
@@ -261,7 +262,14 @@
   - Na tabletu ostaju donja traka i okrugli gumb za skeniranje, a pregled se osvježava svakih par minuta. Podaci člana ne ostaju na tabletu, a njegove obavijesti ne idu na tablet.
   - Odjava miče obavijesti s uređaja, pa tko se poslije prijavi na istom uređaju ne dobiva tuđe obavijesti.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
-  - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
+- Ispravci nakon neovisnih pregleda PR-ova #55, #56 i #57:
+  - Nakon spremanja učitavanje koje je krenulo prije njega više ne vraća stanje od prije spremanja, ni kad osvježavanje nakon spremanja ne uspije. Tada ostaju podaci na zaslonu i traka „Nema veze“.
+  - Odjava i prijava drugog člana u istoj kartici: kasni odgovor za prethodnog člana više ne odjavljuje novoga i ne preuzima njegov profil.
+  - Kad se aplikacija otvori sa spremljenim podacima, a baza javi grešku, traka kaže da podaci nisu osvježeni i od kada su. Izvještaj tada piše pravo vrijeme podataka.
+  - Poveznica s naljepnice otvara se odmah kad je komad već u spremljenim podacima. Nepoznata oznaka čeka svježe podatke, uz poruku, i ne prekriva list koji je član u međuvremenu otvorio.
+  - „Osvježi podatke“ bez veze kaže da podaci nisu osvježeni. „Poništi“ za „Na servis“ bez veze ne gleda stare podatke.
+  - Gumb „Otvori“ u skeneru i nakon promjene načina kaže da radi bez veze.
+  - Hitan posao na Početnoj ima tamnozlatnu crtu i u svijetlom izgledu, pa se razlikuje i po svjetlini. Na mobitelu obrub fokusa na izboru izgleda nije odrezan.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

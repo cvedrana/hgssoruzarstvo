@@ -243,3 +243,72 @@ test('bez odgovora na moj_profil poruka kaže da nema veze, a ne da se provjeri 
   expect(Date.now() - t0).toBeLessThan(5000);
   await page.unroute(/\/rest\/v1\/rpc\/moj_profil/);
 });
+
+// Ispravci nakon neovisnog pregleda PR-ova #55 i #56
+test('nakon spremanja starije učitavanje ne vraća stanje od prije, ni kad osvježavanje nakon spremanja padne', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => openItem('ZB-RAS-001'));
+  const kadPrije = (await spremljeno(page)).kad;
+  await page.evaluate(() => {
+    const pravi = dohvatiPodatke; let n = 0;
+    window.vratiDohvat = () => { window.dohvatiPodatke = pravi; };
+    window.dohvatiPodatke = async () => {
+      if(n++ === 0){ const d = await pravi(); await new Promise((k) => setTimeout(k, 1500)); return d; }   // krenulo prije spremanja
+      const e = new Error('Nema veze'); e.mreza = true; throw e;                                         // osvježavanje nakon spremanja
+    };
+    window.staro = ucitaj();
+  });
+  await page.waitForTimeout(300);
+  try {
+    await page.locator('#sheet').getByRole('button', { name: 'Na servis' }).click();
+    await expect(page.locator('.toast').filter({ hasText: 'na servisu' })).toBeVisible();
+    await page.evaluate(() => window.staro);
+    expect(await page.evaluate(() => BEZ_VEZE > 0)).toBe(true);           // podaci na zaslonu nisu svježi i to se vidi
+    expect((await spremljeno(page)).kad).toBe(kadPrije);                  // staro stanje nije spremljeno kao svježe
+  } finally {
+    await page.evaluate(() => window.vratiDohvat());
+    sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'NA STANJU' where id = 'ZB-RAS-001'`);
+  }
+});
+
+test('greška baze pri pokretanju sa spremljenim podacima: traka kaže da podaci nisu osvježeni', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.route(/\/rest\/v1\/oprema_stanje/, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"canceling statement due to statement timeout"}' }));
+  await page.reload();
+  await expect(page.locator('#app')).toBeVisible();
+  await expect(page.locator('#probni')).toContainText('Podaci nisu osvježeni');
+  await page.unroute(/\/rest\/v1\/oprema_stanje/);
+  await page.evaluate(() => osvjezi());
+  await expect(page.locator('#probni')).not.toContainText('Podaci nisu osvježeni');
+});
+
+test('poveznica s naljepnice: poznati komad otvara se odmah, a ona koja čeka ne prekriva list koji je član otvorio', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.route(/\/rest\/v1\/oprema_stanje/, async (r) => { await new Promise((k) => setTimeout(k, 1500)); await r.continue().catch(() => {}); });
+  await page.goto('about:blank');
+  await page.goto('/#o=ZB-UZE-001');
+  await expect(page.locator('#sheet')).toContainText('ZB-UZE-001', { timeout: 1200 });   // već je u spremljenim podacima
+  // nepoznata oznaka čeka svježe podatke; član je u međuvremenu otvorio drugi komad
+  sql(`select set_config('oruzarna.rpc', '1', false); insert into public.oprema (id, kat, naziv, proizvodac, zona, mjesto_id, psa, dat_proiz, vijek, vrijednost, nabava)
+       values ('ZB-RAS-778', 'RAS', 'Druga testna svjetiljka', 'Petzl', 'Z6', 'R-RAS', false, null, 0, 0, null)`);
+  try {
+    await page.goto('about:blank');
+    await page.goto('/#o=ZB-RAS-778');
+    await expect(poruka(page)).toContainText('Otvaram ZB-RAS-778');
+    await page.evaluate(() => openItem('ZB-RAS-001'));
+    await page.waitForTimeout(2200);   // svježi podaci su stigli
+    await expect(page.locator('#sheet')).toContainText('ZB-RAS-001');
+    await expect(page.locator('#sheet')).not.toContainText('Druga testna svjetiljka');
+  } finally {
+    await page.unroute(/\/rest\/v1\/oprema_stanje/);
+    sql(`select set_config('oruzarna.rpc', '1', false); delete from public.oprema where id = 'ZB-RAS-778'`);
+  }
+});
+
+test('ručno osvježavanje bez veze kaže da podaci nisu osvježeni', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.route(REST, (r) => r.abort('internetdisconnected'));
+  await page.evaluate(() => rucnoOsvjezi());
+  await expect(poruka(page)).toContainText('Nema veze, pa podaci nisu osvježeni.');
+  await page.unroute(REST);
+});

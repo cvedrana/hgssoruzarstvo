@@ -90,7 +90,7 @@ async function ucitaj(){
       return;
     }
     if(br < UCITAJ_OK) return;   // novije učitavanje je već na zaslonu
-    UCITAJ_OK = br; BEZ_VEZE = 0; PODACI_OD = Date.now();
+    UCITAJ_OK = br; BEZ_VEZE = 0; STARI_PODACI = 0; PODACI_OD = Date.now();
     spremiPodatke(d);
     primijeniPodatke(d);
   }finally{ UCITAVA--; }
@@ -98,11 +98,16 @@ async function ucitaj(){
 /* Zadnji podaci s uređaja na zaslon. Spremljeno u starijem obliku (nakon nove verzije aplikacije) ne smije srušiti
    pokretanje: tada se zaboravlja, a podaci se učitavaju ispočetka. */
 function prikaziSpremljene(s){
-  try{ primijeniPodatke(s.d); PODACI_OD = s.kad; return true; }
+  try{ primijeniPodatke(s.d); PODACI_OD = s.kad; ZADNJE_UCITANO = s.kad; return true; }
   catch(e){ zaboraviPodatke(); return false; }
 }
-/* Odjava ili istek prijave: učitavanje koje još traje ne smije donijeti podatke na zaslon. */
-function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE = 0; }
+/* Odjava ili istek prijave: učitavanje koje još traje ne smije donijeti podatke na zaslon. PRIJAVA_BR se tada poveća,
+   pa i pokretanje koje još čeka odgovor za prethodnog člana zna da više ne vrijedi. */
+let PRIJAVA_BR = 0, STARI_PODACI = 0;
+function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE = 0; STARI_PODACI = 0; PRIJAVA_BR++; }
+/* Spremanje je uspjelo: učitavanja koja su krenula prije njega nose stanje od prije spremanja, pa se ne primjenjuju
+   (ni kad osvježavanje nakon spremanja ne uspije: tada ostaju podaci na zaslonu i traka "Nema veze"). */
+function nakonSpremanja(){ UCITAJ_OK = ++UCITAJ_BR; }
 async function dohvatiPodatke(){
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
@@ -181,9 +186,14 @@ function primijeniPodatke(d){
 }
 async function osvjezi(){ await ucitaj(); render(); }
 async function rucnoOsvjezi(){
-  try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
+  try{
+    await osvjezi();
+    // bez veze osvježavanje ne javlja grešku (podaci na zaslonu ostaju), pa poruka mora reći kako je stvarno prošlo
+    if(BEZ_VEZE) toast("Nema veze, pa podaci nisu osvježeni.", "warn", 4000); else toast("Podaci su osvježeni.", "ok", 1800);
+  }catch(e){ greska(e); }
 }
 function greska(e){
+  if(e && e.zastarjelo) return;   // odgovor za člana koji se u međuvremenu odjavio: ništa se ne javlja
   if(e && e.odjava){ JA = null; TAB = "ploca"; zaboraviUcitavanja(); closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
@@ -213,6 +223,7 @@ async function radnja(posao, poruka, ostaviList, ponisti){
   let rez;
   try{ rez = await posao(); }
   catch(e){ pusti(); greska(e); osvjezi().catch(() => {}); return false; }
+  nakonSpremanja();
   if(rez === BEZ_PONISTI) ponisti = null;
   pusti();
   if(!ostaviList) closeSheet();
