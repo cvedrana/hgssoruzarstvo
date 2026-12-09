@@ -142,3 +142,23 @@ test('dio rashodovanog kompleta može se izvaditi iz njega (pregled PR-a #70)', 
     sql(`delete from public.oprema where id = 'ZB-RAS-090'; delete from public.oprema where id = 'ZB-KPL-090'`);
   }
 });
+
+// Pregled PR-ova #71 do #73
+test('izmjena samo norme ne vraća datum proizvodnje koji je drugi oružar upravo upisao pregledom', async ({ page }) => {
+  sql(`select set_config('oruzarna.rpc', '1', false);
+       insert into public.oprema (id, kat, naziv, proizvodac, zona, mjesto_id, psa, vijek, vrijednost)
+         values ('ZB-UZE-090', 'UZE', 'Uže bez datuma', 'Beal', 'Z1', 'R-UZE', true, 10, 0)`);
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await page.evaluate(() => urediForm('ZB-UZE-090'));   // datum proizvodnje u obrascu je prazan
+    sql(`select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000002', 'role', 'authenticated')::text, false);
+         set role authenticated; select public.upisi_pregled('ZB-UZE-090', current_date, 'Petra', 'ISPRAVNO', '', date '2022-05-01', 10)`);
+    await page.locator('#sheet #f_norma').fill('EN 1891 A');
+    await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();
+    await expect(poruka(page)).toContainText('ZB-UZE-090 je spremljen');
+    expect(sql(`select coalesce(norma, '') || ' / ' || coalesce(dat_proiz::text, 'bez datuma') from public.oprema where id = 'ZB-UZE-090'`))
+      .toBe('EN 1891 A / 2022-05-01');
+  } finally {
+    sql(`delete from public.pregledi where oprema_id = 'ZB-UZE-090'; delete from public.oprema where id = 'ZB-UZE-090'`);
+  }
+});

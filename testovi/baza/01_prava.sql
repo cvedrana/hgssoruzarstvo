@@ -33,8 +33,8 @@ select t.ok(t.broj('select * from public.nabava_plan') = 0, 'član ne vidi nabav
 select t.ok(t.broj('select * from public.fotografije') = 0, 'član ne vidi fotografije za preslagivanje');
 select t.ok(t.broj($q$ select * from public.postavke where kljuc not in ('tlocrt','probni_podaci') $q$) = 0,
   'od postavki član vidi samo tlocrt i oznaku probnih podataka');
-select t.greska($$ select public.zaduzi('ZB-RAS-001', public.ja(), public.danas() + 1) $$, 'permission denied',
-  'stare funkcije za jedan komad nisu dostupne');
+select t.ok(to_regprocedure('public.zaduzi(text, uuid, date, text)') is null and to_regprocedure('public.zatrazi_opremu(text, date, text)') is null,
+  'stare funkcije za jedan komad više ne postoje');
 select t.greska($$ select public.provjeri_posudivost('ZB-RAS-001') $$, 'permission denied',
   'unutarnje funkcije nisu dostupne preko API-ja');
 select t.ok(not exists (select 1 from pg_proc where oid in ('public.psa_razlog(public.oprema)'::regprocedure,

@@ -52,6 +52,22 @@ for (const email of ['clan@test.hr', 'oruzar@test.hr', 'procelnik@test.hr']) {
     await expect(page.locator('#sheet')).toContainText('<b>x</b><img src=x');   // vidi se kao tekst
     await expect(page.locator('#pov_ZB-ZNK-001')).toContainText('onerror=');   // i u povijesti komada
     expect(await page.locator('img[src="x"], b:text-is("x")').count()).toBe(0);
+    // i prikazi do kojih se dolazi dodirom (pregled PR-a #71): dnevnik, karton člana, povrat i izvještaj
+    if (email !== 'clan@test.hr') {
+      const prikazi = [
+        ['dnevnik', async () => { await page.evaluate(() => { closeSheet(); go('clanovi'); });
+          await page.locator('#view').getByRole('button', { name: 'Prikaži dnevnik' }).click(); await expect(page.locator('#dn table')).toBeVisible(); }],
+        ['karton člana', async () => { await page.evaluate((id) => clanKarton(id), CLAN); await expect(page.locator('#sheet')).toContainText('onerror='); }],
+        ['povrat', async () => { await page.evaluate(() => povratForm(aktivna().find((l) => l.opr === 'ZB-ZNK-001').id));
+          await expect(page.locator('#sheet')).toContainText('onerror='); }],
+        ['izvještaj', async () => { await page.evaluate(() => { closeSheet(); go('izvjestaji'); napraviIzvjestaj(); }); await page.waitForTimeout(300); }],
+      ];
+      for (const [ime, otvori] of prikazi) {
+        await otvori();
+        await page.waitForTimeout(150);
+        expect(await page.locator('img[src="x"], b:text-is("x")').count(), ime).toBe(0);
+      }
+    }
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
     expect(greske).toEqual([]);
   });

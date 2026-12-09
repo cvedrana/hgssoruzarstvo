@@ -3,6 +3,7 @@
 -- tablet u stanici ništa. Testni poslužitelj fotografije drži u memoriji, pa se pravila provjeravaju ovdje.
 
 insert into storage.buckets (id, name) values ('zaduznice', 'zaduznice'), ('drugo', 'drugo') on conflict do nothing;
+select t.ok((select not public from storage.buckets where id = 'zaduznice'), 'kanta za fotografije zadužnica nije javna');
 
 select t.kao('clan@test.hr');
 insert into storage.objects (bucket_id, name) values ('zaduznice', t.id('clan@test.hr') || '/z1/uzeto-1.jpg');

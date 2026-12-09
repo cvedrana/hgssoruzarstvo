@@ -30,3 +30,17 @@ test('pretraga osvježava samo popis, a polje za pretragu ostaje isto', async ({
   await expect(page.locator('#view input.search')).toHaveValue('');
   expect(greske).toEqual([]);
 });
+
+test('dodir na drugi gumb odmah nakon tipkanja: fokus ne skače natrag u pretragu (pregled PR-a #72)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Oprema');
+  const polje = page.locator('#view input.search');
+  await polje.click();
+  await page.keyboard.type('Pet');
+  await expect(page.locator('#view .lista')).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.keyboard.type('z');                                                           // još jedno slovo...
+  await page.locator('#view').getByRole('button', { name: 'Poništi filtre' }).click();     // ...i odmah Poništi filtre
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => !!document.activeElement && document.activeElement.matches('input.search'))).toBe(false);
+});

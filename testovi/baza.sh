@@ -42,22 +42,31 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
   # probni podaci kakvi su bili uz staru shemu (pomoćne funkcije i podaci iz iste grane); upis mora uspjeti
   { git show "$STARA:testovi/baza/pomoc.sql"; git show "$STARA:testovi/baza/podaci.sql"; } | "${PSQL[@]}" -d "$N" >/dev/null 2>&1 \
     || { echo "✗ probni podaci ne mogu se upisati u shemu s $STARA"; exit 1; }
-  # nadogradnja ne smije izgubiti ni promijeniti podatke: broj redova u glavnim tablicama ostaje isti
-  brojevi() { "${PSQL[@]}" -d "$N" -tAc "select string_agg(t || '=' || n, ' ' order by t) from (values
-    ('oprema', (select count(*) from public.oprema)), ('clanovi', (select count(*) from public.clanovi)),
-    ('zaduzenja', (select count(*) from public.zaduzenja)), ('pregledi', (select count(*) from public.pregledi)),
-    ('dogadaji', (select count(*) from public.dogadaji)), ('zone', (select count(*) from public.zone)),
-    ('mjesta', (select count(*) from public.mjesta)), ('kategorije', (select count(*) from public.kategorije)),
-    ('potrosno', (select count(*) from public.potrosno)), ('rokovi', (select count(*) from public.rokovi)),
-    ('roba_artikli', (select count(*) from public.roba_artikli)), ('roba_zaliha', (select count(*) from public.roba_zaliha))) x(t, n)"; }
-  prije=$(brojevi)
+  # dodatni probni podaci kroz funkcije stare sheme (zaduženja, povrat, prijava, blagajna), ako ih ta grana ima
+  if git cat-file -e "$STARA:testovi/baza/nadogradnja.sql" 2>/dev/null; then
+    git show "$STARA:testovi/baza/nadogradnja.sql" | "${PSQL[@]}" -d "$N" >/dev/null 2>&1 \
+      || { echo "✗ dodatni probni podaci ne mogu se upisati u shemu s $STARA"; exit 1; }
+  fi
+  # Nadogradnja ne smije izgubiti ni promijeniti podatke: za svaku glavnu tablicu broj redova i otisak sadržaja (stupci
+  # stare sheme, redovi poredani) moraju ostati isti. Postavke i dnevnik se ne gledaju (verzija sheme se mijenja).
+  STUPCI_DAT="$(mktemp)"
+  "${PSQL[@]}" -d "$N" -tAc "select table_name || '|' || string_agg(quote_ident(column_name), ',' order by ordinal_position)
+    from information_schema.columns where table_schema = 'public' and table_name in ('oprema', 'clanovi', 'zaduzenja', 'pregledi',
+      'dogadaji', 'zone', 'mjesta', 'kategorije', 'potrosno', 'rokovi', 'roba_artikli', 'roba_zaliha', 'roba_izdano', 'blagajna', 'dezurstva')
+    group by table_name order by table_name" >"$STUPCI_DAT"
+  otisci() { while IFS='|' read -r t c; do [ -n "$t" ] && echo "$t=$("${PSQL[@]}" -d "$N" -tAc \
+    "select count(*) || ':' || md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from (select $c from public.$t) x")"; done <"$STUPCI_DAT"; }
+  prije=$(otisci)
   if izlaz=$(shema | "${PSQL[@]}" -d "$N" 2>&1); then
-    poslije=$(brojevi)
-    if [ "$prije" != "$poslije" ]; then echo "✗ nadogradnja s $STARA mijenja podatke: prije $prije, poslije $poslije"; exit 1; fi
-    echo "✓ nadogradnja s $STARA (podaci ostaju, $("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme)"
+    poslije=$(otisci)
+    if [ "$prije" != "$poslije" ]; then
+      echo "✗ nadogradnja s $STARA mijenja podatke u: $(diff <(echo "$prije") <(echo "$poslije") | grep '^>' | cut -c3- | cut -d= -f1 | paste -sd, -)"; exit 1
+    fi
+    echo "✓ nadogradnja s $STARA (podaci ostaju u $(wc -l <"$STUPCI_DAT" | tr -d ' ') tablica, $("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme)"
   else
     echo "✗ nadogradnja s $STARA:"; grep -E 'ERROR' <<<"$izlaz" | head -5; exit 1
   fi
+  rm -f "${STUPCI_DAT:?}"
   "${PSQL[@]}" -d postgres -c "drop database if exists $N" >/dev/null 2>&1
 fi
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null
@@ -76,5 +85,17 @@ for f in testovi/baza/[0-9]*.sql; do
     palo=$((palo + 1))
   fi
 done
+# Istodobne radnje (dva oružara, ili član i oružar, u istoj sekundi): bez zastoja i bez izgubljene karantene.
+# Svaka skripta radi na kopiji ove baze (pripremljene probnim podacima), u odvojenim vezama.
+for f in testovi/istodobno/[0-9]*.sh; do
+  [ -e "$f" ] || continue
+  if izlaz=$(BAZA_IZVOR="$BAZA" bash "$f" 2>&1); then
+    grep '^✓' <<<"$izlaz" || echo "✓ $(basename "$f")"
+  else
+    echo "✗ $(basename "$f")"; grep -E '✗|ERROR' <<<"$izlaz" | head -3 | sed 's/^/    /'
+    palo=$((palo + 1))
+  fi
+done
+"${PSQL[@]}" -d postgres -c "drop database if exists ${BAZA}_istodobno" >/dev/null 2>&1
 echo "Provjera prošlo: $ukupno. Datoteka palo: $palo."
 [ "$palo" -eq 0 ]
