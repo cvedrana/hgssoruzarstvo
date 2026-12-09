@@ -37,9 +37,22 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
   "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "create database $N" >/dev/null 2>&1
   "${PSQL[@]}" -d "$N" -f testovi/baza/supabase_sloj.sql >/dev/null 2>&1
   git show "$STARA:supabase/schema.sql" | sed -E '/^create extension if not exists (pg_net|pg_cron)/d' | "${PSQL[@]}" -d "$N" >/dev/null 2>&1
-  "${PSQL[@]}" -d "$N" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null 2>&1 || true
+  # probni podaci kakvi su bili uz staru shemu (pomoćne funkcije i podaci iz iste grane); upis mora uspjeti
+  { git show "$STARA:testovi/baza/pomoc.sql"; git show "$STARA:testovi/baza/podaci.sql"; } | "${PSQL[@]}" -d "$N" >/dev/null 2>&1 \
+    || { echo "✗ probni podaci ne mogu se upisati u shemu s $STARA"; exit 1; }
+  # nadogradnja ne smije izgubiti ni promijeniti podatke: broj redova u glavnim tablicama ostaje isti
+  brojevi() { "${PSQL[@]}" -d "$N" -tAc "select string_agg(t || '=' || n, ' ' order by t) from (values
+    ('oprema', (select count(*) from public.oprema)), ('clanovi', (select count(*) from public.clanovi)),
+    ('zaduzenja', (select count(*) from public.zaduzenja)), ('pregledi', (select count(*) from public.pregledi)),
+    ('dogadaji', (select count(*) from public.dogadaji)), ('zone', (select count(*) from public.zone)),
+    ('mjesta', (select count(*) from public.mjesta)), ('kategorije', (select count(*) from public.kategorije)),
+    ('potrosno', (select count(*) from public.potrosno)), ('rokovi', (select count(*) from public.rokovi)),
+    ('roba_artikli', (select count(*) from public.roba_artikli)), ('roba_zaliha', (select count(*) from public.roba_zaliha))) x(t, n)"; }
+  prije=$(brojevi)
   if izlaz=$(shema | "${PSQL[@]}" -d "$N" 2>&1); then
-    echo "✓ nadogradnja s $STARA ($("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme ostalo)"
+    poslije=$(brojevi)
+    if [ "$prije" != "$poslije" ]; then echo "✗ nadogradnja s $STARA mijenja podatke: prije $prije, poslije $poslije"; exit 1; fi
+    echo "✓ nadogradnja s $STARA (podaci ostaju, $("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme)"
   else
     echo "✗ nadogradnja s $STARA:"; grep -E 'ERROR' <<<"$izlaz" | head -5; exit 1
   fi

@@ -305,6 +305,14 @@
   - Provjera prije izdavanja zaključava komad, pa istodobnu karantenu ne može prepisati zaduženje.
   - Poruka o isteklom servisu više nema dvije točke na kraju.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Testovi za ono što je promaklo:
+  - Posebni znakovi: isti zloćudni tekst (navodnici, HTML, slika s kodom) upisuje se u nazive, napomene, opise, imena i svrhu, pa se otvaraju sve kartice kao član, oružar i admin. Nigdje se ne smije izvršiti, a vidi se kao tekst.
+  - iPhone: osnovni put kroz aplikaciju sada se testira i u Safariju (WebKit): prijava, poveznica s naljepnice, ručni upis oznake i zadužnica.
+  - Pravila za fotografije zadužnica u spremištu: tko smije spremiti, vidjeti i obrisati koju fotografiju.
+  - Šifriranje obavijesti prema primjeru iz RFC 8291 i potpis prema RFC 8292.
+  - Verzija sheme: aplikacija i `schema.sql` moraju tražiti istu verziju, a jednokratne nadogradnje ne smiju biti novije od nje.
+  - Nadogradnja baze: probni podaci stare verzije moraju se upisati, a nakon nadogradnje broj redova u glavnim tablicama mora ostati isti.
+  - CI koristi PostgREST 16.7, kao i lokalni testovi (Supabase koristi 17.1, koja još nije javno objavljena).
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

@@ -18,6 +18,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'mobitel', use: { ...devices['Pixel 7'], ...(process.env.CI ? {} : { channel: 'chrome' }) } },
+    { name: 'mobitel', testIgnore: 'iphone.spec.mjs', use: { ...devices['Pixel 7'], ...(process.env.CI ? {} : { channel: 'chrome' }) } },
+    // iPhone: Safari (WebKit), samo osnovni put kroz aplikaciju (korak 35 plana)
+    { name: 'iphone', testMatch: 'iphone.spec.mjs', use: { ...devices['iPhone 13'] } },
   ],
 });
