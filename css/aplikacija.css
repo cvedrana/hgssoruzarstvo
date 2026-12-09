@@ -450,8 +450,6 @@ svg.zig{display:block;width:100%;height:auto}
 /* prijava */
 .prijava-ov{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:20px;z-index:80;
   background:var(--nebo);overflow:auto}
-/* obris planine na dnu zaslona za prijavu, iza okvira */
-.prijava-ov > .greben{position:fixed;left:0;right:0;bottom:0;height:96px;pointer-events:none}
 .prijava-box{position:relative;margin:auto;background:var(--surface);color:var(--ink);border-radius:20px;padding:30px 28px;width:100%;max-width:380px;
   box-shadow:0 24px 60px rgba(0,0,0,.4)}
 .prijava-logo{width:52px;height:52px;border-radius:14px;background:var(--accent);color:var(--onaccent);
@@ -1120,6 +1118,81 @@ svg.zig{display:block;width:100%;height:auto}
   .hmeni{width:44px;height:44px}
   .chip{min-height:44px}
   input[type="checkbox"], input[type="radio"]{width:24px;height:24px}
+}
+
+/* ---------- Izgled: znak, okviri i kutovi (prijedlog 8. 12. 2026.) ----------
+   Ploha se odvaja crtom, okvir dobiva samo ono što se dodiruje, a kutovi su kao na naljepnici (2 do 3 mm).
+   Raspored i tok ostaju isti. Svaki odjeljak ispod može se uzeti ili izbaciti zasebno.
+   Kad se prihvati, pravila iz ovog bloka treba upisati na mjesta izvornih pravila, a ne ostaviti kao treći sloj. */
+
+/* Znak HGSS-a (ikone/znak-hgss.png) umjesto slova u kvadratu: u zaglavlju, na prijavi i u glavi izvještaja. */
+.badge{border:0;border-radius:0;background:none;display:block;object-fit:contain}
+.izv-znak{width:44px;height:44px;object-fit:contain}
+
+/* kutovi: plohe 6 px, gumbi i polja 5 px, sitne oznake 3 px */
+:root{--r:6px}
+.card,.sheet,.note,.kartaw,.prmapa,.vrsta,.akc,.prkoraci li,.prq,.izvjestaj,.probni,.skkam,.kos{border-radius:6px}
+.btn,.hbtn,.hmeni,.plus,.step,.step button,.chip,.cb,.velc,.zalc,.sheet-h .x,.toast,.toast button,
+input[type=text],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{border-radius:5px}
+.btn.sm,.posao-s .it,.zad-s .it,.zchip,.qr,.fth,.zsl-i img,.slizb-i img{border-radius:3px}
+@media screen and (max-width:720px){
+  .sheet{border-radius:10px 10px 0 0}
+  .card{border-radius:6px}
+  .hmeni{border-radius:5px}
+  #view tbody tr, #view tfoot tr{border-radius:6px}
+}
+/* obris: lomovi crte su zaobljeni, kao hrbat šumovite planine */
+.greben .g-rub{stroke-linejoin:round;stroke-linecap:round}
+
+/* Poslovi na Početnoj vise s crte, kao brojke na Pregledima. Zlatna crta znači hitno. */
+.poslovi{gap:0 28px;margin-bottom:6px}
+.posao{background:none;border:0;border-top:2px solid var(--line-strong);border-radius:0;padding:14px 0 20px}
+.posao.hit{border-top-color:var(--gold)}
+/* Prvi red poslova visi s iste crte kojom završava naslov: 18 px razmaka + 2 px crte ispod .hero, pa nema dvije crte jedne ispod druge. */
+.hero + .poslovi{position:relative;margin-top:-20px}
+
+/* Izbornik: popis s crtama, a ne stup kutija. Izbor izgleda je kao ostali izbori (crta ispod odabranog). */
+.vise{gap:0}
+.vise .tko{padding:0 2px 12px;border-bottom:2px solid var(--line-strong)}
+.vise button{background:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:15px 2px;min-height:52px}
+.vise button.on{color:var(--accent-ink)}
+.vise .sep{height:14px;background:none;margin:0}
+.vise .izgled{padding:14px 2px 12px;border-bottom:1px solid var(--line2)}
+.vise .izgled .seg{gap:0}
+.vise .izgled .seg button{border-radius:0;border-bottom:2px solid var(--line);padding:8px 6px;min-height:44px}
+.vise .izgled .seg button.on{background:none;color:var(--ink);border-bottom-color:var(--accent-ink)}
+
+/* Gumb za skeniranje bez sjaja. */
+@media screen and (max-width:720px){ .tabbar .tb-scan{box-shadow:none} }
+
+/* Popis s kvačicama na mobitelu: kvačica je u ravnini s nazivom ispod nje, a oznaka komada 14 px desno od nje
+   (prije 1,5 px: ćelija je ostala široka 44 px kao u tablici, pa je kvačica bila u njezinoj sredini). */
+@media screen and (max-width:720px){
+  #view td.c-chk{width:auto}
+  #view td.c-chk input{margin:0}
+}
+
+/* Pisaći font samo za oznake (ZB-UZE-001, Z1) i brojke, ne za rečenice. */
+.vr-s{font:400 13px var(--f-body);color:var(--muted)}
+.hero .ha .k,.prh .prnap .k{font:400 13px var(--f-body)}
+
+/* Prijava: isti red kao u aplikaciji. Znak i naziv su na nebu, ispod je obris, a obrazac je na tlu,
+   pri vrhu zaslona i bez okvira sa sjenom. */
+.prijava-ov{align-items:stretch;justify-content:flex-start;flex-direction:column;padding:0;background:var(--bg)}
+.prijava-nebo{background:var(--nebo);flex:0 0 auto}
+.prijava-glava{max-width:420px;margin:0 auto;padding:calc(32px + env(safe-area-inset-top, 0px)) 24px 8px;display:flex;align-items:center;gap:14px}
+.prijava-glava h1{margin:0;font-size:21px;font-weight:600;line-height:1.2}
+.prijava-logo{width:48px;height:48px;margin:0;flex:0 0 auto;border:0;border-radius:0;background:none;display:block;object-fit:contain}
+.prijava-nebo .greben{height:56px}
+.prijava-box{background:none;border:0;border-radius:0;box-shadow:none;max-width:420px;margin:0 auto;padding:16px 24px 28px}
+.prijava-box p:first-child{margin-top:0}
+.prijava-box p{font-size:14px}
+.prijava-err{border:1px solid color-mix(in srgb, var(--gold) 45%, transparent);border-radius:5px;font-size:13.5px}
+.prijava-ok{border-radius:5px;font-size:13.5px}
+@media (min-width:721px){
+  .prijava-glava{padding-top:12vh}
+  .prijava-nebo .greben{height:72px}
+  .prijava-box{padding-top:24px}
 }
 
 @media print{

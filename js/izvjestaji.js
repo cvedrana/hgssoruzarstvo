@@ -3,9 +3,7 @@
    PDF se sprema iz ispisa preglednika (Ispiši, Spremi kao PDF), bez biblioteka. Na papiru vrijede svijetle boje. */
 let IZV = {vrsta: "zaduzenja", od: "", do: "", clan: "", html: ""};
 const IZV_VRSTE = {zaduzenja: "Zaduženja u razdoblju", inventar: "Inventar", vrijednost: "Vrijednost opreme"};
-const IZV_ZNAK = `<svg class="izv-znak" viewBox="0 0 64 48" aria-hidden="true"><path d="M32 2l5 8h-10z" fill="#8A6510"/>
-  <rect x="3" y="13" width="58" height="32" rx="8" fill="none" stroke="#2B7250" stroke-width="3.5"/>
-  <text x="32" y="35.5" text-anchor="middle" font-family="Signika, Arial, sans-serif" font-weight="600" font-size="17" fill="#2B7250">HGSS</text></svg>`;
+const IZV_ZNAK = `<img class="izv-znak" src="ikone/znak-hgss.png" alt="" width="44" height="44">`;   // naziv stanice piše odmah do znaka
 
 function vIzvjestaji(){
   const od = IZV.od || isoLok(new Date(TODAY.getFullYear(), 0, 1)), doDana = IZV.do || iso(0);

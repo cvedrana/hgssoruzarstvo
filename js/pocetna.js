@@ -109,7 +109,8 @@ function karticaKarte(){
   </div>`;
 }
 
-/* Oružar na ploči dobiva popis poslova, najhitnije na vrhu. Svaki posao ima radnju na jedan dodir. */
+/* Oružar na ploči dobiva popis poslova, najhitnije na vrhu. Svaki posao ima radnju na jedan dodir.
+   Oznaka iznad naslova (vrsta) piše se samo kad kaže nešto što naslov ne kaže: "Rokovi" iznad "Rokovi ističu" je višak. */
 const brojRijec = (n, jedan, dva, pet) => n + " " + ((n % 10 === 1 && n % 100 !== 11) ? jedan : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? dva : pet);
 const danasTekst = () => { const t = TODAY.toLocaleDateString("hr-HR", {weekday: "long", day: "numeric", month: "long"}); return t.charAt(0).toUpperCase() + t.slice(1); };
 const IK_POSAO = {
@@ -125,7 +126,7 @@ const IK_POSAO = {
 function posaoKartica(p){
   return `<article class="posao${p.hitno ? " hit" : ""}">
     <div class="posao-g"><span class="posao-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IK_POSAO[p.ik] || IK_POSAO.zad}</svg></span>
-      <div class="posao-t"><span class="posao-v">${esc(p.vrsta)}</span><b>${esc(p.naslov)}</b>${p.opis ? `<span class="posao-o">${esc(p.opis)}</span>` : ""}</div></div>
+      <div class="posao-t">${p.vrsta ? `<span class="posao-v">${esc(p.vrsta)}</span>` : ""}<b>${esc(p.naslov)}</b>${p.opis ? `<span class="posao-o">${esc(p.opis)}</span>` : ""}</div></div>
     ${p.stavke && p.stavke.length ? `<div class="posao-s">${p.stavke.slice(0, 6).map(x => x.klik
       ? `<button class="it" onclick="${x.klik}">${esc(x.t)}</button>` : `<span class="it">${esc(x.t)}</span>`).join("")}${p.stavke.length > 6 ? `<span class="it">i još ${p.stavke.length - 6}</span>` : ""}</div>` : ""}
     ${p.slike || ""}
@@ -151,7 +152,7 @@ function posloviOruzara(){
       slike: slikeClana(c.a, c.id),
       gumbi: `<button class="btn sm" onclick="povratZad(${js(k)})">Zaprimi povrat</button>`});
   });
-  if(sp.ima && sp.prob.length) P.push({hitno: 1, ik: "z0", vrsta: "Zona 0", naslov: "Zona 0 nije spremna",
+  if(sp.ima && sp.prob.length) P.push({hitno: 1, ik: "z0", naslov: "Zona 0 nije spremna",
     opis: sp.prob.length === 1 ? "Jedna stvar dijeli stanicu od pune spremnosti." : sp.prob.length + " stvari dijele stanicu od pune spremnosti.",
     stavke: sp.prob.map(x => ({t: x.n + ": " + x.t, klik: x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="${sp.prob[0].id ? "openItem(" + js(sp.prob[0].id) + ")" : "go('nabava')"}">Riješi prvo</button>`});
@@ -171,12 +172,12 @@ function posloviOruzara(){
     opis: "Ne mogu na zadužnicu dok ih ne pregledaš ili rashoduješ.", stavke: sig.map(i => ({t: i.naziv, klik: "openItem(" + js(i.id) + ")"})),
     gumbi: `<button class="btn sm" onclick="naPreglede('hitno')">Upiši preglede</button>`});
   const srv = servisAlerts(), srvIst = srv.filter(x => x.s.k === "bad").length;
-  if(srv.length) P.push({hitno: srvIst ? 1 : 0, ik: "pregled", vrsta: "Servis",
+  if(srv.length) P.push({hitno: srvIst ? 1 : 0, ik: "pregled",
     naslov: srvIst ? "Servis je istekao za " + brojRijec(srvIst, "komad", "komada", "komada") : brojRijec(srv.length, "komad", "komada", "komada") + " uskoro na servis",
     opis: "Kad rok servisa prođe, oprema se ne izdaje.", stavke: srv.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
     gumbi: `<button class="btn sm${srvIst ? "" : " alt"}" onclick="naPreglede()">Pregledi i servis</button>`});
   const z0n = new Set(sp.prob.map(x => x.n)), rok = expAlerts().filter(x => !z0n.has(x.r.naziv) && x.n <= PRAG.rok_dana);
-  if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", vrsta: "Rokovi", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
+  if(rok.length) P.push({hitno: rok.some(x => x.n < 0) ? 1 : 0, ik: "rok", naslov: rok.some(x => x.n < 0) ? "Istekli rokovi" : "Rokovi ističu",
     opis: "Lijekovi, hrana, baterije i registracije.", stavke: rok.map(x => ({t: x.r.naziv + (x.n < 0 ? ": isteklo" : ": za " + brojRijec(x.n, "dan", "dana", "dana")), klik: "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const cekaPr = PLAN.filter(p => p.status === "CEKA").sort((a, b) => a.id - b.id);   // redom kako su poslani
@@ -187,7 +188,7 @@ function posloviOruzara(){
     gumbi: cekaPr.length === 1 ? `<button class="btn sm" onclick="odlukaNabave(${Number(cekaPr[0].id)})">Pregledaj i odluči</button>`
       : `<button class="btn sm" onclick="odlukaNabave(${Number(cekaPr[0].id)}, true)">Kreni od prvog</button><button class="btn sm alt" onclick="go('nabava')">Svi zahtjevi</button>`});
   const nab = toOrder(), odobreno = PLAN.filter(p => p.status === "ODOBRENO");
-  if(nab.length || odobreno.length) P.push({ik: "nabava", vrsta: "Nabava", naslov: brojRijec(nab.length + odobreno.length, "stavka", "stavke", "stavki") + " za naručiti",
+  if(nab.length || odobreno.length) P.push({ik: "nabava", naslov: brojRijec(nab.length + odobreno.length, "stavka", "stavke", "stavki") + " za naručiti",
     stavke: [...odobreno.map(p => ({t: p.n + " × " + p.kol + ": odobreno", klik: "go('nabava')"})), ...nab.map(c => ({t: c.naziv + ": " + c.kol + " od " + c.min + " " + c.jed, klik: "go('nabava')"}))],
     gumbi: `<button class="btn sm" onclick="go('nabava')">Otvori nabavu</button>`});
   const rzP = new Map();
@@ -196,7 +197,7 @@ function posloviOruzara(){
     opis: zs.map(z => z.razlog).filter(Boolean)[0] || "", stavke: zs.map(z => { const a = artOd(z.art); return {t: (a ? a.n : "artikl") + ", " + velNaziv(z.vel), klik: "robaKarton(" + js(clan) + ")"}; }),
     gumbi: `<button class="btn sm" onclick="robaKarton(${js(clan)})">Izdaj ili odbij</button>`}));
   const usk = psaAlerts().filter(x => x.s.k === "warn");
-  if(usk.length) P.push({ik: "pregled", vrsta: "Pregledi uskoro", naslov: brojRijec(usk.length, "komad", "komada", "komada") + " uskoro na pregled",
+  if(usk.length) P.push({ik: "pregled", naslov: brojRijec(usk.length, "komad", "komada", "komada") + " uskoro na pregled",
     stavke: usk.map(x => ({t: x.i.naziv + ": " + x.s.t.toLowerCase(), klik: "openItem(" + js(x.i.id) + ")"})),
     gumbi: `<button class="btn sm alt" onclick="naPreglede()">Pregledi</button>`});
   return P.sort((x, y) => (y.prvo || 0) - (x.prvo || 0) || (y.hitno || 0) - (x.hitno || 0));
