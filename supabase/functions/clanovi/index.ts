@@ -28,6 +28,7 @@ Deno.serve(async (req) => {
     const status = e instanceof Greska ? e.status : 500;
     const poruka = e instanceof Greska ? e.message : "Spremanje nije uspjelo.";
     if (!(e instanceof Greska)) console.error(e);
-    return Response.json({ message: poruka }, { status, headers: CORS });
+    // izvor: aplikacija prepoznaje našu poruku i kad je status 502 (inače bi 502 shvatila kao prekid Supabasea)
+    return Response.json({ message: poruka, izvor: "clanovi" }, { status, headers: CORS });
   }
 });

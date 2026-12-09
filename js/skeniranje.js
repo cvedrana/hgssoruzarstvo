@@ -44,8 +44,8 @@ function scanPrompt(nacin, k){
       <div class="frm"><div class="f full"><label for="sk_kod">Oznaka opreme${NIZ.nacin === "otvori" ? " ili mjesta" : ""}</label>
         <input type="text" id="sk_kod" placeholder="npr. ZB-UZE-001" autocomplete="off" autocapitalize="characters" spellcheck="false"></div></div>
       <div class="acts">
-        <button class="btn otvara${NIZ.nacin === "otvori" ? "" : " alt"}" id="sk_otvori" onclick="otvoriKod()">${NIZ.nacin === "otvori" ? "Otvori" : "Dodaj"}</button>
-        <button class="btn otvara" id="sk_gotovo" onclick="nizGotovo()" ${NIZ.nacin === "otvori" ? "hidden" : ""}>Gotovo</button>
+        <button class="btn bez-mreze${NIZ.nacin === "otvori" ? "" : " alt"}" id="sk_otvori" onclick="otvoriKod()">${NIZ.nacin === "otvori" ? "Otvori" : "Dodaj"}</button>
+        <button class="btn bez-mreze" id="sk_gotovo" onclick="nizGotovo()" ${NIZ.nacin === "otvori" ? "hidden" : ""}>Gotovo</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
   nizPrikaz();

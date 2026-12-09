@@ -185,10 +185,10 @@ function planNabave(){
 function planRadnje(id){
   const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
   const g = [];
-  if(p.status === "ODOBRENO" || p.status === "NARUCENO") g.push(`<button class="btn" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>`);
+  if(p.status === "ODOBRENO" || p.status === "NARUCENO") g.push(`<button class="btn bez-mreze" onclick="planStiglo(${Number(id)})">Stiglo, upiši u inventar</button>`);
   if(p.status === "ODOBRENO") g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'NARUCENO')">Naručeno</button>`);
   if(p.status === "CEKA") g.push(`<button class="btn alt" onclick="planForm(${Number(id)})">Uredi</button>`);
-  if(p.status === "ODBIJENO") g.push(`<button class="btn" onclick="planForm(${Number(id)})">Ispravi i pošalji ponovno</button>`);
+  if(p.status === "ODBIJENO") g.push(`<button class="btn bez-mreze" onclick="planForm(${Number(id)})">Ispravi i pošalji ponovno</button>`);
   if(["CEKA", "ODOBRENO", "NARUCENO", "ODBIJENO"].includes(p.status)) g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'ODUSTALO')">Povuci zahtjev</button>`);
   list(`${glava("Zahtjev za nabavu", p.n + " × " + p.kol)}
     <div class="sheet-b">

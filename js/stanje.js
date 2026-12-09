@@ -57,6 +57,7 @@ const mapirajZad = z => ({id: z.id, opr: z.oprema_id, clanId: z.clan_id, clan: z
 const PODACI_K = "oruzarna_podaci_v1";
 let BEZ_VEZE = 0;   // vrijeme prikazanih podataka kad nema veze; 0 kad su podaci svježi
 function spremiPodatke(d){
+  if(!SES) return;   // odjava ili prijava drugog člana u drugoj kartici: ova se kartica upravo učitava ispočetka
   try{ localStorage.setItem(PODACI_K, JSON.stringify({ja: JA, kad: Date.now(), d})); }catch(e){}
 }
 function procitajPodatke(korisnik){
@@ -67,22 +68,39 @@ function zaboraviPodatke(){ try{ localStorage.removeItem(PODACI_K); }catch(e){} 
 
 /* Učitavanja se preklapaju (pokretanje dok je prikazana spremljena kopija, povratak u aplikaciju, osvježavanje nakon
    radnje), a na slabom signalu starije može stići posljednje: ono se tada ne primjenjuje, da ne vrati stanje od prije radnje. */
-let UCITAJ_BR = 0, UCITAJ_PRIMIJENJENO = 0;
+/* Vrijedi najnovije učitavanje koje je uspjelo. Ono koje padne zbog veze samo pali traku "Nema veze" i podaci na zaslonu
+   ostaju; tek kad na zaslonu još nema ničega, prikazuju se zadnji podaci s uređaja. PODACI_OD je vrijeme podataka na
+   zaslonu (0: još ništa), UCITAVA broji učitavanja koja traju. */
+let UCITAJ_BR = 0, UCITAJ_OK = 0, UCITAVA = 0, PODACI_OD = 0;
 async function ucitaj(){
   const br = ++UCITAJ_BR;
-  let d, kad = 0;
-  try{ d = await dohvatiPodatke(); }
-  catch(e){
-    const s = e.mreza ? procitajPodatke(JA && JA.user_id) : null;
-    if(!s) throw e;
-    d = s.d; kad = s.kad;
-  }
-  if(br < UCITAJ_PRIMIJENJENO) return;
-  UCITAJ_PRIMIJENJENO = br;
-  BEZ_VEZE = kad;
-  if(!kad) spremiPodatke(d);
-  primijeniPodatke(d);
+  UCITAVA++;
+  try{
+    let d;
+    try{ d = await dohvatiPodatke(); }
+    catch(e){
+      if(!e.mreza) throw e;
+      if(br < UCITAJ_OK) return;   // novije je u međuvremenu uspjelo, pa veza radi
+      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; return; }
+      const s = procitajPodatke(JA && JA.user_id);
+      if(!s || !prikaziSpremljene(s)) throw e;
+      BEZ_VEZE = s.kad;
+      return;
+    }
+    if(br < UCITAJ_OK) return;   // novije učitavanje je već na zaslonu
+    UCITAJ_OK = br; BEZ_VEZE = 0; PODACI_OD = Date.now();
+    spremiPodatke(d);
+    primijeniPodatke(d);
+  }finally{ UCITAVA--; }
 }
+/* Zadnji podaci s uređaja na zaslon. Spremljeno u starijem obliku (nakon nove verzije aplikacije) ne smije srušiti
+   pokretanje: tada se zaboravlja, a podaci se učitavaju ispočetka. */
+function prikaziSpremljene(s){
+  try{ primijeniPodatke(s.d); PODACI_OD = s.kad; return true; }
+  catch(e){ zaboraviPodatke(); return false; }
+}
+/* Odjava ili istek prijave: učitavanje koje još traje ne smije donijeti podatke na zaslon. */
+function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE = 0; }
 async function dohvatiPodatke(){
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
@@ -162,7 +180,7 @@ async function rucnoOsvjezi(){
   try{ await osvjezi(); toast("Podaci su osvježeni.", "ok", 1800); }catch(e){ greska(e); }
 }
 function greska(e){
-  if(e && e.odjava){ JA = null; TAB = "ploca"; closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+  if(e && e.odjava){ JA = null; TAB = "ploca"; zaboraviUcitavanja(); closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
 /* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka.
@@ -179,8 +197,12 @@ async function radnja(posao, poruka, ostaviList, ponisti){
   const pusti = () => { RADNJA_TECE = false; if(gumb) gumb.disabled = false; };
   if(BEZ_VEZE){
     // možda se veza upravo vratila: provjeri jednom (bez mreže odmah), a ako je nema, ne šalji ništa
-    if(navigator.onLine !== false){ try{ await ucitaj(); }catch(e){} render(); }
-    if(BEZ_VEZE){ pusti(); toast("Nema veze, pa se ništa ne sprema. Upisano ostaje u obrascu. Spremi kad se veza vrati.", "warn", 6000); return false; }
+    if(navigator.onLine !== false){
+      try{ await ucitaj(); }
+      catch(e){ if(e.odjava){ pusti(); greska(e); return false; } }   // prijava je istekla: na prijavu, a ne "nema veze"
+      render();
+    }
+    if(BEZ_VEZE){ pusti(); toast("Nema veze, pa ništa nije spremljeno. Pokušaj ponovno kad se veza vrati.", "warn", 6000); return false; }
   }
   let rez;
   try{ rez = await posao(); }

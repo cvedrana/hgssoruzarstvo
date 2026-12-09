@@ -124,12 +124,13 @@ function datumiHr(korijen){
 }
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
   <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
-function potvrdi(naslov, tekst, oznakaDa, naDa, opasno){
+/* bezMreze: radnja radi i bez veze (npr. odjava), pa gumb ne kaže da čeka vezu */
+function potvrdi(naslov, tekst, oznakaDa, naDa, opasno, bezMreze){
   list(`${glava("", naslov)}
     <div class="sheet-b">
       <div class="note${opasno ? " d" : ""}">${esc(tekst)}</div>
       <div class="acts">
-        <button class="btn ${opasno ? "dgr" : ""}" id="pot_da">${esc(oznakaDa)}</button>
+        <button class="btn ${opasno ? "dgr" : ""}${bezMreze ? " bez-mreze" : ""}" id="pot_da">${esc(oznakaDa)}</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
     </div>`);
   el("pot_da").onclick = () => { closeSheet(); naDa(); };
@@ -267,7 +268,7 @@ function prikaziBezPristupa(){
     <button class="btn" onclick="start()">Pokušaj ponovno</button>
     <div class="prijava-alt"><a href="#" onclick="odjavaSad();return false">Odjava</a></div></div>`);
 }
-function odjava(){ potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad); }
+function odjava(){ potvrdi("Odjava", "Odjavit ćeš se s ovog uređaja.", "Odjavi me", odjavaSad, false, true); }
 async function odjavaSad(){
   const tk = SES && SES.access_token;
   spremiSes(null);
@@ -277,7 +278,7 @@ async function odjavaSad(){
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   TAB = "ploca"; TABS = []; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
   BL = {od: "", do: "", vrsta: "", clan: "", html: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
-  zaboraviPodatke(); BEZ_VEZE = 0;
+  zaboraviPodatke(); zaboraviUcitavanja();
   KOS = []; kosSpremi();
   ocistiOdabir();
   prikaziPrijavu();
@@ -370,34 +371,43 @@ function otvoriOdrediste(c){
 async function start(){
   if(!POSTAVLJENO){ prikaziPostavljanje(); return; }
   if(!SES){ prikaziPrijavu(); return; }
-  // Slab signal: kad na uređaju postoje zadnji podaci istog računa, aplikacija se odmah otvara s njima,
-  // a svježe učitava u pozadini. Tek ako ni to ne uspije, prikazuje se traka "Nema veze" s vremenom podataka.
+  // Slab signal: kad na uređaju postoje zadnji podaci istog računa, aplikacija se odmah otvara s njima, a svježe učitava
+  // u pozadini. Tek ako ni to ne uspije, prikazuje se traka "Nema veze" s vremenom podataka. Poveznica s naljepnice
+  // (#o=, #m=) otvara se tek sa svježim podacima, da komad dodan u međuvremenu ne javi "nije u inventaru".
   const spremljeno = procitajPodatke(korisnikIzSesije());
-  if(spremljeno){ JA = spremljeno.ja; primijeniPodatke(spremljeno.d); kosZaKorisnika(); pokaziAplikaciju(); }
+  let odmah = false;
+  if(spremljeno){ JA = spremljeno.ja; odmah = prikaziSpremljene(spremljeno); if(!odmah) JA = null; }
+  if(odmah){ kosZaKorisnika(); pokaziAplikaciju(true); }
   else zaslon(`<div class="prijava-box">${logo}<p>Učitavam...</p></div>`);
+  const cekano = () => { if(!prvaLozinka()) otvoriCekano(); };
   try{
     const profil = await rpc("moj_profil");
     JA = profil && profil[0] ? profil[0] : null;
-    if(!JA){ zaboraviPodatke(); prikaziBezPristupa(); return; }
+    if(!JA){ zaboraviPodatke(); zaboraviUcitavanja(); closeSheet(); prikaziBezPristupa(); return; }
     kosZaKorisnika();
     await ucitaj();
   }catch(e){
-    if(e.odjava){ ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
-    // bez signala: zadnji podaci s ovog uređaja, ako pripadaju istom računu
-    const s = e.mreza ? (spremljeno || procitajPodatke(korisnikIzSesije())) : null;
-    if(s){ JA = s.ja; BEZ_VEZE = s.kad; primijeniPodatke(s.d); if(spremljeno) render(); else pokaziAplikaciju(); return; }
+    if(e.odjava){ greska(e); return; }   // kao istek prijave usred rada: list se zatvara, podaci se ne učitavaju dalje
+    if(e.mreza){
+      // bez signala: što je na zaslonu, ostaje; ako nema ničega, zadnji podaci s ovog uređaja
+      if(!PODACI_OD){ const s = procitajPodatke(korisnikIzSesije()); if(s){ JA = s.ja; if(!prikaziSpremljene(s)) JA = null; } }
+      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); return; }
+    }
+    // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a zaslon ostaje
+    if(odmah){ render(); toast(e.message, "bad"); cekano(); return; }
     zaslon(`<div class="prijava-box">${logo}<div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
   }
-  if(spremljeno) render(); else pokaziAplikaciju();   // već prikazano iz spremljenih: samo osvježi prikaz
+  if(odmah){ render(); cekano(); } else pokaziAplikaciju();   // već prikazano iz spremljenih: samo osvježi prikaz
 }
-function pokaziAplikaciju(){
+/* bezCekanog: poveznica s naljepnice otvara se poslije, kad stignu svježi podaci */
+function pokaziAplikaciju(bezCekanog){
   el("prijava").style.display = "none";
   el("app").style.display = "block";
   render();
   obavPokreni();
-  if(!prvaLozinka()) otvoriCekano();
+  if(!bezCekanog && !prvaLozinka()) otvoriCekano();
 }
 
 /* ---------- okvir ---------- */

@@ -182,7 +182,7 @@ async function prFoto(id, mjId){
     <div class="sheet-b"><figure class="fvel">
       <img id="fvel" data-id="${Number(id)}"${f ? ` src="${esc(f.slika)}"` : ""} alt="${esc(f && f.opis ? "Fotografija: " + f.opis : "Fotografija")}">
       ${f && f.opis ? `<figcaption>${esc(f.opis)}</figcaption>` : ""}</figure>
-      ${sve.length > 1 ? `<div class="acts fvel-a">${sve.map((n, i) => `<button class="btn sm ${n === Number(id) ? "" : "alt"}" onclick="prFoto(${n},${js(mjId)})">Fotografija ${i + 1}</button>`).join("")}</div>` : ""}
+      ${sve.length > 1 ? `<div class="acts fvel-a">${sve.map((n, i) => `<button class="btn sm bez-mreze ${n === Number(id) ? "" : "alt"}" onclick="prFoto(${n},${js(mjId)})">Fotografija ${i + 1}</button>`).join("")}</div>` : ""}
     </div>`);
   prVelika(Number(id));
 }
