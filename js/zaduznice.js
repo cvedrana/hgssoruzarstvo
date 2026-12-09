@@ -104,8 +104,8 @@ function clanKarton(id){
         return `<div class="pv"><span class="pd">${fmt(l.vrat)}</span><span>${esc(it ? it.naziv : l.opr)} <span class="mono tsub">${esc(l.opr)}</span></span>
           ${l.stanje && l.stanje !== "ISPRAVNO" ? `<span class="ps">${esc((NALAZ_NAZIV[l.stanje] || l.stanje) + (l.opis ? ": " + l.opis : ""))}</span>` : ""}</div>`; }).join("")}</div>` : ""}
       <div class="acts">
-        ${akt.length ? `<button class="btn otvara" onclick="povratZad(${js(k)})">Zaprimi povrat</button>` : ""}
-        ${c && c.aktivan ? `<button class="btn ${akt.length ? "alt" : ""}" onclick="zaduziClana(${js(id)})">Nova zadužnica za člana</button>` : ""}
+        ${akt.length ? `<button class="btn bez-mreze" onclick="povratZad(${js(k)})">Zaprimi povrat</button>` : ""}
+        ${c && c.aktivan ? `<button class="btn bez-mreze ${akt.length ? "alt" : ""}" onclick="zaduziClana(${js(id)})">Nova zadužnica za člana</button>` : ""}
         <button class="btn alt" onclick="closeSheet()">Zatvori</button></div>
     </div>`);
 }

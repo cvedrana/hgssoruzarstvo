@@ -60,6 +60,7 @@ const json = (res, status, tijelo) => { res.writeHead(status, { 'Content-Type': 
 const tijelo = (req) => new Promise((ok) => { const d = []; req.on('data', (c) => d.push(c)); req.on('end', () => ok(Buffer.concat(d))); });
 
 const SLIKE = new Map();
+let ZASTOJ = null;   // { put, bajtova }: postavlja ga test preko POST /test/zastoj
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAFfgJ/y8SZ2gAAAABJRU5ErkJggg==', 'base64');
 const VRSTE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -151,8 +152,11 @@ async function rest(req, res, put, url) {
   const r = await fetch(`${POSTGREST}/${siguranPut}${url.search}`, { method: req.method, headers: zag, body: tij });
   const van = {};
   for (const k of ['content-type', 'content-range', 'location']) if (r.headers.get(k)) van[k] = r.headers.get(k);
+  const odgovor = Buffer.from(await r.arrayBuffer());
   res.writeHead(r.status, van);
-  res.end(Buffer.from(await r.arrayBuffer()));
+  // slab signal u testovima: odgovor za zadanu tablicu pošalje samo početak tijela i zastane, kao veza koja visi
+  if (ZASTOJ && siguranPut.startsWith(ZASTOJ.put)) { res.write(odgovor.subarray(0, ZASTOJ.bajtova)); ZASTOJ = null; return; }
+  res.end(odgovor);
 }
 
 async function datoteka(res, put) {
@@ -185,10 +189,11 @@ http.createServer(async (req, res) => {
           { BAZA: `http://127.0.0.1:${PORT}`, KLJUC: SERVIS() }));
       } catch (e) {
         if (!(e instanceof Greska)) console.error(e);
-        return json(res, e instanceof Greska ? e.status : 500, { message: e instanceof Greska ? e.message : 'Spremanje nije uspjelo.' });
+        return json(res, e instanceof Greska ? e.status : 500, { message: e instanceof Greska ? e.message : 'Spremanje nije uspjelo.', izvor: 'clanovi' });
       }
     }
     if (url.pathname.startsWith('/functions/v1/')) return json(res, 200, {});
+    if (url.pathname === '/test/zastoj' && req.method === 'POST') { ZASTOJ = JSON.parse((await tijelo(req)).toString()); return json(res, 200, {}); }
     return await datoteka(res, url.pathname);
   } catch (e) {
     console.error(e);

@@ -27,11 +27,9 @@ async function uzmiSliku(inp, cilj){
 async function posaljiSlike(z, vrsta, slike){
   for(let n = 0; n < slike.length; n++){
     const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";
-    let r;
-    try{
-      r = await fetch(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
-        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob});
-    }catch(e){ throw mreznaGreska(); }
+    // fotografija na slabom signalu smije putovati dulje, ali ne beskonačno (inače gumb ostaje zaključan)
+    const {r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob}, true, CEKANJE.slanje);
     if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
     await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}});
   }
@@ -53,10 +51,10 @@ async function popuniSlikeZad(){
   const sad = Date.now(), treba = [...new Set(im.map(i => i.dataset.put))].filter(p => !(SLIKE_URL[p] && SLIKE_URL[p].do > sad));
   if(treba.length){
     try{
-      const r = await fetch(BAZA + "/storage/v1/object/sign/zaduznice", {method: "POST",
+      const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/sign/zaduznice", {method: "POST",
         headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
-        body: JSON.stringify({expiresIn: 3600, paths: treba})});
-      (r.ok ? await r.json() : []).forEach(x => { if(x.signedURL) SLIKE_URL[x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
+        body: JSON.stringify({expiresIn: 3600, paths: treba})}, false);
+      ((r.ok && procitajJson(r, tekst, false)) || []).forEach(x => { if(x.signedURL) SLIKE_URL[x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
     }catch(e){ return; }
   }
   im.forEach(i => { const u = SLIKE_URL[i.dataset.put]; if(u) i.src = u.url; });

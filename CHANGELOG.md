@@ -223,6 +223,20 @@
   - Skener zatvoren i odmah ponovno otvoren čita s kamere koja se vidi, a stara se gasi. Drugi dodir na „Skeniraj kamerom“ ne pali još jednu kameru.
   - Povrat kompleta čija je jedina sigurnosna oprema rashodovana može se poništiti. Poništavanje povrata ostaje brzo i kad je dnevnik velik.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Slab signal, ispravci nakon neovisnog pregleda PR-a #53:
+  - Odgovor koji pukne ili zastane usred prijenosa vrijedi kao bez veze. Inventar na zaslonu i podaci na uređaju ostaju, a ne pretvore se u prazan popis. Velika tablica na slabom signalu smije se učitavati dulje, dok god podaci stižu.
+  - Prekinut odgovor pri osvježavanju prijave ne odjavljuje.
+  - Kad odgovor na spremanje ne stigne, poruka uvijek kaže da je možda ipak spremljeno i da se provjeri prije novog pokušaja. Učitavanje (npr. profila) kaže samo da nema veze.
+  - Slanje fotografija odustaje nakon 90 sekundi, pa gumb ne ostaje zaključan.
+  - Vrijede najnoviji podaci koji su stigli. Učitavanje koje padne zbog veze samo pali traku „Nema veze“, a podaci na zaslonu ostaju.
+  - Podaci na uređaju spremljeni u starijem obliku ne ruše pokretanje. Poveznica s naljepnice otvara se tek sa svježim podacima, pa komad dodan u međuvremenu ne javlja „nije u inventaru“.
+  - Kad prijava istekne dok se aplikacija otvara, list se zatvara i prikazuje se prijava. Bez veze i s isteklom prijavom dodir na spremanje vodi na prijavu.
+  - Odjava i gumbi koji samo otvaraju drugi obrazac ne kažu da čekaju vezu. Poruka bez veze: „Nema veze, pa ništa nije spremljeno.“
+- Prijava, ispravci nakon neovisnog pregleda PR-a #54:
+  - Odjavljuje samo kad Supabase stvarno odbije prijavu. Prekinut odgovor ni 409 (dvije kartice osvježavaju u isti čas) više ne odjavljuju.
+  - Kartica koja se nakon odjave u drugoj kartici upravo učitava ispočetka ne vraća prijavu ni podatke, a ne prepisuje ni prijavu drugog člana.
+  - Kartica koja dugo drži ključ za osvježavanje (npr. zamrznuta) ne zaključa prijavu u ostalima: nakon nekoliko sekundi one osvježavaju same.
+  - Poruka funkcije `clanovi` stiže do člana i kad je status 502 (npr. „Lozinka je promijenjena, ali to se nije zapisalo…“). Za postojeći projekt ponovno objavi funkciju `clanovi`.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
