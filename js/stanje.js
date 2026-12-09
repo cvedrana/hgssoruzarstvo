@@ -7,6 +7,7 @@ const STATUS_NAZIV = {"NA STANJU": "Na mjestu", "ZADUŽENO": "Zaduženo", "U AKC
   "NA PREGLEDU": "Na pregledu", "KARANTENA": "Karantena", "RASHODOVANO": "Rashodovano"};
 const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
 const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod",
+  "KOMPLET POTPUN": "Komplet potpun",
   "OŠTEĆENO": "Nije u redu", "PRIJAVLJEN DOGAĐAJ": "Prijavljeno oštećenje"};   // zadnja dva samo kod povrata
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
 const ULOGE = {oruzar: "oružar", procelnik: "admin", clan: "član", stanica: "tablet u stanici"};
@@ -43,6 +44,7 @@ function mapirajOpremu(o){
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
+    provjeraKompleta: o.zadnja_provjera_kompleta || null,
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
     pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || "",
       id: o.prijava_id || null, clan: o.prijava_clan || null, upisano: o.prijava_upisano || null} : null,
@@ -434,7 +436,8 @@ function spremnost(){
     else if(n <= 30) upoz.push({id: r.opr || "", rok: 1, n: r.naziv, t: "rok ističe za " + n + " d" + (uz ? " · " + uz : "")});
   }
   const kompleti = it.filter(jeKomplet);
-  const zadnja = kompleti.map(k => k.zadnjiPregled).filter(Boolean).sort()[0] || null;
+  // zadnja provjera kompleta: potvrda da je potpun ili ispravan pregled (korak 41); stariji podaci bez nje: zadnji pregled
+  const zadnja = kompleti.map(k => k.provjeraKompleta || k.zadnjiPregled).filter(Boolean).sort()[0] || null;
   return {ima: z0.length > 0 && it.length > 0, n: it.length, kompleti: kompleti.length, prob, upoz, zadnja};
 }
 

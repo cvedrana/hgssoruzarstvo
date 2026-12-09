@@ -6,7 +6,7 @@
 /* Pregledi kao mjerilo na karti: svaka godina je jedan odsječak, prošle godine su ispunjene.
    Oznake iznad trake su pregledi (zlatna kad nalaz nije bio ispravan), obrubljena zlatna je sljedeći pregled. */
 function zigovi(i, pregledi){
-  const dat = (pregledi || []).map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
+  const dat = (pregledi || []).filter(p => p.nalaz !== "KOMPLET POTPUN").map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
     .filter(p => p.t).sort((a, b) => a.t - b.t);
   if(!dat.length && i.zadnjiPregled) dat.push({t: d(i.zadnjiPregled), ok: true});
   const r = rashod(i), slj = sljPregled(i), DAN = 864e5;
@@ -103,7 +103,7 @@ function openItem(id){
       <div class="blk"><span class="lab">Gdje živi</span>${gdjeBlok(i)}</div>
       ${dj.length ? `<div class="blk"><span class="lab">Sadržaj kompleta · ${komada(dj.length)}</span>
         <div class="lista">${grupiraj(dj).sort(poNazivu).map(g => redGrupe(g, {bezPlusa: 1, bezMjesta: 1})).join("")}</div>
-        <p class="hint">${i.zadnjiPregled ? "Zadnja provjera kompleta: " + fmt(i.zadnjiPregled) + (i.pregledao ? " · " + esc(i.pregledao) : "") : "Komplet još nije provjeren."}</p></div>` : ""}
+        <p class="hint">${i.provjeraKompleta || i.zadnjiPregled ? "Zadnja provjera kompleta: " + fmt(i.provjeraKompleta || i.zadnjiPregled) : "Komplet još nije provjeren."}</p></div>` : ""}
       ${rokovi.length ? `<div class="blk"><span class="lab">Rokovi</span><div class="lista">${rokovi.map(x => { const n = days(d(x.rok), TODAY);
         return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
           <span class="red-p"><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "Isteklo" : n <= PRAG.rok_dana ? "Ističe za " + n + " d" : "U roku"}</span></span></div>`; }).join("")}</div></div>` : ""}
@@ -147,8 +147,9 @@ async function ucitajPovijest(id){
     ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" · ")}
     : {d: x.datum, k: x.odbaceno ? "p-warn" : "p-bad", t: x.odbaceno ? "Događaj, prijava odbačena" : "Događaj",
        s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
-  (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" ? "p-ok" : "p-warn",
-    t: (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
+  (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" || x.nalaz === "KOMPLET POTPUN" ? "p-ok" : "p-warn",
+    t: x.nalaz === "KOMPLET POTPUN" ? "Provjera kompleta: potpun"   // nije pregled (korak 41)
+      : (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
   (posudbe || []).forEach(l => r.push({d: l.od, k: "p-info", t: l.trajno ? "Trajno zaduženje" : "Zaduženje",
     s: l.clan_ime + (l.vrat ? ", vraćeno " + fmt(l.vrat) : ", još vani") + (l.svrha ? " · " + l.svrha : "")}));

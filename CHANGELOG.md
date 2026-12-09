@@ -12,6 +12,10 @@
   - S prijave PIN-om na tabletu nema blagajne, dežurstava ni odluke o nabavi. Tko vidi nečiji PIN od 4 znamenke, s njim više ne radi s novcem i ne odlučuje u tuđe ime. Na svom mobitelu sve ostaje isto.
   - Račun tableta u stanici otvara i mijenja samo admin. S takvim računom PIN-ovi bi se mogli pogađati i izvan stanice.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Potvrda kompleta nije pregled (korak 41):
+  - „Komplet je potpun“ bilježi se kao provjera kompleta. Torbi koja je i sama sigurnosna oprema (npr. torba s užetom) više ne produljuje godišnji pregled, pa s isteklim pregledom i dalje ne izlazi.
+  - Kartica kompleta i spremnost Zone 0 pokazuju zadnju provjeru kompleta (potvrdu ili ispravan pregled). U povijesti piše „Provjera kompleta: potpun“.
+  - Dosadašnje potvrde kompleta pri nadogradnji postaju provjere kompleta. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

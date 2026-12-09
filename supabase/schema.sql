@@ -203,12 +203,16 @@ create table if not exists public.pregledi (
   oprema_id text not null references public.oprema(id),
   datum     date not null,
   pregledao text not null default '',
-  nalaz     text not null default 'ISPRAVNO' check (nalaz in
-            ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD')),
+  nalaz     text not null default 'ISPRAVNO',
   napomena  text not null default '',
   upisano   timestamptz not null default now()
 );
 create index if not exists pregledi_oprema on public.pregledi(oprema_id, datum desc);
+-- Nalaz pregleda. KOMPLET POTPUN je provjera kompleta („Komplet je potpun“, korak 41): nije pregled, pa sigurnosnoj
+-- opremi ne produljuje godišnji pregled, a spremnost Zone 0 je čita kao zadnju provjeru kompleta.
+alter table public.pregledi drop constraint if exists pregledi_nalaz_check;
+alter table public.pregledi add constraint pregledi_nalaz_check check (nalaz in
+  ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD','KOMPLET POTPUN'));
 
 create table if not exists public.dogadaji (
   id        bigint generated always as identity primary key,
@@ -807,7 +811,11 @@ select o.*, p.datum as zadnji_pregled, p.pregledao,
        case when o.status in ('KARANTENA', 'NA PREGLEDU') then public.pregled_od(o) end as pregled_od,
        case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.nepregledani_sadrzaj(o) end as nepregledano,
        d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko, d.id as prijava_id,
-       d.prijavio_id as prijava_clan, d.upisano as prijava_upisano
+       d.prijavio_id as prijava_clan, d.upisano as prijava_upisano,
+       -- zadnja provjera kompleta: potvrda da je potpun ili ispravan pregled (spremnost Zone 0, korak 41)
+       (select max(k.datum) from public.pregledi k where k.oprema_id = o.id
+         and k.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM', 'KOMPLET POTPUN')
+         and exists (select 1 from public.oprema x where x.komplet = o.id)) as zadnja_provjera_kompleta
 from public.oprema o
 left join lateral (
   select datum, pregledao from public.pregledi
@@ -1373,8 +1381,9 @@ begin
   if o.status = 'KARANTENA' then
     raise exception 'Komplet je u karanteni. Pregledaj ga i vrati u uporabu, pa potvrdi da je potpun.';
   end if;
+  -- provjera kompleta nije pregled (korak 41): torbi koja je i sama sigurnosna oprema ne produljuje godišnji pregled
   insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena)
-  values (o.id, public.danas(), public.moje_ime(), 'ISPRAVNO',
+  values (o.id, public.danas(), public.moje_ime(), 'KOMPLET POTPUN',
           coalesce(nullif(trim(p_napomena), ''), 'Komplet provjeren i potpun.'));
 end $$;
 
@@ -2657,10 +2666,20 @@ do $$ begin
   end if;
 end $$;
 
+-- Jednokratno, pri nadogradnji na 20261240: dosadašnje potvrde kompleta (upisane kao ispravan pregled) postaju provjere
+-- kompleta. Torbi koja je i sama sigurnosna oprema više ne vrijede kao godišnji pregled (korak 41).
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261240 then
+    update public.pregledi p set nalaz = 'KOMPLET POTPUN'
+     where p.nalaz = 'ISPRAVNO' and p.napomena = 'Komplet provjeren i potpun.'
+       and exists (select 1 from public.oprema d where d.komplet = p.oprema_id);
+  end if;
+end $$;
+
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261239'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261240'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
