@@ -3,13 +3,18 @@ import { execFileSync } from 'node:child_process';
 import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 
 // Podaci iz baze ne smiju postati kod. Navodnik u veličini robe nekad je u oružarevu "Izdaj" ubacivao naredbu.
-// Baza takvu veličinu više ne prima, pa se zahtjev ovdje upisuje izravno, kao da je stigao prije te provjere.
+// Baza takvu veličinu više ne prima (ni dulju od 12 znakova, korak 43), pa se zahtjev ovdje upisuje izravno, kao da je
+// stigao prije tih provjera: ograničenje duljine se za taj upis makne i vrati bez provjere starih redova (not valid).
 const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' });
 
 test('navodnik u podacima ne postaje kod (veličina robe i gumb Izdaj)', async ({ page }) => {
   const greske = pratiGreske(page);
-  sql(`insert into public.roba_zahtjevi (clan, artikl, velicina, razlog)
-       values ('10000000-0000-4000-8000-000000000004', 1, $$M');window.__podmetnuto=1;('$$, 'test podmetanja')`);
+  sql(`begin;
+       alter table public.roba_zahtjevi drop constraint if exists roba_zahtjevi_duljina;
+       insert into public.roba_zahtjevi (clan, artikl, velicina, razlog)
+         values ('10000000-0000-4000-8000-000000000004', 1, $$M');window.__podmetnuto=1;('$$, 'test podmetanja');
+       alter table public.roba_zahtjevi add constraint roba_zahtjevi_duljina check (length(razlog) <= 300 and length(velicina) <= 12) not valid;
+       commit;`);
   try {
     await prijavi(page, 'oruzar@test.hr');
     await otvori(page, 'Roba');
