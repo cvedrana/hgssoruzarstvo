@@ -1,4 +1,4 @@
--- Zahtjevi za nabavu (oružar šalje, pročelnik odobrava) i roba.
+-- Zahtjevi za nabavu (oružar šalje, admin odobrava) i roba.
 
 select t.kao('oruzar@test.hr');
 insert into public.nabava_plan (naziv, kolicina, cijena, status, dodao) values ('Petzl I''D S Descender', 2, 280, 'STIGLO', 'netko');
@@ -8,9 +8,9 @@ select t.ok((select status = 'CEKA' and dodao = 'Ivo Oružar' from public.nabava
 
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.nabava_plan set status = 'ODOBRENO' where naziv like 'Petzl I''D%' $$,
-  'odobrava pročelnik', 'oružar ne odobrava nabavu');
+  'odobrava admin', 'oružar ne odobrava nabavu');
 select t.greska($$ update public.nabava_plan set status = 'NARUCENO' where naziv like 'Petzl I''D%' $$,
-  'tek kad pročelnik odobri', 'ne naručuje se prije odobrenja');
+  'tek kad admin odobri', 'ne naručuje se prije odobrenja');
 reset role;
 
 select t.kao('clan@test.hr');
@@ -21,7 +21,7 @@ select t.kao('procelnik@test.hr');
 update public.nabava_plan set status = 'ODOBRENO', odgovor = 'Može' where naziv like 'Petzl I''D%';
 reset role;
 select t.ok((select status = 'ODOBRENO' and odlucio = 'Petra Pročelnik' from public.nabava_plan where naziv like 'Petzl I''D%'),
-  'pročelnik odobrava');
+  'admin odobrava');
 
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.nabava_plan set kolicina = 5 where naziv like 'Petzl I''D%' $$,

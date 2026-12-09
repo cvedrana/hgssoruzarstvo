@@ -465,7 +465,7 @@ function render(){
     ["nabava", "Nabava i rokovi", toOrder().length + expAlerts().filter(x => x.n < 0).length + PLAN.filter(p => p.status === (jeProcelnik() ? "CEKA" : "ODOBRENO")).length],
     ["naljepnice", "Naljepnice", 0], ["clanovi", "Članovi", 0], ["vrijednost", "Vrijednost", 0], ["izvjestaji", "Izvještaji", 0]);
   if(or && POST.preslagivanje) tabs.push(["preslagivanje", "Preslagivanje", 0]);
-  // Blagajna i dežurstva: pročelnik i član kojemu je pročelnik dao pravo (i kad nije oružar)
+  // Blagajna i dežurstva: admin i član kojemu je admin dao pravo (i kad nije oružar)
   if(smijeBlagajnu()) tabs.push(["blagajna", "Blagajna", blPredujmovi().filter(x => !x.s.zakljucen).length],
     ["dezurstva", "Dežurstva", BLAG.dez.filter(d => !d.placeno).length]);
   // Karta i unos su dijelovi Opreme: nemaju svoju karticu u izborniku.

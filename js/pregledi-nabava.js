@@ -149,9 +149,9 @@ async function spremiSkupniPregled(){
 
 /* ---------- nabava i rokovi ---------- */
 /* ---------- zahtjevi za nabavu ----------
-   Oružar šalje zahtjev, pročelnik ga odobrava ili odbija. Odobreno se naruči, a kad stigne,
+   Oružar šalje zahtjev, admin ga odobrava ili odbija. Odobreno se naruči, a kad stigne,
    upisuje se u inventar. Pravila tijeka provodi baza (okidač nabava_plan_prije). */
-const NAB_STATUS = {CEKA: ["p-warn", "Čeka pročelnika"], ODOBRENO: ["p-ok", "Odobreno, za naručiti"], NARUCENO: ["p-info", "Naručeno"],
+const NAB_STATUS = {CEKA: ["p-warn", "Čeka admina"], ODOBRENO: ["p-ok", "Odobreno, za naručiti"], NARUCENO: ["p-info", "Naručeno"],
   ODBIJENO: ["p-mute", "Odbijeno"], STIGLO: ["p-ok", "Stiglo"], ODUSTALO: ["p-mute", "Povučeno"]};
 const planOtvoren = () => PLAN.filter(p => ["CEKA", "ODOBRENO", "NARUCENO"].includes(p.status)
   || (p.status === "ODBIJENO" && p.odluceno && days(TODAY, d(p.odluceno)) <= 30));
@@ -161,7 +161,7 @@ function planNabave(){
   const bezCijene = otv.filter(p => p.status !== "ODBIJENO" && !p.cijena).length;
   return `<div class="card">
     <div class="ch"><div><h2>Zahtjevi za nabavu</h2>
-      <p class="sub">Oružar šalje zahtjev, pročelnik ga odobrava. Odobreno se naručuje, a kad stigne, upisuje se u inventar.</p></div>
+      <p class="sub">Oružar šalje zahtjev, admin ga odobrava. Odobreno se naručuje, a kad stigne, upisuje se u inventar.</p></div>
       ${or ? `<button class="btn sm" onclick="planForm()">Novi zahtjev</button>` : ""}</div>
     ${otv.length ? `<div class="lista">${otv.map(p => { const [kl, t] = NAB_STATUS[p.status] || ["p-mute", p.status];
       const opis = [p.cijena ? eur(p.cijena) + " po komadu" : "cijena nije upisana", p.nap,
@@ -173,7 +173,7 @@ function planNabave(){
         <span class="kat">${esc(p.kat)}</span>
         <span class="red-m"><span class="red-t">${esc(p.n)}<span class="x">× ${p.kol}</span></span>
           <span class="red-s">${esc(opis)}${/^https?:\/\//i.test(p.url || "") ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">stranica proizvoda</a>` : ""}</span>
-          ${p.odgovor ? `<span class="red-s">Pročelnik: ${esc(p.odgovor)}</span>` : ""}</span>
+          ${p.odgovor ? `<span class="red-s">Admin: ${esc(p.odgovor)}</span>` : ""}</span>
         <span class="red-p"><span class="pill ${kl}">${t}</span>${gumbi}</span></div>`; }).join("")}</div>
       ${ukupno || bezCijene ? `<p class="hint">${ukupno ? "Procjena: " + eur(ukupno) + "." : ""}${bezCijene ? " Bez cijene: " + bezCijene + "." : ""}</p>` : ""}`
       : `<div class="empty"><b>Nema otvorenih zahtjeva</b>Oružar ovdje šalje zahtjev za opremu koju treba kupiti.</div>`}
@@ -189,7 +189,7 @@ function planRadnje(id){
   if(["CEKA", "ODOBRENO", "NARUCENO", "ODBIJENO"].includes(p.status)) g.push(`<button class="btn alt" onclick="planStatus(${Number(id)}, 'ODUSTALO')">Povuci zahtjev</button>`);
   list(`${glava("Zahtjev za nabavu", p.n + " × " + p.kol)}
     <div class="sheet-b">
-      <div class="note">${esc((NAB_STATUS[p.status] || ["", p.status])[1])}.${p.status === "CEKA" ? " Zahtjev čeka pročelnika. Dok čeka, smiješ ga urediti." : ""}${p.odgovor ? " Pročelnik: " + esc(p.odgovor) : ""}</div>
+      <div class="note">${esc((NAB_STATUS[p.status] || ["", p.status])[1])}.${p.status === "CEKA" ? " Zahtjev čeka admina. Dok čeka, smiješ ga urediti." : ""}${p.odgovor ? " Admin: " + esc(p.odgovor) : ""}</div>
       <div class="acts">${g.join("")}<button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
 }
 function planStatus(id, status){
@@ -208,7 +208,7 @@ async function odluciNabavu(id, odobri, odgovor){
   odlukaNabave(sljedeci.id, true);
   const h = el("sheet").querySelector(".sheet-h h3"); if(h){ h.tabIndex = -1; h.focus(); }   // čitač zaslona čuje sljedeći zahtjev
 }
-/* Pročelnik odlučuje s cijelim zahtjevom pred sobom: količina, cijena i ukupno, razlog, poveznica i tko ga je poslao.
+/* Admin odlučuje s cijelim zahtjevom pred sobom: količina, cijena i ukupno, razlog, poveznica i tko ga je poslao.
    Odobrenje se ne može poništiti, pa gumb ponavlja što se odobrava. */
 function odlukaNabave(id, niz){
   const p = PLAN.find(x => x.id === Number(id)); if(!p) return;
@@ -252,7 +252,7 @@ function planForm(id){
   const p = id ? PLAN.find(x => x.id === Number(id)) : null;
   list(`${glava("Zahtjev za nabavu", p ? (p.status === "ODBIJENO" ? "Ispravi i pošalji ponovno" : "Uredi zahtjev") : "Novi zahtjev za nabavu")}
     <div class="sheet-b">
-      ${p && p.odgovor ? `<div class="note w"><b>Pročelnik:</b> ${esc(p.odgovor)}</div>` : ""}
+      ${p && p.odgovor ? `<div class="note w"><b>Admin:</b> ${esc(p.odgovor)}</div>` : ""}
       <div class="frm">
       <div class="f full"><label for="pl_n">Naziv</label><input type="text" id="pl_n" value="${esc(p ? p.n : "")}" placeholder="npr. Scurion 1500 Headlamp"></div>
       <div class="f"><label for="pl_proiz">Proizvođač</label><input type="text" id="pl_proiz" value="${esc(p ? p.proiz : "")}"></div>
@@ -264,7 +264,7 @@ function planForm(id){
       <div class="f full"><label for="pl_url">Poveznica na proizvod</label><input type="text" id="pl_url" value="${esc(p ? p.url : "")}" placeholder="https://"></div>
       <div class="f full"><label for="pl_nap">Zašto treba</label><input type="text" id="pl_nap" value="${esc(p ? p.nap : "")}" placeholder="npr. za speleo tečaj, stare lampe ne drže punjenje"></div>
     </div>
-    <div class="acts"><button class="btn" onclick="spremiPlan(${p ? Number(p.id) : "null"})">${p && p.status === "CEKA" ? "Spremi" : "Pošalji pročelniku"}</button>
+    <div class="acts"><button class="btn" onclick="spremiPlan(${p ? Number(p.id) : "null"})">${p && p.status === "CEKA" ? "Spremi" : "Pošalji adminu"}</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
 }
 function spremiPlan(id){
@@ -277,7 +277,7 @@ function spremiPlan(id){
     cijena: cij === "" ? null : Math.max(0, Number(String(cij).replace(",", ".")) || 0), poveznica: url, napomena: val("pl_nap")};
   if(p && p.status === "ODBIJENO") polja.status = "CEKA";
   return radnja(() => p ? izmijeni("nabava_plan", "id", id, polja) : upisi("nabava_plan", [polja]),
-    p && p.status === "CEKA" ? "Zahtjev je spremljen." : "Zahtjev je poslan pročelniku.");
+    p && p.status === "CEKA" ? "Zahtjev je spremljen." : "Zahtjev je poslan adminu.");
 }
 
 function vNabava(){

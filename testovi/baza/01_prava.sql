@@ -49,7 +49,7 @@ select t.ok(t.broj('select * from public.nabava_plan') >= 0 and t.broj($q$ selec
   'oružar vidi nabavu i sve postavke');
 reset role;
 
--- uvijek mora ostati aktivan oružar ili pročelnik (pročelnik smije mijenjati sve, pa se pravilo provjerava s njim)
+-- uvijek mora ostati aktivan oružar ili admin (admin smije mijenjati sve, pa se pravilo provjerava s njim)
 select t.kao('procelnik@test.hr');
 select t.greska($$ update public.clanovi set aktivan = false where uloga in ('oruzar','procelnik') $$,
   'barem jedan aktivan oružar', 'ne mogu se isključiti svi oružari');
@@ -64,7 +64,7 @@ reset role;
 select t.ok((select mora_promijeniti_lozinku from public.clanovi where email = 'clan@test.hr'), 'član ne mijenja oznaku izravno u bazi');
 select set_config('request.jwt.claims', '{}', true);
 update public.clanovi set mora_promijeniti_lozinku = true where email = 'oruzar@test.hr';
--- Ni oružar ni pročelnik ne brišu oznaku izravno, ni svoju ni tuđu; to radi samo servisna funkcija nakon promjene lozinke.
+-- Ni oružar ni admin ne brišu oznaku izravno, ni svoju ni tuđu; to radi samo servisna funkcija nakon promjene lozinke.
 select t.kao('oruzar@test.hr');
 select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = false where email = 'oruzar@test.hr' $$,
   'tek kad član postavi svoju lozinku', 'oružar ne briše svoju oznaku početne lozinke');
@@ -72,7 +72,7 @@ reset role;
 select set_config('request.jwt.claims', '{}', true);
 select t.kao('procelnik@test.hr');
 select t.greska($$ update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr' $$,
-  'tek kad član postavi svoju lozinku', 'ni pročelnik ne briše tuđu oznaku izravno');
+  'tek kad član postavi svoju lozinku', 'ni admin ne briše tuđu oznaku izravno');
 reset role;
 select set_config('request.jwt.claims', '{}', true);
 select public.lozinka_promijenjena((select id from public.clanovi where email = 'oruzar@test.hr'));

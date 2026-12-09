@@ -5,7 +5,7 @@ import { prijavi, otvori, pratiGreske } from './pomoc.mjs';
 const list = (page) => page.locator('#sheet');
 const kpi = (page, naziv) => page.locator('.kpi').filter({ has: page.locator('.lab', { hasText: new RegExp('^' + naziv + '$') }) }).locator('.val');
 
-test('pročelnik upisuje dežurstvo, označi ga plaćenim i izveze popis', async ({ page }) => {
+test('admin upisuje dežurstvo, označi ga plaćenim i izveze popis', async ({ page }) => {
   const greske = pratiGreske(page);
   await prijavi(page, 'procelnik@test.hr');
   await otvori(page, 'Dežurstva');

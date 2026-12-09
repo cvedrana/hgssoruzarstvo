@@ -14,7 +14,7 @@ select t.greska($$ select public.spremi_pretplatu('https://zlo.example.com/push'
   'nepoznat servis', 'prima se samo poznat push servis');
 reset role;
 select t.ok((select count(*) from public.obavijesti_red where naslov = 'Nova zadužnica') = 2,
-  'nova zadužnica: po jedna obavijest oružaru i pročelniku, ne po komadu');
+  'nova zadužnica: po jedna obavijest oružaru i adminu, ne po komadu');
 select t.ok((select tekst from public.obavijesti_red where naslov = 'Nova zadužnica' limit 1) like 'Ana Članica traži 2 komada za Vježba%',
   'tekst obavijesti ima ime, broj komada i aktivnost');
 select t.ok((select count(*) from net.pozivi where url = 'https://primjer.test/obavijesti') >= 1, 'baza poziva funkciju za slanje');
