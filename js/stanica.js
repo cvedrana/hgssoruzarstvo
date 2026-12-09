@@ -100,8 +100,16 @@ async function zavrsiNaStanici(poruka){
   render();
   if(poruka) toast(poruka, "ok", 4000);
 }
-// član koji ode od tableta ne ostaje prijavljen
-["pointerdown", "keydown", "wheel", "touchstart"].forEach(d => document.addEventListener(d, () => { NA_STANICI.zadnje = Date.now(); }, {passive: true, capture: true}));
+// član koji ode od tableta ne ostaje prijavljen. Tablet koji je spavao (mjerači su stajali) budi se dodirom: ako je rok
+// mirovanja već prošao, taj dodir završava rad prethodnog člana, a ne produžuje ga.
+["pointerdown", "keydown", "wheel", "touchstart"].forEach(d => document.addEventListener(d, () => {
+  if(naStanici() && !RADNJA_TECE && Date.now() - NA_STANICI.zadnje > STANICA_MIR){ zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen."); return; }
+  NA_STANICI.zadnje = Date.now();
+}, {passive: true, capture: true}));
+/* Fotografija se snima u aplikaciji za kameru, pa je stranica za to vrijeme skrivena i nitko je ne dodiruje: član na
+   tabletu dobiva vremena za snimanje (do 5 minuta), a ne biva odjavljen usred zadužnice. */
+const STANICA_FOTO = (window.CEKANJE && window.CEKANJE.stanicaFoto) || 4 * 60000;
+function stanicaSnima(){ if(naStanici()) NA_STANICI.zadnje = Math.max(NA_STANICI.zadnje, Date.now() + STANICA_FOTO); }
 setInterval(() => {
   if(!naStanici() || RADNJA_TECE) return;
   if(Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");

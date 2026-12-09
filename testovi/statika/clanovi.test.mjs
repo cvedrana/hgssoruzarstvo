@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { obradi } from '../../supabase/functions/clanovi/clanovi.js';
 
-function okolina({ korisnik = { status: 200, tijelo: { id: 'u1' } }, oznaka = true, brisanje = [204] } = {}) {
+function okolina({ korisnik = { status: 200, tijelo: { id: 'u1' } }, oznaka = true, brisanje = [204], tablet = false } = {}) {
   const pozivi = [];
   const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
   const fetch = async (url, opc) => {
     const put = new URL(url).pathname;
     pozivi.push(put);
     if (put === '/rest/v1/rpc/moj_profil') return odg(200, [{ id: 'c1', user_id: 'u1', uloga: 'clan', mora_promijeniti_lozinku: oznaka }]);
+    if (put === '/rest/v1/rpc/tablet_sesija') return odg(200, tablet);
     if (put === '/auth/v1/user') return odg(korisnik.status, korisnik.tijelo);
     if (put === '/rest/v1/rpc/lozinka_promijenjena') { const st = brisanje.shift() ?? 204; return odg(st, st === 200 ? true : null); }
     if (put.startsWith('/auth/v1/admin/')) throw new Error('vlastita lozinka ne smije ići kroz Admin API');
@@ -24,7 +25,7 @@ const zahtjev = (lozinka = 'moja-nova-lozinka-1') => ({ metoda: 'POST', zaglavlj
 test('vlastita lozinka ide članovom prijavom, a nakon nje se uvijek brišu oznaka i PIN za tablet', async () => {
   let o = okolina();
   await obradi(zahtjev(), o.env);
-  assert.deepEqual(o.pozivi, ['/rest/v1/rpc/moj_profil', '/auth/v1/user', '/rest/v1/rpc/lozinka_promijenjena']);
+  assert.deepEqual(o.pozivi, ['/rest/v1/rpc/moj_profil', '/rest/v1/rpc/tablet_sesija', '/auth/v1/user', '/rest/v1/rpc/lozinka_promijenjena']);
   // i kad oznake nema: PIN je mogao postaviti netko tko je znao prijašnju lozinku (pregled PR-a #63)
   o = okolina({ oznaka: false, brisanje: [200] });
   assert.deepEqual(await obradi(zahtjev(), o.env), { id: 'c1', pin_obrisan: true });
@@ -122,7 +123,7 @@ test('oružar ne postavlja lozinku članu koji vodi blagajnu, a admin smije', as
 
 // Tablet u stanici (korak 30): PIN provjerava baza s prijavom tableta, a prijavu člana izdaje Admin API.
 const ZETON_TABLETA = 'zaglavlje.' + Buffer.from(JSON.stringify({ sub: 'u-ana', session_id: 'sesija-1' })).toString('base64url') + '.potpis';
-function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr', user_id: 'u-ana' }, { racun = 'u-ana', vrsta = 'magiclink', zapis = 204 } = {}) {
+function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr', user_id: 'u-ana' }, { racun = 'u-ana', vrsta = 'magiclink', zapis = 204, verify = null } = {}) {
   const pozivi = [];
   const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
   const fetch = async (url, opc) => {
@@ -130,7 +131,7 @@ function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr', user_id: '
     pozivi.push({ put, prijava: (opc.headers || {}).Authorization || '', tijelo: opc.body ? JSON.parse(opc.body) : null });
     if (put === '/rest/v1/rpc/provjeri_pin') return odg(200, [ishod]);
     if (put === '/auth/v1/admin/generate_link') return odg(200, { id: racun, hashed_token: 'jednokratno', verification_type: vrsta, email: 'clan@test.hr' });
-    if (put === '/auth/v1/verify') return odg(200, { access_token: ZETON_TABLETA, refresh_token: 'clanov-osvjezi', expires_in: 3600, expires_at: 1, user: { id: 'u-ana' } });
+    if (put === '/auth/v1/verify') return odg(200, verify || { access_token: ZETON_TABLETA, refresh_token: 'clanov-osvjezi', expires_in: 3600, expires_at: 1, user: { id: 'u-ana' } });
     if (put === '/rest/v1/rpc/zapisi_tablet_sesiju') return odg(zapis, null);
     if (put === '/auth/v1/logout') return odg(204, null);
     return odg(404, { message: 'nema ' + put });
@@ -184,4 +185,30 @@ test('tablet u stanici: prijava koja se ne zapiše odmah se odjavljuje (pregled 
   const odjava = o.pozivi.find((p) => p.put === '/auth/v1/logout');
   assert.ok(odjava, 'nezapisana prijava se odjavljuje, inače bi ostala dok ne istekne');
   assert.equal(odjava.prijava, 'Bearer ' + ZETON_TABLETA, 'odjavljuje se baš nova prijava člana');
+});
+
+// Pregled PR-a #65
+test('s prijave koju je izdao tablet lozinka se ne mijenja', async () => {
+  const o = okolina({ tablet: true });
+  await assert.rejects(obradi(zahtjev(), o.env), (e) => /svom mobitelu/.test(e.message) && e.status === 403);
+  assert.ok(!o.pozivi.includes('/auth/v1/user'), 'lozinka se nije ni pokušala promijeniti');
+});
+
+test('ako je brisanje PIN-a trebalo ponoviti, član svejedno dobije poruku o PIN-u', async () => {
+  const o = okolina({ brisanje: [500, 204] }); o.env.pauza = 0;
+  assert.deepEqual(await obradi(zahtjev(), o.env), { id: 'c1', pin_obrisan: true });
+});
+
+test('tablet u stanici: prijava za tuđi račun ili bez oznake sesije odmah se odjavljuje', async () => {
+  const bezSesije = 'zaglavlje.' + Buffer.from(JSON.stringify({ sub: 'u-ana' })).toString('base64url') + '.potpis';
+  for (const [verify, opis] of [
+    [{ access_token: ZETON_TABLETA, refresh_token: 'r', user: { id: 'netko-drugi' } }, 'tuđi račun'],
+    [{ access_token: bezSesije, refresh_token: 'r', user: { id: 'u-ana' } }, 'bez oznake sesije'],
+  ]) {
+    const o = okolinaStanice(undefined, { verify });
+    await assert.rejects(obradi(naTabletu(), o.env), /nije uspjela/, opis);
+    const odjava = o.pozivi.find((p) => p.put === '/auth/v1/logout');
+    assert.ok(odjava, opis + ': prijava se odjavljuje');
+    assert.equal(odjava.prijava, 'Bearer ' + verify.access_token, opis + ': baš ta prijava');
+  }
 });

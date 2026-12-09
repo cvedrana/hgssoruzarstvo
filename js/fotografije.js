@@ -36,7 +36,7 @@ async function posaljiSlike(z, vrsta, slike){
 }
 const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<span class="slizb-i"><img src="${x.url}" alt="Fotografija ${n + 1}">
     <button type="button" onclick="${makni}(${n})" aria-label="Makni fotografiju">&times;</button></span>`).join("")}
-  ${a.length < 3 ? `<button type="button" class="btn alt sm" onclick="this.nextElementSibling.click()">${a.length ? "Još jedna" : "Dodaj fotografiju"}</button>
+  ${a.length < 3 ? `<button type="button" class="btn alt sm" onclick="stanicaSnima();this.nextElementSibling.click()">${a.length ? "Još jedna" : "Dodaj fotografiju"}</button>
     <input type="file" accept="image/*" onchange="${dodaj}(this)" hidden>` : ""}</div>`;
 function slikeZad(z, clanId){
   const a = (z && SLIKE_Z[z]) || [], c = clanPo(clanId);

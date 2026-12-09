@@ -22,7 +22,12 @@ shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može
 # Prava nakon PRVOG pokretanja: funkcija stvorena iza "revoke execute" ostala bi dostupna svima (anon, public).
 anon_fn=$("${PSQL[@]}" -d "$BAZA" -tAc "select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')")
 if [ -n "$anon_fn" ]; then echo "✗ funkcije koje anonimni mogu pozvati nakon prvog pokretanja: $anon_fn"; exit 1; fi
+# Funkcije koje se pri svakom pokretanju brišu i stvaraju iznova do skupnog "revoke" na kraju imaju zadana prava (i anon).
+funkcije() { "${PSQL[@]}" -d "$BAZA" -tAc "select p.oid || ' ' || p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'" | sort; }
+prije=$(funkcije)
 shema | "${PSQL[@]}" -d "$BAZA" >/dev/null 2>&1 || { echo "✗ shema se ne može pokrenuti drugi put:"; shema | "${PSQL[@]}" -d "$BAZA" 2>&1 | grep -E 'ERROR' | head -5; exit 1; }
+nove=$(comm -13 <(echo "$prije") <(funkcije) | cut -d' ' -f2- | paste -sd, -)
+if [ -n "$nove" ]; then echo "✗ funkcije koje se pri ponovnom pokretanju sheme brišu i stvaraju iznova: $nove"; exit 1; fi
 echo "✓ shema se pokreće i ponovno"
 
 # Nadogradnja: nova shema mora proći preko one s main (s podacima), kao u pravom Supabaseu.
