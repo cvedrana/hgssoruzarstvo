@@ -1,0 +1,136 @@
+"use strict";
+/* Tablet u stanici (korak 30 plana). Na tabletu je prijavljen račun „Stanica“: vidi pregled stanja, a prije izmjene
+   pita „Tko si?“ i traži PIN. Član tada radi sa svojim pravima, kao na svom mobitelu, dok ne dodirne Gotovo ili dok
+   tablet ne miruje 90 sekundi. Njegova prijava je samo u memoriji (SES_KAO u jezgra.js), a podaci se ne spremaju na
+   tablet. Na tabletu ostaju donja traka i okrugli gumb za skeniranje: prikaz je kao na mobitelu. */
+const NA_STANICI = {stanica: null, zadnje: 0};   // stanica: profil tableta dok na njemu radi član
+const STANICA_MIR = (window.CEKANJE && window.CEKANJE.stanica) || 90000;
+const jeStanica = () => !!JA && JA.uloga === "stanica";   // tablet, bez člana
+const naStanici = () => !!NA_STANICI.stanica;              // član radi na tabletu
+let TS = {id: "", ime: "", pin: "", greska: ""}, TS_TECE = false;
+
+/* Na tabletu prikaz kao na mobitelu, i kad je zaslon širi. */
+function prikazStanice(){
+  const da = jeStanica() || naStanici();
+  document.body.classList.toggle("stanica", da);
+  const m = document.querySelector('meta[name="viewport"]');
+  if(!m) return;
+  if(!m.dataset.izvorno) m.dataset.izvorno = m.content;
+  const zeli = da ? "width=720, viewport-fit=cover" : m.dataset.izvorno;
+  if(m.content !== zeli) m.content = zeli;
+}
+
+async function tkoSi(uvod){
+  if(!jeStanica()) return;
+  let popis = [];
+  try{ popis = await rpc("stanica_clanovi") || []; }catch(e){ greska(e); return; }
+  list(`${glava("Tablet u stanici", "Tko si?")}
+    <div class="sheet-b">
+      ${uvod ? `<p>${esc(uvod)}</p>` : ""}
+      <div class="ts-lista">${popis.map(c => `<button class="ts-clan" ${c.ima_pin ? "" : "disabled"} onclick="tsPin(${js(c.id)}, ${js(c.ime)})">
+        <span>${esc(c.ime)}</span>${c.ima_pin ? "" : `<small>nema PIN</small>`}</button>`).join("")}</div>
+      ${popis.length ? "" : `<p class="hint">Na popisu još nema članova s računom za prijavu.</p>`}
+      <p class="hint">PIN se postavlja na svom mobitelu: Više, PIN za tablet u stanici.</p>
+      <div class="acts"><button class="btn alt" onclick="closeSheet()">Odustani</button></div>
+    </div>`);
+}
+function tsPin(id, ime){ TS = {id, ime, pin: "", greska: ""}; tsCrtaj(); }
+function tsCrtaj(){
+  const tipke = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
+  list(`${glava("Tko si?", TS.ime)}
+    <div class="sheet-b">
+      <p>Upiši svoj PIN.</p>
+      <div class="ts-pin" role="status" aria-label="Upisano ${TS.pin.length} od 4 znamenke">${[0, 1, 2, 3].map(i => `<span class="${i < TS.pin.length ? "on" : ""}"></span>`).join("")}</div>
+      ${TS.greska ? `<div class="polje-gr ts-gr" role="alert">${esc(TS.greska)}</div>` : ""}
+      <div class="ts-tipke" id="ts_tipke">${tipke.map(k => k === "" ? "<span></span>"
+        : `<button type="button" class="ts-tipka" onclick="tsTipka(${js(k)})"${k === "⌫" ? ' aria-label="Obriši znamenku"' : ""}>${k}</button>`).join("")}</div>
+      <div class="acts"><button class="btn alt" onclick="tkoSi()">Natrag na popis</button></div>
+    </div>`);
+}
+async function tsTipka(k){
+  if(TS_TECE) return;
+  if(k === "⌫"){ TS.pin = TS.pin.slice(0, -1); TS.greska = ""; tsCrtaj(); return; }
+  if(TS.pin.length >= 4) return;
+  TS.pin += k; TS.greska = ""; tsCrtaj();
+  if(TS.pin.length < 4) return;
+  TS_TECE = true;
+  try{ await pocniNaStanici(await funkcija("clanovi", {akcija: "kao_clan", clan: TS.id, pin: TS.pin})); }
+  catch(e){ TS.pin = ""; TS.greska = e && e.message ? e.message : "PIN nije provjeren."; if(el("ts_tipke")) tsCrtaj(); }
+  finally{ TS_TECE = false; }
+}
+// PIN i s tipkovnicom tableta
+document.addEventListener("keydown", e => {
+  if(!el("ts_tipke") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(/^[0-9]$/.test(e.key)){ e.preventDefault(); tsTipka(e.key); }
+  else if(e.key === "Backspace"){ e.preventDefault(); tsTipka("⌫"); }
+});
+
+/* Član počinje raditi na tabletu: njegova prijava, njegov profil i njegovi podaci (samo u memoriji). */
+async function pocniNaStanici(s){
+  const stanica = JA;
+  SES_KAO = izOdgovora(s);
+  let profil;
+  try{ profil = await rpc("moj_profil"); }catch(e){ SES_KAO = null; throw e; }
+  if(!profil || !profil[0] || profil[0].uloga === "stanica"){ SES_KAO = null; throw new Error("Član nije pronađen."); }
+  NA_STANICI.stanica = stanica; NA_STANICI.zadnje = Date.now();
+  JA = profil[0]; TAB = "ploca"; KAO_CLAN = false;
+  kosZaKorisnika(); zaboraviUcitavanja(); closeSheet();
+  try{ await ucitaj(); }catch(e){ greska(e); }
+  render();
+  toast(JA.ime + " radi na tabletu. Kad završiš, dodirni Gotovo.", "ok", 5000);
+}
+/* Kraj rada člana: njegova prijava na tabletu se odjavljuje, a tablet se vraća na pregled stanja. */
+async function zavrsiNaStanici(poruka){
+  if(!naStanici()) return;
+  const kao = SES_KAO; SES_KAO = null;
+  if(kao) authPoziv("logout?scope=local", {}, kao.access_token).catch(() => {});
+  JA = NA_STANICI.stanica; NA_STANICI.stanica = null;
+  TAB = "ploca"; KAO_CLAN = false; closeSheet(); ocistiOdabir();
+  kosZaKorisnika(); zaboraviUcitavanja();
+  try{ await ucitaj(); }catch(e){}
+  render();
+  if(poruka) toast(poruka, "ok", 4000);
+}
+// član koji ode od tableta ne ostaje prijavljen
+["pointerdown", "keydown", "wheel", "touchstart"].forEach(d => document.addEventListener(d, () => { NA_STANICI.zadnje = Date.now(); }, {passive: true, capture: true}));
+setInterval(() => {
+  if(naStanici() && !RADNJA_TECE && Date.now() - NA_STANICI.zadnje > STANICA_MIR) zavrsiNaStanici("Tablet je mirovao, pa je rad člana završen.");
+}, 1000);
+
+/* Početna tableta: tko si, spremnost i što je vani. */
+function vPlocaStanica(){
+  const vani = Object.entries(S.vani).map(([id, v]) => Object.assign({id, i: byId(id)}, v)).filter(x => x.i)
+    .sort((a, b) => (a.trajno - b.trajno) || String(a.rok || "9").localeCompare(String(b.rok || "9")));
+  const kasni = x => !x.trajno && x.rok && x.rok < iso(0);
+  return `<div class="hero"><div class="hm"><div class="k">Tablet u stanici</div><h2>${esc(danasTekst())}</h2>
+      <p>Za zaduženje, povrat, pregled ili prijavu oštećenja odaberi sebe i upiši svoj PIN.</p></div>
+      <div class="ha"><button class="btn" onclick="tkoSi()">Tko si?</button></div></div>
+    ${heroSpremnost()}
+    <div class="card"><h2>Vani</h2>
+      ${vani.length ? `<div class="vani">${vani.map(x => `<button class="vani-r${kasni(x) ? " kasni" : ""}" onclick="openItem(${js(x.id)})">
+        <span class="tname">${esc(x.i.naziv)}</span><span class="tsub">${esc(x.clan)}${x.trajno ? " · trajno" : x.rok ? (kasni(x) ? " · kasni, rok " : " · rok ") + fmt(x.rok) : ""}</span></button>`).join("")}</div>`
+        : `<p class="hint">Sva oprema je u stanici.</p>`}</div>`;
+}
+
+/* PIN za tablet: član ga postavlja na svom računu. */
+async function pinForm(){
+  let ima = false; try{ ima = await rpc("ima_pin"); }catch(e){}
+  list(`${glava("", "PIN za tablet u stanici")}
+    <form class="sheet-b" onsubmit="event.preventDefault();spremiPin()">
+      <p>Na tabletu u stanici odabereš sebe i upišeš ovaj PIN. Tablet tada radi s tvojim pravima, dok ne dodirneš Gotovo.</p>
+      <div class="frm">
+        <div class="f"><label for="pin1">PIN (4 znamenke)</label><input type="password" id="pin1" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+        <div class="f"><label for="pin2">Ponovi PIN</label><input type="password" id="pin2" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+      </div>
+      <div class="acts"><button class="btn" type="submit">${ima ? "Promijeni PIN" : "Spremi PIN"}</button>
+        ${ima ? `<button class="btn alt" type="button" onclick="makniPin()">Makni PIN</button>` : ""}
+        <button class="btn alt" type="button" onclick="closeSheet()">Odustani</button></div>
+    </form>`);
+}
+function spremiPin(){
+  const a = val("pin1"), b = val("pin2");
+  if(!/^[0-9]{4}$/.test(a)){ greskaPolja("pin1", "PIN ima točno 4 znamenke."); return; }
+  if(a !== b){ greskaPolja("pin2", "PIN-ovi nisu jednaki."); return; }
+  return radnja(() => rpc("postavi_pin", {p_pin: a}), "PIN je spremljen. Na tabletu u stanici odaberi sebe i upiši ga.");
+}
+function makniPin(){ return radnja(() => rpc("makni_pin"), "PIN je maknut. Na tabletu više ne možeš raditi dok ga ne postaviš."); }

@@ -9,7 +9,7 @@ const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
 const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod",
   "OŠTEĆENO": "Nije u redu", "PRIJAVLJEN DOGAĐAJ": "Prijavljeno oštećenje"};   // zadnja dva samo kod povrata
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
-const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član"};
+const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član", stanica: "tablet u stanici"};
 let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
 /* Glagol u prošlom vremenu prema spolu člana: uzeo ili uzela. Dok spol nije upisan, piše uzeo/la. */
 const clanPo = id => CL.find(c => c.id === id) || (JA && JA.id === id ? JA : null);
@@ -59,6 +59,7 @@ const PODACI_K = "oruzarna_podaci_v1";
 let BEZ_VEZE = 0;   // vrijeme prikazanih podataka kad nema veze; 0 kad su podaci svježi
 function spremiPodatke(d){
   if(!SES) return;   // odjava ili prijava drugog člana u drugoj kartici: ova se kartica upravo učitava ispočetka
+  if(SES_KAO) return;   // podaci člana koji radi na tabletu u stanici ne ostaju na tabletu
   try{ localStorage.setItem(PODACI_K, JSON.stringify({ja: JA, kad: Date.now(), d})); }catch(e){}
 }
 function procitajPodatke(korisnik){
@@ -193,6 +194,8 @@ function greska(e){
 let RADNJA_TECE = false;
 const BEZ_PONISTI = {};   // posao to vrati kad se radnja ipak ne može poništiti
 async function radnja(posao, poruka, ostaviList, ponisti){
+  // tablet u stanici ništa ne mijenja sam: prije izmjene član odabere sebe i upiše PIN
+  if(jeStanica()){ tkoSi("Prije izmjene odaberi sebe i upiši svoj PIN."); return false; }
   if(RADNJA_TECE){ toast("Pričekaj, prethodna radnja još traje.", "warn", 1800); return false; }
   RADNJA_TECE = true;
   const d = window.event && window.event.target, gumb = d && d.closest ? d.closest("button") : null;

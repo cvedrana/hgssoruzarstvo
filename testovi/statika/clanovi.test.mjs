@@ -118,3 +118,46 @@ test('oružar ne postavlja lozinku članu koji vodi blagajnu, a pročelnik smije
   const p = okolinaBlagajnika({ id: 'c2', user_id: 'u2', uloga: 'procelnik' });
   assert.deepEqual(await obradi(blagajnik, p.env), { id: 'c7' });
 });
+
+// Tablet u stanici (korak 30): PIN provjerava baza s prijavom tableta, a prijavu člana izdaje Admin API.
+function okolinaStanice(ishod = { ishod: 'ok', email: 'clan@test.hr' }) {
+  const pozivi = [];
+  const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
+  const fetch = async (url, opc) => {
+    const put = new URL(url).pathname;
+    pozivi.push({ put, prijava: (opc.headers || {}).Authorization || '', tijelo: opc.body ? JSON.parse(opc.body) : null });
+    if (put === '/rest/v1/rpc/provjeri_pin') return odg(200, [ishod]);
+    if (put === '/auth/v1/admin/generate_link') return odg(200, { hashed_token: 'jednokratno', verification_type: 'magiclink', email: 'clan@test.hr' });
+    if (put === '/auth/v1/verify') return odg(200, { access_token: 'clanov-zeton', refresh_token: 'clanov-osvjezi', expires_in: 3600, expires_at: 1 });
+    return odg(404, { message: 'nema ' + put });
+  };
+  return { pozivi, env: { BAZA: 'http://supabase.test', KLJUC: 'servisni-kljuc', fetch } };
+}
+const naTabletu = (pin = '2468', clan = '10000000-0000-4000-8000-000000000003') => ({ metoda: 'POST',
+  zaglavlja: new Headers({ authorization: 'Bearer zeton-tableta', apikey: 'javni' }), tijelo: { akcija: 'kao_clan', clan, pin } });
+
+test('tablet u stanici: PIN s prijavom tableta, a prijava člana jednokratnom poveznicom', async () => {
+  const o = okolinaStanice();
+  const s = await obradi(naTabletu(), o.env);
+  assert.equal(s.access_token, 'clanov-zeton');
+  assert.equal(s.refresh_token, 'clanov-osvjezi');
+  assert.deepEqual(o.pozivi.map((p) => p.put), ['/rest/v1/rpc/provjeri_pin', '/auth/v1/admin/generate_link', '/auth/v1/verify']);
+  assert.equal(o.pozivi[0].prijava, 'Bearer zeton-tableta', 'PIN provjerava baza s prijavom tableta (samo račun „Stanica“)');
+  assert.equal(o.pozivi[1].prijava, 'Bearer servisni-kljuc', 'poveznicu izdaje Admin API');
+  assert.deepEqual(o.pozivi[1].tijelo, { type: 'magiclink', email: 'clan@test.hr' });
+  assert.deepEqual(o.pozivi[2].tijelo, { type: 'magiclink', token_hash: 'jednokratno' });
+});
+
+test('tablet u stanici: pogrešan, zaključan ili nepostojeći PIN ne izdaje prijavu', async () => {
+  for (const [ishod, poruka, status] of [
+    [{ ishod: 'pogresan', email: null }, /Pogrešan PIN/, 400],
+    [{ ishod: 'zakljucan', email: null }, /zaključan 15 minuta/, 429],
+    [{ ishod: 'nema_pina', email: null }, /Još nemaš PIN/, 400],
+  ]) {
+    const o = okolinaStanice(ishod);
+    await assert.rejects(obradi(naTabletu(), o.env), (e) => poruka.test(e.message) && e.status === status);
+    assert.ok(!o.pozivi.some((p) => p.put.startsWith('/auth/v1/')), 'bez ispravnog PIN-a nema prijave člana');
+  }
+  await assert.rejects(obradi(naTabletu('12a4'), okolinaStanice().env), /4 znamenke/);
+  await assert.rejects(obradi(naTabletu('2468', 'nije-oznaka'), okolinaStanice().env), /Odaberi sebe/);
+});

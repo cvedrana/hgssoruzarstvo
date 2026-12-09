@@ -254,6 +254,13 @@
   - Obrazac člana oružaru ne nudi ono što smije samo pročelnik: e-poštu, pristup i ulogu pročelnika, e-poštu i pristup blagajnika te e-poštu i ulogu drugog oružara.
   - Brisanje probnih podataka više ne pada kad je probni član dobio predujam. Takav član ostaje, isključen.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Tablet u stanici:
+  - Račun s ulogom „Tablet u stanici“ (Članovi, Dodaj člana) prijavljuje se na tabletu. Vidi pregled stanja: spremnost Zone 0 i što je vani, kod koga i do kada. Sam ništa ne mijenja.
+  - Prije izmjene tablet pita „Tko si?“: član odabere sebe i upiše svoj PIN. Tablet tada radi s njegovim pravima, kao njegov mobitel, a u dnevniku je on. Gotovo, odjava ili 90 sekundi mirovanja vraćaju tablet.
+  - PIN ima 4 znamenke i svaki ga član postavlja sam: Više, PIN za tablet u stanici. Pet pogrešnih pokušaja zaključa ga na 15 minuta.
+  - Na tabletu ostaju donja traka i okrugli gumb za skeniranje, a pregled se osvježava svakih par minuta. Podaci člana ne ostaju na tabletu, a njegove obavijesti ne idu na tablet.
+  - Odjava miče obavijesti s uređaja, pa tko se poslije prijavi na istom uređaju ne dobiva tuđe obavijesti.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
   - Povrat zaprimljen greškom poništava se gumbom „Poništi“ u poruci odmah nakon zaprimanja, ako se komad od tada nije mijenjao. Zaduženje je opet aktivno, a prijava oštećenja iz povrata se briše. Poništava samo onaj tko je zaprimio.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.

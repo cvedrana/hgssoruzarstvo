@@ -56,7 +56,7 @@ function izOdgovora(t){
           expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261227;
+const SHEMA_TREBA = 20261228;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIz(s){
@@ -188,7 +188,23 @@ async function osvjeziJednom(odbijen){
     throw nijePrijavljen();
   }
 }
+/* Tablet u stanici (korak 30): dok član radi na tabletu, zahtjevi idu s njegovom kratkom prijavom. Ona je samo u
+   memoriji (u spremniku ostaje prijava tableta) i odjavljuje se kad član završi (stanica.js). */
+let SES_KAO = null;
+const PRIJAVA_CLANA_ISTEKLA = "Prijava člana na tabletu je istekla. Odaberi se ponovno.";
+async function osvjeziKao(){
+  const stara = SES_KAO;
+  try{
+    const nova = izOdgovora(await authPoziv("token?grant_type=refresh_token", {refresh_token: stara.refresh_token}));
+    if(SES_KAO === stara) SES_KAO = nova;
+  }catch(e){
+    if(!odbijenaPrijava(e)) throw mreznaGreska();
+    if(SES_KAO === stara) zavrsiNaStanici(PRIJAVA_CLANA_ISTEKLA);
+    throw new Error(PRIJAVA_CLANA_ISTEKLA);
+  }
+}
 async function token(){
+  if(SES_KAO){ if(SES_KAO.expires_at - Date.now() / 1000 < 60) await osvjeziKao(); return SES_KAO.access_token; }
   if(!SES) throw nijePrijavljen();
   if(SES.expires_at - Date.now() / 1000 < 60) await osvjeziSes(SES.access_token);
   return SES.access_token;
@@ -214,8 +230,8 @@ async function rest(put, opc, ponovi){
       method: opc.method || "GET",
       headers: Object.assign({"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, opc.headers || {}),
       body: opc.body !== undefined ? JSON.stringify(opc.body) : undefined}, spremanje);
-  if(r.status === 401 && ponovi !== false){ await osvjeziSes(tk); return rest(put, opc, false); }
-  if(r.status === 401) throw nijePrijavljen();
+  if(r.status === 401 && ponovi !== false){ await (SES_KAO ? osvjeziKao() : osvjeziSes(tk)); return rest(put, opc, false); }
+  if(r.status === 401){ if(SES_KAO){ zavrsiNaStanici(PRIJAVA_CLANA_ISTEKLA); throw new Error(PRIJAVA_CLANA_ISTEKLA); } throw nijePrijavljen(); }
   if(PREKID_POSLUZITELJA.includes(r.status)) throw nedostupno(spremanje);
   const t = procitajJson(r, tekst, spremanje);
   if(!r.ok){ const g = new Error(porukaBaze(t, r.status)); g.status = r.status; throw g; }
@@ -229,7 +245,7 @@ async function funkcija(ime, tijelo, ponovi){
   const tk = await token();
   const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/functions/v1/" + ime, {method: "POST",
     headers: {"apikey": KLJUC, "Authorization": "Bearer " + tk, "Content-Type": "application/json"}, body: JSON.stringify(tijelo || {})}, true);
-  if(r.status === 401 && ponovi !== false){ await osvjeziSes(tk); return funkcija(ime, tijelo, false); }
+  if(r.status === 401 && ponovi !== false){ await (SES_KAO ? osvjeziKao() : osvjeziSes(tk)); return funkcija(ime, tijelo, false); }
   const t = procitajJson(r, tekst, true);
   // 502 s porukom naše funkcije (oznaka izvor) nije prekid Supabasea: poruka ide članu kakva jest
   if(PREKID_POSLUZITELJA.includes(r.status) && !(t && t.izvor)) throw nedostupno(true);

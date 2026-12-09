@@ -1123,6 +1123,25 @@ svg.zig{display:block;width:100%;height:auto}
   input[type="checkbox"], input[type="radio"]{width:24px;height:24px}
 }
 
+/* tablet u stanici (korak 30): Tko si?, PIN i traka člana koji radi na tabletu */
+.ts-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:6px 0 12px}
+.ts-clan{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:12px 14px;border:1px solid var(--line-strong);
+  border-radius:5px;background:var(--surface);color:var(--ink);font:600 16px var(--f-body);text-align:left;cursor:pointer}
+.ts-clan:disabled{opacity:.55;cursor:default}
+.ts-clan small{font-weight:400;font-size:12.5px;color:var(--muted)}
+.ts-pin{display:flex;gap:14px;justify-content:center;margin:10px 0 14px}
+.ts-pin span{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}
+.ts-pin span.on{background:var(--ink)}
+.ts-gr{justify-content:center;margin:0 0 12px}
+.ts-tipke{display:grid;grid-template-columns:repeat(3,76px);gap:10px;justify-content:center;margin-bottom:12px}
+.ts-tipka{height:60px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);color:var(--ink);font:600 22px var(--f-body);cursor:pointer}
+.probni.na-stanici{background:var(--accent-soft);color:var(--ink);align-items:center}
+.probni.na-stanici .btn{margin-left:auto}
+.vani{display:flex;flex-direction:column}
+.vani-r{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 2px;border:0;border-bottom:1px solid var(--line2);
+  background:none;color:var(--ink);text-align:left;cursor:pointer;min-height:44px}
+.vani-r.kasni .tsub{color:var(--crit)}
+
 @media print{
   @page{size:A4 portrait;margin:15.1mm 7mm}
   /* Na papiru uvijek svijetle boje: isto kao :root[data-tema="svijetla"] (provjerava testovi/statika/stil.test.mjs). */

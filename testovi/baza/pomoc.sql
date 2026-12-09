@@ -64,6 +64,8 @@ language sql stable security definer set search_path = public, extensions as $$
 $$;
 create or replace function t.korisnik(p_id uuid) returns table(id uuid, email text)
 language sql stable security definer as $$ select u.id, u.email from auth.users u where u.id = p_id $$;
+create or replace function t.korisnik_email(p_email text) returns table(id uuid, email text)
+language sql stable security definer as $$ select u.id, u.email from auth.users u where u.email = lower(p_email) $$;
 create or replace function t.nova_lozinka(p_id uuid, p_lozinka text) returns void
 language sql security definer set search_path = public, extensions as $$
   update auth.users set encrypted_password = extensions.crypt(p_lozinka, extensions.gen_salt('bf', 4)) where id = p_id

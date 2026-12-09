@@ -92,6 +92,28 @@ export async function obradi(zahtjev, okolina) {
     return { id: ja.id };
   }
 
+  // Tablet u stanici (korak 30 plana): član odabere sebe i upiše PIN, a tablet dobije kratku prijavu toga člana.
+  // Tablet tada radi s članovim pravima i u dnevniku je član. PIN provjerava baza, s prijavom tableta (samo račun
+  // „Stanica“; brojač pogrešnih pokušaja). Prijavu člana izdaje Admin API: jednokratna poveznica koja se odmah
+  // iskoristi (bez e-pošte). Tablet tu prijavu drži samo u memoriji i odjavljuje je kad član završi.
+  if ((zahtjev.tijelo || {}).akcija === 'kao_clan') {
+    const { clan, pin } = zahtjev.tijelo;
+    if (typeof clan !== 'string' || !/^[0-9a-f-]{36}$/i.test(clan)) throw new Greska('Odaberi sebe na popisu.');
+    if (typeof pin !== 'string' || !/^[0-9]{4}$/.test(pin)) throw new Greska('PIN ima 4 znamenke.');
+    const p = ((await poziv('/rest/v1/rpc/provjeri_pin', { method: 'POST', body: JSON.stringify({ p_clan: clan, p_pin: pin }) }, kaoPozivatelj)) || [])[0];
+    if (p && p.ishod === 'zakljucan') throw new Greska('Previše pogrešnih pokušaja. PIN je zaključan 15 minuta.', 429);
+    if (p && p.ishod === 'nema_pina') throw new Greska('Još nemaš PIN. Postavi ga na svom mobitelu: Više, PIN za tablet u stanici.');
+    if (!p || p.ishod !== 'ok' || !p.email) throw new Greska('Pogrešan PIN.');
+    const veza = await poziv('/auth/v1/admin/generate_link', { method: 'POST', body: JSON.stringify({ type: 'magiclink', email: p.email }) }, kaoServis);
+    const svojstva = (veza && veza.properties) || veza || {};
+    if (!svojstva.hashed_token) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    const s = await poziv('/auth/v1/verify', { method: 'POST',
+      body: JSON.stringify({ type: svojstva.verification_type || 'magiclink', token_hash: svojstva.hashed_token }) },
+      { apikey: javni, 'Content-Type': 'application/json' });
+    if (!s || !s.access_token || !s.refresh_token) throw new Greska('Prijava na tabletu nije uspjela. Pokušaj ponovno.', 502);
+    return { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at };
+  }
+
   // 1. Smije li pozivatelj ovo? Pita se baza, s njegovim ovlastima.
   const oruzar = await poziv('/rest/v1/rpc/je_oruzar', { method: 'POST', body: '{}' }, kaoPozivatelj);
   if (oruzar !== true) throw new Greska('Ovo smije samo oružar.', 403);
