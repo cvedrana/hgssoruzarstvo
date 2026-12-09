@@ -32,7 +32,8 @@ function mrezaIliSpremnik(r){
     const posalji = x => { if(x && !poslano){ poslano = true; gotovo(x); } };
     // istekao rok: spremljena stranica, ako je ima (inače se dalje čeka mreža)
     const sat = setTimeout(() => caches.match("./").then(posalji), ROK_MREZE);
-    fetch(r).then(odg => { clearTimeout(sat); posalji(odg); })
+    // greška poslužitelja (npr. 503) nije svježa stranica: tada spremljena, ako je ima
+    fetch(r).then(odg => { clearTimeout(sat); if(odg.status >= 500) caches.match("./").then(x => posalji(x || odg)); else posalji(odg); })
       .catch(() => { clearTimeout(sat); caches.match("./").then(x => posalji(x || Response.error())); });
   });
 }
