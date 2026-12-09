@@ -224,6 +224,13 @@ create index if not exists dogadaji_oprema on public.dogadaji(oprema_id);
 alter table public.dogadaji add column if not exists vrsta text not null default 'DOGADAJ';
 alter table public.dogadaji drop constraint if exists dogadaji_vrsta_check;
 alter table public.dogadaji add constraint dogadaji_vrsta_check check (vrsta in ('DOGADAJ','SERVIS'));
+-- Prijava oštećenja (korak 39): tko je prijavio (id, jer se ime mijenja), stanje komada prije prijave i odbacivanje
+-- neosnovane prijave (prijava ostaje u povijesti, s razlogom i tko ju je odbacio).
+alter table public.dogadaji add column if not exists prijavio_id uuid references public.clanovi(id) on delete set null;
+alter table public.dogadaji add column if not exists status_prije text;
+alter table public.dogadaji add column if not exists odbaceno timestamptz;
+alter table public.dogadaji add column if not exists odbacio text not null default '';
+create index if not exists dogadaji_prijavio on public.dogadaji(prijavio_id, upisano) where vrsta = 'DOGADAJ';
 
 create table if not exists public.zaduzenja (
   id            bigint generated always as identity primary key,
@@ -505,7 +512,9 @@ end $$;
 create or replace function public.pregled_od(o public.oprema) returns date
 language sql stable set search_path = public as $$
   select greatest((o.status_od at time zone 'Europe/Zagreb')::date,
-                  (select max(d.datum) from public.dogadaji d where d.oprema_id = o.id and d.upisano >= o.status_od))
+                  -- prijava s datumom iza dana upisa (krivi datum na uređaju, starija verzija) ne pomiče pregled u budućnost
+                  (select max(least(d.datum, (d.upisano at time zone 'Europe/Zagreb')::date)) from public.dogadaji d
+                    where d.oprema_id = o.id and d.upisano >= o.status_od and d.odbaceno is null))
 $$;
 
 -- Sigurnosna oprema u kompletu koja nema ispravan pregled upisan nakon što je komplet izašao iz uporabe zbog prijave
@@ -515,7 +524,7 @@ language sql stable set search_path = public as $$
   select string_agg(d.id, ', ' order by d.id) from public.oprema d
    where d.komplet = o.id and d.psa and d.status <> 'RASHODOVANO'
      and (o.status = 'KARANTENA' or exists (select 1 from public.dogadaji x where x.oprema_id = o.id and x.vrsta = 'DOGADAJ'
-                                             and x.upisano >= coalesce(o.status_od, '-infinity'::timestamptz)))
+                                             and x.odbaceno is null and x.upisano >= coalesce(o.status_od, '-infinity'::timestamptz)))
      and not exists (select 1 from public.pregledi p
                       where p.oprema_id = d.id and p.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM')
                         and p.datum >= coalesce(public.pregled_od(o), '-infinity'::date)
@@ -786,7 +795,8 @@ select o.*, p.datum as zadnji_pregled, p.pregledao,
        public.psa_razlog(o) as psa_razlog, public.zapreka(o) as zapreka,
        case when o.status in ('KARANTENA', 'NA PREGLEDU') then public.pregled_od(o) end as pregled_od,
        case when o.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU') then public.nepregledani_sadrzaj(o) end as nepregledano,
-       d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko
+       d.datum as prijava_datum, d.opis as prijava_opis, d.prijavio as prijava_tko, d.id as prijava_id,
+       d.prijavio_id as prijava_clan, d.upisano as prijava_upisano
 from public.oprema o
 left join lateral (
   select datum, pregledao from public.pregledi
@@ -794,8 +804,8 @@ left join lateral (
   order by datum desc, id desc limit 1
 ) p on true
 left join lateral (
-  select datum, opis, prijavio from public.dogadaji
-  where oprema_id = o.id and vrsta = 'DOGADAJ' and o.status = 'KARANTENA'
+  select id, datum, opis, prijavio, prijavio_id, upisano from public.dogadaji
+  where oprema_id = o.id and vrsta = 'DOGADAJ' and o.status = 'KARANTENA' and odbaceno is null
     and upisano >= coalesce(o.status_od, '-infinity'::timestamptz)
   order by upisano desc, id desc limit 1
 ) d on true;
@@ -1039,14 +1049,25 @@ end $$;
 -- kao da ga je vratio onaj tko je prijavio). Ako je prijavio netko drugi, član koji ga ima dobiva obavijest da ga vrati.
 create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p_opis text)
 returns void language plpgsql security definer set search_path = public as $$
-declare o public.oprema; z public.zaduzenja;
+declare o public.oprema; z public.zaduzenja; v_datum date := coalesce(p_datum, public.danas());
 begin
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
+  -- datum (korak 39): prijava iz budućnosti (krivi datum na mobitelu) zaključala bi sigurnosnu opremu zauvijek
+  if v_datum > public.danas() then raise exception 'Datum prijave ne može biti u budućnosti. Provjeri datum na uređaju.'; end if;
+  if v_datum < public.danas() - 30 then raise exception 'Prijava može biti najviše 30 dana unatrag. Za stariji događaj javi se oružaru.'; end if;
+  -- član (ne oružar) prijavljuje najviše 5 puta na sat: jedan račun ili PIN ne stavlja svu opremu u karantenu
+  if not public.je_oruzar() then
+    perform pg_advisory_xact_lock(hashtext('oruzarna.prijava:' || public.ja()));
+    if (select count(*) from public.dogadaji where prijavio_id = public.ja() and vrsta = 'DOGADAJ'
+          and upisano > now() - interval '1 hour') >= 5 then
+      raise exception 'Previše prijava u kratkom vremenu. Javi se oružaru.';
+    end if;
+  end if;
   select * into o from public.oprema where id = p_oprema for no key update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
   if coalesce(trim(p_opis), '') = '' then raise exception 'Opiši što se dogodilo.'; end if;
-  insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio)
-  values (o.id, coalesce(p_datum, public.danas()), trim(p_opis), 'Karantena do pregleda.', public.moje_ime());
+  insert into public.dogadaji(oprema_id, datum, opis, odluka, prijavio, prijavio_id, status_prije)
+  values (o.id, v_datum, trim(p_opis), 'Karantena do pregleda.', public.moje_ime(), public.ja(), o.status);
   if o.status <> 'RASHODOVANO' then
     perform set_config('oruzarna.rpc', '1', true);
     update public.oprema set status = 'KARANTENA' where id = o.id;
@@ -1061,6 +1082,58 @@ begin
            razlog = 'Oprema je u karanteni.'
      where oprema_id = o.id and status = 'ZAHTJEV';
   end if;
+end $$;
+
+-- Oružar odbacuje neosnovanu prijavu (korak 39): prijava ostaje u povijesti s razlogom i imenom, a komad koji je u
+-- karanteni samo zbog nje vraća se u stanje prije prijave (zadužen ako je još kod člana). Vraća novo stanje komada.
+-- Odbaciti se može samo prijava koja drži komad u karanteni (upisana otkad je komad u karanteni).
+create or replace function public.odbaci_prijavu(p_id bigint, p_razlog text)
+returns text language plpgsql security definer set search_path = public as $$
+declare d public.dogadaji; o public.oprema; v_status text;
+begin
+  if not public.je_oruzar() then raise exception 'Prijavu odbacuje samo oružar.'; end if;
+  if coalesce(trim(p_razlog), '') = '' then raise exception 'Napiši zašto se prijava odbacuje.'; end if;
+  select * into d from public.dogadaji where id = p_id and vrsta = 'DOGADAJ';
+  if not found then raise exception 'Prijava ne postoji.'; end if;
+  perform public.zakljucaj_opremu(array[d.oprema_id]);
+  select * into d from public.dogadaji where id = p_id for update;
+  if d.odbaceno is not null then raise exception 'Prijava je već odbačena.'; end if;
+  select * into o from public.oprema where id = d.oprema_id;
+  if o.status <> 'KARANTENA' or d.upisano < o.status_od then
+    raise exception 'Prijava ne postoji ili komad zbog nje više nije u karanteni.';
+  end if;
+  update public.dogadaji set odbaceno = now(), odbacio = coalesce(public.moje_ime(), ''),
+         odluka = 'Odbačeno (' || coalesce(public.moje_ime(), 'oružar') || '): ' || regexp_replace(trim(p_razlog), '[.\s]+$', '') || '.'
+   where id = p_id;
+  if exists (select 1 from public.dogadaji x where x.oprema_id = o.id and x.vrsta = 'DOGADAJ' and x.odbaceno is null
+               and x.upisano >= o.status_od) then
+    return o.status;   -- druga prijava i dalje drži komad u karanteni
+  end if;
+  v_status := case when exists (select 1 from public.zaduzenja z where z.oprema_id = o.id and z.status = 'AKTIVNO') then 'ZADUŽENO'
+                   when d.status_prije in ('NA STANJU', 'U AKCIJI', 'NA PREGLEDU', 'NA SERVISU') then d.status_prije
+                   else 'NA STANJU' end;
+  perform set_config('oruzarna.rpc', '1', true);
+  update public.oprema set status = v_status where id = o.id;
+  return v_status;
+end $$;
+
+-- Sve prijave jednog člana od nekog trenutka odjednom (npr. prijave s tuđeg mobitela). Vraća broj odbačenih.
+create or replace function public.odbaci_prijave_clana(p_clan uuid, p_od timestamptz, p_razlog text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare v_ids bigint[]; v_oprema text[]; v_id bigint;
+begin
+  if not public.je_oruzar() then raise exception 'Prijavu odbacuje samo oružar.'; end if;
+  if coalesce(trim(p_razlog), '') = '' then raise exception 'Napiši zašto se prijave odbacuju.'; end if;
+  select array_agg(d.id order by d.id), array_agg(distinct d.oprema_id) into v_ids, v_oprema
+    from public.dogadaji d join public.oprema o on o.id = d.oprema_id
+   where d.prijavio_id = p_clan and d.vrsta = 'DOGADAJ' and d.odbaceno is null and d.upisano >= p_od
+     and o.status = 'KARANTENA' and d.upisano >= o.status_od;
+  if v_ids is null then return 0; end if;
+  perform public.zakljucaj_opremu(v_oprema);   -- svi komadi odjednom, istim redom kao ostale radnje
+  foreach v_id in array v_ids loop
+    perform public.odbaci_prijavu(v_id, p_razlog);
+  end loop;
+  return array_length(v_ids, 1);
 end $$;
 
 -- Oružar ručno mijenja status (servis, pregled, karantena, rashod, povratak u uporabu).
@@ -2471,7 +2544,8 @@ grant execute on function
   public.upisi_pregled(text, date, text, text, text, date, int), public.upisi_preglede(text[], date, text, text, text),
   public.pregled_od(public.oprema), public.nepregledani_sadrzaj(public.oprema),
   public.pregled_vrijedi_do(date), public.rok_uporabe(public.oprema), public.psa_razlog(public.oprema), public.zapreka(public.oprema, boolean),
-  public.prijavi_dogadaj(text, date, text), public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
+  public.prijavi_dogadaj(text, date, text), public.odbaci_prijavu(bigint, text), public.odbaci_prijave_clana(uuid, timestamptz, text),
+  public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
@@ -2562,10 +2636,19 @@ do $$ begin
   end if;
 end $$;
 
+-- Jednokratno, pri nadogradnji na 20261238: prijava s datumom iza dana upisa (krivi datum na uređaju) dobiva dan upisa.
+-- Takva prijava više ne zaključava opremu (pregled_od), a ovo ispravlja i datum koji se vidi u povijesti komada.
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261238 then
+    update public.dogadaji set datum = (upisano at time zone 'Europe/Zagreb')::date
+     where datum > (upisano at time zone 'Europe/Zagreb')::date;
+  end if;
+end $$;
+
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261237'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261238'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

@@ -44,7 +44,8 @@ function mapirajOpremu(o){
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
-    pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || ""} : null,
+    pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || "",
+      id: o.prijava_id || null, clan: o.prijava_clan || null, upisano: o.prijava_upisano || null} : null,
     // pravila računa baza (pogled oprema_stanje, korak 33): datum sljedećeg pregleda, rok uporabe i razlozi
     // baza starija od aplikacije nema te stupce: razlog je tada nepoznat (null), a ne "nema razloga"
     rokRashoda: o.rok_rashoda || null, sljPregl: o.slj_pregled || null,
