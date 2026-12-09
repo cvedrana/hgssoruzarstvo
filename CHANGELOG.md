@@ -270,7 +270,7 @@
   - „Osvježi podatke“ bez veze kaže da podaci nisu osvježeni. „Poništi“ za „Na servis“ bez veze ne gleda stare podatke.
   - Gumb „Otvori“ u skeneru i nakon promjene načina kaže da radi bez veze.
   - Hitan posao na Početnoj ima tamnozlatnu crtu i u svijetlom izgledu, pa se razlikuje i po svjetlini. Na mobitelu obrub fokusa na izboru izgleda nije odrezan.
-- Naljepnice pokazuju adresu koja ide u QR kod. Dok je aplikacija na `github.io`, uz nju piše da je adresa privremena. POSTAVLJANJE.md ima upute za prelazak na vlastitu domenu.
+- Uloga pročelnik u aplikaciji se zove admin: u izborniku, obrascu člana i porukama aplikacije i baze. Prava se ne mijenjaju, a u bazi uloga i dalje ima vrijednost `procelnik`. Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.
 - Povrat u bazi, nalazi pregleda PR-a #40: stari skupni povrat bez stanja više ne vraća komad kao ispravan. Opis mora biti tekst, a praznine (i NBSP ili nevidljivi razmak) ne vrijede kao opis. Decimalna ili tekstualna oznaka dobiva jasnu poruku, a 12 i 12.0 su isti komad. Stara funkcija `razduzi` je uklonjena.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Za postojeću bazu ponovno pokreni `supabase/schema.sql` i objavi funkciju `clanovi`.

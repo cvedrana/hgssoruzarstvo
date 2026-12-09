@@ -2,8 +2,8 @@
 // Račun za prijavu ide kroz Supabaseov Admin API (ne izravno u tablice auth.*), a red u tablici clanovi
 // upisuje se s ovlastima oružara koji poziva, pa pravila baze i dnevnik vrijede kao i inače.
 // Ako upis člana ne uspije, novootvoreni račun se briše, da ne ostane račun bez člana.
-// Lozinka postojećeg računa mijenja se tek kad je član upisan, i to oružaru ili pročelniku samo kad
-// to radi pročelnik ili taj oružar sam.
+// Lozinka postojećeg računa mijenja se tek kad je član upisan, i to oružaru ili adminu samo kad
+// to radi admin ili taj oružar sam.
 //
 // Obični JavaScript bez Deno ili Node posebnosti: isti kod pokreće Supabase (index.ts) i testovi.
 
@@ -127,12 +127,12 @@ export async function obradi(zahtjev, okolina) {
   if (lozinka && lozinka.length < NAJMANJE) throw new Greska(`Lozinka mora imati najmanje ${NAJMANJE} znakova.`);
   if (new TextEncoder().encode(lozinka).length > NAJVISE_BAJTOVA) throw new Greska('Lozinka je preduga.');
 
-  // 3. Tko poziva i čiji se red mijenja. Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam.
+  // 3. Tko poziva i čiji se red mijenja. Lozinku oružaru ili adminu mijenja samo admin ili on sam.
   const ja = ((await poziv('/rest/v1/rpc/moj_profil', { method: 'POST', body: '{}' }, kaoPozivatelj)) || [])[0] || null;
   const cilj = c.id ? ((await poziv('/rest/v1/clanovi?id=eq.' + encodeURIComponent(c.id) + '&select=id,uloga,blagajna', { method: 'GET' }, kaoPozivatelj)) || [])[0] || null : null;
   // Član s pravom na blagajnu štiti se kao oružar: inače bi oružar postavio lozinku i radio s blagajnom u njegovo ime.
   if (lozinka && cilj && (cilj.uloga !== 'clan' || cilj.blagajna) && !(ja && (ja.uloga === 'procelnik' || ja.id === cilj.id))) {
-    throw new Greska('Lozinku oružaru, pročelniku i članu koji vodi blagajnu mijenja samo pročelnik ili vlasnik računa.', 403);
+    throw new Greska('Lozinku oružaru, adminu i članu koji vodi blagajnu mijenja samo admin ili vlasnik računa.', 403);
   }
 
   // 4. Račun za prijavu: novi član ga uvijek dobiva (i bez lozinke, za prijavu poveznicom iz e-pošte),
@@ -159,7 +159,7 @@ export async function obradi(zahtjev, okolina) {
 
   // 5. Član, s ovlastima oružara (pravila baze i dnevnik). Ako baza odbije, ništa na računima nije promijenjeno.
   const polja = { ime: String(c.ime).trim(), email, uloga: c.uloga || 'clan', aktivan: c.aktivan !== false, spol: c.spol || null };
-  if (typeof c.blagajna === 'boolean') polja.blagajna = c.blagajna;   // pravo na blagajnu daje samo pročelnik (provjerava baza)
+  if (typeof c.blagajna === 'boolean') polja.blagajna = c.blagajna;   // pravo na blagajnu daje samo admin (provjerava baza)
   // Lozinku koju oružar postavi drugome član pri prvoj prijavi zamjenjuje svojom. Oznaku ovdje samo postavljamo;
   // briše je baza tek nakon stvarne promjene lozinke (korak 0).
   if (lozinka && !(ja && cilj && ja.id === cilj.id)) polja.mora_promijeniti_lozinku = true;

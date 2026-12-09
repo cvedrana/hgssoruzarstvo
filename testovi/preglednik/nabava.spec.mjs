@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { prijavi, pratiGreske, poruka } from './pomoc.mjs';
 
-// Pročelnik odobrava s cijenom pred sobom (korak 19 plana): njegove odluke prve su na Početnoj,
+// Admin odobrava s cijenom pred sobom (korak 19 plana): njegove odluke prve su na Početnoj,
 // a prije potvrde vidi količinu, cijenu i ukupno, razlog i poveznicu.
 const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
 const zahtjev = (naziv, kol, cijena, napomena) => sql(`insert into public.nabava_plan (naziv, kolicina, cijena, napomena, poveznica, dodao)
   values ('${naziv}', ${kol}, ${cijena}, '${napomena}', 'https://example.com/proizvod', 'Ivo Oružar') returning id`);
 
-test('pročelnik vidi zahtjeve prve na Početnoj i odlučuje s cijenom pred sobom, jedan za drugim', async ({ page }) => {
+test('admin vidi zahtjeve prve na Početnoj i odlučuje s cijenom pred sobom, jedan za drugim', async ({ page }) => {
   const greske = pratiGreske(page);
   const a = zahtjev("Petzl I''D S Descender", 3, 180, 'Stari su istrošeni'), b = zahtjev('Beal Industrie 11 mm, 50 m', 1, 'null', 'Za novu vježbu na stijeni');
   try {
@@ -24,7 +24,7 @@ test('pročelnik vidi zahtjeve prve na Početnoj i odlučuje s cijenom pred sobo
     await expect(sheet.getByRole('link', { name: 'stranica proizvoda' })).toHaveAttribute('href', 'https://example.com/proizvod');
     await sheet.getByRole('button', { name: 'Odobri · 3 komada · 540 €' }).click();
     await expect(poruka(page)).toContainText('Zahtjev je odobren.');
-    // u nizu se odmah otvara sljedeći, bez cijene: pročelnik ga odbija s porukom
+    // u nizu se odmah otvara sljedeći, bez cijene: admin ga odbija s porukom
     await expect(sheet).toContainText('Beal Industrie 11 mm, 50 m');
     await expect(sheet).toContainText('Cijena nije upisana.');
     await page.locator('#nb_odg').fill('Pošalji cijenu');

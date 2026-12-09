@@ -35,8 +35,8 @@ function vClanovi(){
 }
 function clanForm(id){
   const c = id ? CL.find(x => x.id === id) : null;
-  // kao u bazi (clanovi_prije): račun pročelnika i člana koji vodi blagajnu (e-pošta, pristup) mijenja samo pročelnik,
-  // a e-poštu i ulogu drugog oružara samo pročelnik ili taj oružar
+  // kao u bazi (clanovi_prije): račun admina i člana koji vodi blagajnu (e-pošta, pristup) mijenja samo admin,
+  // a e-poštu i ulogu drugog oružara samo admin ili taj oružar
   const tudji = !!c && !(JA && c.id === JA.id) && !jeProcelnik();
   const zakEmail = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar" || c.blagajna),
         zakPristup = tudji && (c.uloga === "procelnik" || c.blagajna), zakUloga = tudji && (c.uloga === "procelnik" || c.uloga === "oruzar");
@@ -44,11 +44,11 @@ function clanForm(id){
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="c_ime">Ime i prezime</label><input type="text" id="c_ime" value="${esc(c ? c.ime : "")}"></div>
       <div class="f full"><label for="c_email">E-pošta</label><input type="email" id="c_email" value="${esc(c ? c.email : "")}" autocapitalize="off" spellcheck="false" ${zakEmail ? "disabled" : ""} ${c && JA && c.id === JA.id ? `oninput="const n = this.value.trim().toLowerCase() !== ${js(c.email)}; el('c_loz_f').style.display = n ? '' : 'none'; el('c_loz_uputa').style.display = n ? 'none' : ''; if(!n) el('c_loz').value = ''"` : ""}>
-        <div class="hint">${zakEmail ? "Adresu ovog računa mijenja pročelnik." : c && c.user_id ? "Član se već prijavljivao. Ako promijeniš adresu, mora se prijaviti novom." : "S ovom adresom se član prijavljuje."}</div></div>
+        <div class="hint">${zakEmail ? "Adresu ovog računa mijenja admin." : c && c.user_id ? "Član se već prijavljivao. Ako promijeniš adresu, mora se prijaviti novom." : "S ovom adresom se član prijavljuje."}</div></div>
       <div class="f full"><label for="c_uloga">Uloga</label><select id="c_uloga" ${zakUloga ? "disabled" : ""}>
         <option value="clan" ${c && c.uloga !== "clan" ? "" : "selected"}>Član</option>
         <option value="oruzar" ${c && c.uloga === "oruzar" ? "selected" : ""}>Oružar, puna prava</option>
-        <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Pročelnik, puna prava</option>
+        <option value="procelnik" ${c && c.uloga === "procelnik" ? "selected" : ""}>Admin, puna prava</option>
         <option value="stanica" ${c && c.uloga === "stanica" ? "selected" : ""}>Tablet u stanici: pregled, član se prijavi PIN-om</option></select></div>
       <div class="f"><label for="c_spol">Spol</label><select id="c_spol">
         <option value="" ${c && c.spol ? "" : "selected"}>${c ? "Nije upisan" : "Odaberi…"}</option>
@@ -58,7 +58,7 @@ function clanForm(id){
       ${jeProcelnik() && c ? `<div class="f full"><label class="cb"><input type="checkbox" id="c_blag" ${c.blagajna ? "checked" : ""} ${c.mora_promijeniti_lozinku && !c.blagajna ? "disabled" : ""}>
         <span>Vodi blagajnu i dežurstva<small>${c.mora_promijeniti_lozinku && !c.blagajna
           ? "Pravo se daje kad član postavi svoju lozinku (početnu lozinku zna i onaj tko ju je postavio)."
-          : "Pročelnik ih vodi uvijek. Ovo pravo daje samo pročelnik. Kad ga dobije, član se mora ponovno prijaviti."}</small></span></label></div>` : ""}
+          : "Admin ih vodi uvijek. Ovo pravo daje samo admin. Kad ga dobije, član se mora ponovno prijaviti."}</small></span></label></div>` : ""}
       <div class="f"><label for="c_akt">Pristup</label><select id="c_akt" ${zakPristup ? "disabled" : ""}>
         <option value="da" ${!c || c.aktivan ? "selected" : ""}>Uključen</option>
         <option value="ne" ${c && !c.aktivan ? "selected" : ""}>Isključen</option></select></div>
@@ -66,7 +66,7 @@ function clanForm(id){
           Ako mijenjaš adresu, ovdje joj možeš postaviti lozinku.</div></div>
         <div class="f full" id="c_loz_f" style="display:none"><label for="c_loz">Lozinka za novu adresu</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="hint">Najmanje 10 znakova. Bez nje se novom adresom prijavljuješ poveznicom iz e-pošte.</div></div>`
-        : c && c.blagajna && !jeProcelnik() ? `<div class="f full"><div class="hint">Lozinku članu koji vodi blagajnu postavlja pročelnik.</div></div>`
+        : c && c.blagajna && !jeProcelnik() ? `<div class="f full"><div class="hint">Lozinku članu koji vodi blagajnu postavlja admin.</div></div>`
         : `<div class="f full"><label for="c_loz">${c ? "Nova lozinka" : "Početna lozinka"}</label><input type="text" id="c_loz" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div class="hint">${c ? "Ostavi prazno ako je ne mijenjaš." : "Najmanje 10 znakova."} Javi je članu. Pri sljedećoj prijavi postavit će svoju.
           Bez lozinke član se prijavljuje poveznicom iz e-pošte.</div></div>`}
@@ -77,7 +77,7 @@ function clanForm(id){
 }
 function spremiClana(id){
   const p = {ime: val("c_ime"), email: val("c_email").toLowerCase(), uloga: val("c_uloga"), aktivan: val("c_akt") === "da", spol: val("c_spol") || null};
-  if(el("c_blag")) p.blagajna = el("c_blag").checked;   // polje vidi samo pročelnik; baza to i provjerava
+  if(el("c_blag")) p.blagajna = el("c_blag").checked;   // polje vidi samo admin; baza to i provjerava
   const loz = el("c_loz") ? el("c_loz").value.trim() : "";
   if(!p.ime){ greskaPolja("c_ime", "Upiši ime i prezime."); return; }
   if(!id && !p.spol && p.uloga !== "stanica"){ greskaPolja("c_spol", "Odaberi spol. Prema njemu aplikacija piše uzeo ili uzela."); return; }

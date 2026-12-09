@@ -9,7 +9,7 @@ const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
 const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod",
   "OŠTEĆENO": "Nije u redu", "PRIJAVLJEN DOGAĐAJ": "Prijavljeno oštećenje"};   // zadnja dva samo kod povrata
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
-const ULOGE = {oruzar: "oružar", procelnik: "pročelnik", clan: "član", stanica: "tablet u stanici"};
+const ULOGE = {oruzar: "oružar", procelnik: "admin", clan: "član", stanica: "tablet u stanici"};
 let JA = null, KAT = {}, KATPSA = {}, ZONE = [], MJ = [], CL = [], POST = {};
 /* Glagol u prošlom vremenu prema spolu člana: uzeo ili uzela. Dok spol nije upisan, piše uzeo/la. */
 const clanPo = id => CL.find(c => c.id === id) || (JA && JA.id === id ? JA : null);
@@ -31,10 +31,10 @@ let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;
 let filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: ""}, sortKey = {};
 let KARTA = {pogled: "", sel: ""};
 let KOS = [];
-/* Pročelnik ima ista prava kao oružar. "Pogled člana" samo skriva oružarske radnje u sučelju. */
+/* Admin ima ista prava kao oružar. "Pogled člana" samo skriva oružarske radnje u sučelju. */
 const pravaOruzara = () => !!JA && (JA.uloga === "oruzar" || JA.uloga === "procelnik");
 const jeOruzar = () => pravaOruzara() && !KAO_CLAN;
-/* Pročelnik ima sva prava oružara, a uz to odobrava zahtjeve za nabavu. */
+/* Admin ima sva prava oružara, a uz to odobrava zahtjeve za nabavu. */
 const jeProcelnik = () => !!JA && JA.uloga === "procelnik" && !KAO_CLAN;
 const komada = n => n + " " + ((n % 10 === 1 && n % 100 !== 11) ? "komad" : "komada");
 
@@ -132,13 +132,13 @@ async function dohvatiPodatke(){
     neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
   const ja = pravaOruzara() ? cl.find(c => c.id === JA.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(JA.id)))) || [])[0];
-  // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima pročelnik)
+  // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
   if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
   // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
   if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
-  // za blagajnu vrijedi stanje iz baze i kad se oznaka postavi tijekom rada (npr. pročelnik postavi novu početnu lozinku)
+  // za blagajnu vrijedi stanje iz baze i kad se oznaka postavi tijekom rada (npr. admin postavi novu početnu lozinku)
   if(ja && typeof ja.mora_promijeniti_lozinku === "boolean") JA.pocetnaLozinka = ja.mora_promijeniti_lozinku;
-  // blagajna i dežurstva samo za pročelnika i člana s pravom blagajne
+  // blagajna i dežurstva samo za admina i člana s pravom blagajne
   // ako se knjiga ne učita, vrijednost je null (ne prazan popis): aplikacija tada ne nudi upis početnog stanja
   const ili = p => p.catch(e => { if(e && e.mreza) throw e; return null; });
   const bl = smijeBlagajnu() ? await Promise.all([ili(sve("blagajna", "select=*&order=id")),

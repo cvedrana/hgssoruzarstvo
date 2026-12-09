@@ -2,11 +2,11 @@ import { test, expect } from '@playwright/test';
 import { prijavi, otvori, pratiGreske, LOZINKA } from './pomoc.mjs';
 
 // Blagajna (korak 15 plana): početno stanje, uplata, trošak, predujam s obračunom i povratom, storno, popis gotovine
-// i izvoz. Vodi je pročelnik ili član kojemu pročelnik da pravo; oružar i član bez prava je ne vide.
+// i izvoz. Vodi je admin ili član kojemu admin da pravo; oružar i član bez prava je ne vide.
 const stanje = (page) => page.locator('.kpi').filter({ hasText: 'Stanje gotovine' }).locator('.val');
 const list = (page) => page.locator('#sheet');
 
-test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storno i popis gotovine', async ({ page }) => {
+test('admin vodi blagajnu: uplata, trošak, predujam do zaključenja, storno i popis gotovine', async ({ page }) => {
   const greske = pratiGreske(page);
   await prijavi(page, 'procelnik@test.hr');
   await otvori(page, 'Blagajna');
@@ -78,7 +78,7 @@ test('pročelnik vodi blagajnu: uplata, trošak, predujam do zaključenja, storn
   expect(greske).toEqual([]);
 });
 
-test('oružar i član bez prava ne vide blagajnu; pročelnik daje pravo članu', async ({ page }) => {
+test('oružar i član bez prava ne vide blagajnu; admin daje pravo članu', async ({ page }) => {
   const greske = pratiGreske(page);
   const kao = async (email) => {
     if (await page.locator('#app').isVisible()) await page.evaluate(() => odjavaSad());
@@ -147,6 +147,6 @@ test('oružar ne postavlja lozinku članu koji vodi blagajnu', async ({ page }) 
   await prijavi(page, 'oruzar@test.hr');
   await otvori(page, 'Članovi');
   await page.locator('#view tr').filter({ hasText: 'Ana Članica' }).getByRole('button', { name: 'Uredi' }).click();
-  await expect(page.locator('#sheet')).toContainText('Lozinku članu koji vodi blagajnu postavlja pročelnik.');
+  await expect(page.locator('#sheet')).toContainText('Lozinku članu koji vodi blagajnu postavlja admin.');
   await expect(page.locator('#sheet #c_loz')).toHaveCount(0);
 });

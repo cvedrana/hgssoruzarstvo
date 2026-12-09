@@ -91,7 +91,7 @@ test('svojoj novoj adresi oružar smije postaviti lozinku, a lozinku sadašnjeg 
 });
 
 // Član s pravom na blagajnu štiti se kao oružar (nalaz pregleda PR-a #42): oružar mu ne postavlja lozinku,
-// inače bi se prijavio kao on i radio s blagajnom u njegovo ime. Pročelnik smije.
+// inače bi se prijavio kao on i radio s blagajnom u njegovo ime. Admin smije.
 function okolinaBlagajnika(ja) {
   const pozivi = [];
   const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => (tijelo == null ? '' : JSON.stringify(tijelo)) });
@@ -111,7 +111,7 @@ function okolinaBlagajnika(ja) {
 const blagajnik = { metoda: 'POST', zaglavlja: new Headers({ authorization: 'Bearer zeton', apikey: 'javni' }),
   tijelo: { clan: { id: 'c7', ime: 'Ana Članica', email: 'ana@test.hr', uloga: 'clan' }, lozinka: 'tuda-lozinka-1234' } };
 
-test('oružar ne postavlja lozinku članu koji vodi blagajnu, a pročelnik smije', async () => {
+test('oružar ne postavlja lozinku članu koji vodi blagajnu, a admin smije', async () => {
   const o = okolinaBlagajnika({ id: 'c1', user_id: 'u1', uloga: 'oruzar' });
   await assert.rejects(obradi(blagajnik, o.env), (e) => e.status === 403 && /vodi blagajnu/.test(e.message));
   assert.ok(!o.pozivi.some((p) => p.includes('/auth/v1/admin/')), 'račun se ne dira');

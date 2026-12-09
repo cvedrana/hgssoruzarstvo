@@ -18,17 +18,17 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 - **Servis s rokom** za opremu kojoj ga proizvođač propisuje, npr. sprave, nosila i AED. Kad rok prođe, oprema se ne izdaje, a Početna to javlja.
 - **Kompleti i Zona 0.** Sadržaj kompleta seli se s kompletom. Početna pokazuje je li oprema za akciju spremna.
 - **Roba:** odjeća i obuća po kroju i veličini, zahtjevi članova, izdavanje i skladište po policama.
-- **Nabava:** oružar šalje zahtjev, pročelnik ga odobrava, a kad oprema stigne, upisuje se u inventar.
+- **Nabava:** oružar šalje zahtjev, admin ga odobrava, a kad oprema stigne, upisuje se u inventar.
 - **Potrošni materijal i rokovi**, npr. lijekovi i baterije.
 - **Karta stanice** u mjerilu, **naljepnice s QR kodom** za opremu i police, skeniranje.
 - **Obavijesti na mobitel**, rad bez signala i ikona na početnom zaslonu.
 - **Tamni izgled**, a za jako sunce svijetli, s jačim kontrastom. Bira se u izborniku.
-- **Vrijednost opreme i dnevnik** svih promjena, za oružara i pročelnika. Inventar, vrijednost i dnevnik izvoze se u Excel (.xlsx), s pravim datumima i iznosima. Uz svaki komad dobavljač, broj računa i narudžbe i otpis kroz zadani broj godina, a otpis se računa za bilo koje razdoblje.
+- **Vrijednost opreme i dnevnik** svih promjena, za oružara i admina. Inventar, vrijednost i dnevnik izvoze se u Excel (.xlsx), s pravim datumima i iznosima. Uz svaki komad dobavljač, broj računa i narudžbe i otpis kroz zadani broj godina, a otpis se računa za bilo koje razdoblje.
 - **Izvještaji za ispis i PDF:** zaduženja u razdoblju, inventar i vrijednost opreme, na A4.
 
 ## Tko što smije
 
-| | Oružar i pročelnik | Član |
+| | Oružar i admin | Član |
 |---|---|---|
 | Pregled opreme i karte stanice | da | da |
 | Pregledi, potrošno, nabava i rokovi | da | ne |
@@ -39,9 +39,9 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 | Unos, uređivanje i uvoz opreme | da | ne |
 | Odobravanje, povrat, pregled, rashod | da | ne |
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
-| Zahtjev za nabavu opreme | oružar šalje, pročelnik odobrava | ne |
+| Zahtjev za nabavu opreme | oružar šalje, admin odobrava | ne |
 
-Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
+Admin ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
 
 ## Glavni pojmovi
 
@@ -53,7 +53,7 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - **Zona 0.** Oprema za akciju. Ne posuđuje se, a Početna oružara pokazuje je li spremna: sve na mjestu, pregledano i u roku.
 - **Vrsta spašavanja.** Tehničko, prva pomoć, transport, speleo, voda, zima i druge. Kategorija daje zadanu vrstu, a komad je može promijeniti. Oprema se po njoj prikazuje u pločicama.
 - **Roba.** Odjeća i obuća koju član dobiva trajno. Vodi se po veličini i količini, bez naljepnice na svakom komadu. Član ima upisane veličine i šalje zahtjeve, oružar izdaje i vodi skladište.
-- **Zahtjev za nabavu.** Oružar šalje zahtjev za opremu koju treba kupiti, pročelnik ga odobrava ili odbija s obrazloženjem. Odobreno se naruči, a kad stigne, upisuje se u inventar s već upisanim podacima. Odobren zahtjev se više ne mijenja.
+- **Zahtjev za nabavu.** Oružar šalje zahtjev za opremu koju treba kupiti, admin ga odobrava ili odbija s obrazloženjem. Odobreno se naruči, a kad stigne, upisuje se u inventar s već upisanim podacima. Odobren zahtjev se više ne mijenja.
 - **Preslagivanje.** Prijedlog za razgovor u stanici: karta danas i prijedlog, fotografije regala i koraci redom. Oružar označava napravljene korake. Poveznica `#t=preslagivanje` otvara karticu nakon prijave.
 
 ## Pravila koja provodi baza
@@ -67,8 +67,8 @@ Pročelnik ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko 
 - Povrat zaprima oružar. Član ga ne može sam upisati.
 - Prijava događaja odmah stavlja opremu u karantenu i zatvara zaduženje. Sigurnosna oprema iz karantene ili s pregleda vraća se u uporabu samo ispravnim pregledom koji nije stariji od izlaska iz uporabe, prijave ni servisa; sa servisa se vraća upisom servisa pa pregledom. Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu, a iz rashodovanog kompleta ona ide u karantenu. Rashod je konačan.
 - Oprema se nikad ne briše, nego rashoduje, pa se oznaka (`ZB-KKK-NNN`) ne koristi dvaput.
-- Uvijek mora postojati barem jedan aktivan oružar ili pročelnik.
-- Ulogu pročelnika daje i oduzima samo pročelnik. Račun pročelnika mijenja samo on, a ulogu, e-poštu i lozinku oružara samo pročelnik ili taj oružar.
+- Uvijek mora postojati barem jedan aktivan oružar ili admin.
+- Ulogu admina daje i oduzima samo admin. Račun admina mijenja samo on, a ulogu, e-poštu i lozinku oružara samo admin ili taj oružar.
 - Probni podaci uključuju se samo u bazi, ne iz aplikacije, a njihovo brisanje zapisuje se u dnevnik.
 - Svaki unos, izmjena i brisanje zapisuje se u dnevnik s imenom i vremenom, a uz izmjenu i staro stanje. Iznimka su fotografije stanice.
 

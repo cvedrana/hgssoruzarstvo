@@ -82,7 +82,7 @@ test('ako upis člana ne uspije, novi račun za prijavu se briše', async ({ pag
   await expect(page.locator('#prijava')).toContainText(/nisu točni/);
 });
 
-// Lozinku oružaru ili pročelniku mijenja samo pročelnik ili on sam; postojeći račun se dira tek kad je član upisan.
+// Lozinku oružaru ili adminu mijenja samo admin ili on sam; postojeći račun se dira tek kad je član upisan.
 const pozoviClanove = (page, tijelo) => page.evaluate(async (t) => {
   const s = JSON.parse(localStorage.getItem('oruzarna_sesija_v1'));
   const r = await fetch('/functions/v1/clanovi', { method: 'POST', headers: { Authorization: 'Bearer ' + s.access_token, apikey: 'x', 'Content-Type': 'application/json' },
@@ -90,38 +90,38 @@ const pozoviClanove = (page, tijelo) => page.evaluate(async (t) => {
   return { status: r.status, tijelo: await r.json() };
 }, tijelo);
 
-async function pročelnikSePrijavljuje(page) {
+async function adminSePrijavljuje(page) {
   await page.evaluate(() => localStorage.clear());
   await prijavi(page, 'procelnik@test.hr');
   await expect(page.locator('#hja')).toContainText('Petra Pročelnik');
 }
 
-test('oružar ne mijenja lozinku pročelniku', async ({ page }) => {
+test('oružar ne mijenja lozinku adminu', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   const odg = await pozoviClanove(page, { clan: { id: '10000000-0000-4000-8000-000000000002', ime: 'Petra Pročelnik', email: 'procelnik@test.hr', uloga: 'procelnik' },
     lozinka: 'tuda-lozinka-1234' });
   expect(odg.status).toBe(403);
-  expect(odg.tijelo.message).toContain('samo pročelnik');
-  await pročelnikSePrijavljuje(page);
+  expect(odg.tijelo.message).toContain('samo admin');
+  await adminSePrijavljuje(page);
 });
 
-test('oružar ne preuzima pročelnikov račun kao "novog člana" s istom adresom', async ({ page }) => {
+test('oružar ne preuzima adminov račun kao "novog člana" s istom adresom', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   const odg = await pozoviClanove(page, { clan: { ime: 'Netko Novi', email: 'procelnik@test.hr', uloga: 'clan' }, lozinka: 'tuda-lozinka-1234' });
   expect(odg.status).toBe(400);
-  await pročelnikSePrijavljuje(page);
+  await adminSePrijavljuje(page);
 });
 
 const sql = (naredba) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', naredba], { encoding: 'utf8' }).trim();
 
-test('oružar u obrascu pročelnika i blagajnika ne mijenja ono što smije samo pročelnik (pregled PR-a #52)', async ({ page }) => {
+test('oružar u obrascu admina i blagajnika ne mijenja ono što smije samo admin (pregled PR-a #52)', async ({ page }) => {
   sql(`update public.clanovi set blagajna = true where email = 'clan@test.hr'`);
   try {
     await prijavi(page, 'oruzar@test.hr');
     const obrazac = (email) => page.evaluate((e) => clanForm(CL.find((c) => c.email === e).id), email);
     await obrazac('procelnik@test.hr');
     for (const id of ['#c_email', '#c_akt', '#c_uloga']) await expect(page.locator(id)).toBeDisabled();
-    await expect(page.locator('#sheet')).toContainText('Adresu ovog računa mijenja pročelnik.');
+    await expect(page.locator('#sheet')).toContainText('Adresu ovog računa mijenja admin.');
     await obrazac('clan@test.hr');   // vodi blagajnu
     await expect(page.locator('#c_email')).toBeDisabled();
     await expect(page.locator('#c_akt')).toBeDisabled();
