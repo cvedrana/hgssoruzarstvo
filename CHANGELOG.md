@@ -29,14 +29,7 @@
   - Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“; dodir ili „Nastavi“ rad produžuje.
   - Račun tableta ne odjavljuje tko god prođe: „Odjava“ na tabletu se ne nudi, a „Odjavi tablet“ ima samo oružar ili admin nakon PIN-a.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Ispravci nakon neovisnog pregleda PR-ova #76 do #82:
-  - Fotografije zadužnica: granica od 12 vrijedi po zadužnici. Dosad su se brojale sve članove fotografije, pa nakon 12 ukupno nije mogao dodati nijednu. Najviše 50 na dan po članu, a zapis fotografije (oružar i uz tuđu otvorenu zadužnicu) ima ista pravila kao spremište.
-  - Ograničenja duljine teksta su provjerena, a stari predugi redovi skraćuju se pri nadogradnji. Dosad se takav stari red ne bi mogao ni odobriti ni otkazati, a kopija s njim ne bi se mogla vratiti. Veličina s popisa artikla smije biti dulja od 12 znakova.
-  - Odbacivanje prijave: komad s dvije prijave vraća se u stanje prije prve (npr. na servis), a ne „na mjesto“. Odbacuje se samo prijava člana; karantena iz povrata s oštećenjem, ručna ili iz rashoda kompleta izlazi pregledom. „Odbaci sve prijave“ uzima i stariju prijavu istog člana na istom komadu.
-  - Upis pregleda ne prima nalaz „Komplet potpun“.
-  - Prvo otvaranje nakon objave ne uzima stari `config.js` iz spremnika, a greška poslužitelja pri otvaranju vodi na spremljenu stranicu.
-  - Testovi istodobnih radnji gledaju samo svoju bazu; obnova prepoznaje kopiju u mapi repozitorija i preko poveznice. Opis prijave u obrascu ima mjesta za vrstu oštećenja.
-  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Povrat s kartice komada i skenerom (korak 48): na svojem komadu član ima „Javi povrat“ (označen je samo taj komad), umjesto onemogućenog „Kod tebe do …“. Skener ima način „Vraćam“: skeniraš što vraćaš, a „Gotovo“ otvara Javi povrat s tim komadima. Dio kompleta vodi na zaduženje kompleta. Na svojem komadu piše „Kod tebe do …“ umjesto vlastitog imena u trećem licu.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

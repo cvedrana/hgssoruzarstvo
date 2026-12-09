@@ -27,11 +27,12 @@ function postojiKod(c){
 /* Skeniranje: "otvori" otvara karticu komada ili police, a u nizu ("kos" zadužnica, "pregled" dan pregleda,
    "povrat" povrat jedne zadužnice) kamera ostaje otvorena: svaki komad se doda, isti kod se ne broji dvaput,
    a "Gotovo" vraća u obrazac. Okrugli gumb odmah pali kameru gdje preglednik ima čitač QR koda. */
-const NIZ_NACIN = {otvori: "Otvori komad", kos: "Na zadužnicu", pregled: "Dan pregleda", povrat: "Povrat"};
+const NIZ_NACIN = {otvori: "Otvori komad", kos: "Na zadužnicu", pregled: "Dan pregleda", povrat: "Povrat", vracam: "Vraćam"};
 let NIZ = {nacin: "otvori", k: "", povrat: new Set(), zadnji: "", zadnjeU: 0, lista: []};
 function scanPrompt(nacin, k){
   NIZ = {nacin: NIZ_NACIN[nacin] ? nacin : "otvori", k: k || "", povrat: new Set(), zadnji: "", zadnjeU: 0, lista: []};
-  const nacini = NIZ.nacin === "povrat" ? [] : ["otvori", "kos"].concat(jeOruzar() ? ["pregled"] : []);
+  // član skenira i ono što vraća (korak 48): „Gotovo“ otvara Javi povrat s tim komadima
+  const nacini = NIZ.nacin === "povrat" ? [] : ["otvori", "kos"].concat(jeOruzar() ? ["pregled"] : jeStanica() ? [] : ["vracam"]);
   list(`${glava("QR", NIZ.nacin === "povrat" ? "Povrat: skeniraj vraćeno" : "Skeniraj ili upiši oznaku")}
     <div class="sheet-b">
       ${nacini.length ? `<div class="seg sk-nacin" role="group" aria-label="Što skeniraš">${nacini.map(n =>
@@ -82,6 +83,13 @@ function nizKod(c){
     if(!zaSkupniPregled(i)){ javi(i.id + (i.psa ? " se pregledava na svojoj kartici (" + gdjeJe(i) + ")." : " nije sigurnosna oprema."), "warn"); return false; }
     if(PREG_SEL.has(i.id)){ javi(i.id + " je već označen.", "warn"); return false; }
     PREG_SEL.add(i.id); javi(i.id + " " + i.naziv);
+  }else if(NIZ.nacin === "vracam"){
+    // svoje zaduženje za taj komad, ili za komplet u kojem je
+    const l = aktivna().find(x => moja(x) && (x.opr === i.id || (i.komplet && x.opr === i.komplet)));
+    if(!l){ javi(i.id + " nije zadužen na tebe.", "warn"); return false; }
+    if(l.javljen){ javi(i.id + ": povrat je već javljen.", "warn"); return false; }
+    if(NIZ.povrat.has(l.id)){ javi(i.id + " je već označen.", "warn"); return false; }
+    NIZ.povrat.add(l.id); javi(i.id + " " + i.naziv);
   }else if(NIZ.nacin === "povrat"){
     const g = ZADREG[NIZ.k], l = g && g.a.find(x => x.status === "AKTIVNO" && x.opr === i.id);
     if(!l){ javi(i.id + " nije na ovoj zadužnici.", "warn"); return false; }
@@ -98,9 +106,9 @@ function nizKod(c){
 function nizPrikaz(){
   const e = el("sk_niz"); if(!e) return;
   if(NIZ.nacin === "otvori"){ e.innerHTML = ""; return; }
-  const n = NIZ.nacin === "kos" ? KOS.length : NIZ.nacin === "pregled" ? PREG_SEL.size : NIZ.povrat.size;
+  const n = NIZ.nacin === "kos" ? KOS.length : NIZ.nacin === "pregled" ? PREG_SEL.size : NIZ.povrat.size;   // povrat i vracam
   const od = NIZ.nacin === "povrat" && ZADREG[NIZ.k] ? " od " + ZADREG[NIZ.k].a.filter(x => x.status === "AKTIVNO").length : "";
-  const rijec = {kos: "na zadužnici", pregled: "za pregled", povrat: "vraćeno"}[NIZ.nacin];
+  const rijec = {kos: "na zadužnici", pregled: "za pregled", povrat: "vraćeno", vracam: "za povrat"}[NIZ.nacin];
   e.innerHTML = `<div class="sk-broj"><b>${komada(n)}${od}</b> ${rijec}</div>
     ${NIZ.lista.length ? `<ul>${NIZ.lista.map(x => `<li class="${x.v === "warn" ? "w" : ""}">${esc(x.t)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">Skeniraj komad po komad, kamera ostaje otvorena.</p>`}`;
 }
@@ -109,6 +117,7 @@ function nizGotovo(){
   if(n === "kos"){ if(KOS.length) otvoriZaduznicu(); else closeSheet(); return; }
   if(n === "pregled"){ closeSheet(); PREG_FILT = "sve"; go("pregledi"); if(PREG_SEL.size) skupniPregledForm(); return; }
   if(n === "povrat") povratZad(NIZ.k, NIZ.povrat);
+  if(n === "vracam"){ if(NIZ.povrat.size) javiPovratKomad([...NIZ.povrat]); else closeSheet(); }
 }
 async function pokreniKameru(){
   const g = el("sk_gumb"), kam = el("sk_kam"), v = el("sk_v");
