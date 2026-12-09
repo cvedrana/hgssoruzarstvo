@@ -61,3 +61,18 @@ test('starija baza bez stanje(): podaci se učitaju dio po dio, a pad jednog dij
   }
   expect(greske).toEqual([]);
 });
+
+test('starija baza: odbijeni poziv stanje() pamti se, pa sljedeće učitavanje ne čeka prvo njega (pregled PR-a #64)', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await mirno(page);
+  let poziva = 0;
+  await page.route(STANJE, (r) => { poziva++; return r.fulfill(NEMA_FUNKCIJE); });
+  try {
+    await page.evaluate(() => osvjezi());
+    await page.evaluate(() => osvjezi());
+    expect(poziva).toBe(1);
+    await expect(page.locator('#probni')).not.toContainText('Podaci nisu osvježeni');
+  } finally {
+    await page.unroute(STANJE);
+  }
+});
