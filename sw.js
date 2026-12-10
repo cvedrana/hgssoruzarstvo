@@ -7,7 +7,8 @@ const SPREMNIK = "oruzarstvo-" + VERZIJA;
 
 // Popis datoteka čita se iz index.html i fonts.css, pa ga ne treba ručno održavati.
 async function datotekeAplikacije(){
-  const popis = new Set(["./", "config.js", "manifest.webmanifest", "fonts/fonts.css"]);
+  // čitač kodova za iPhone (js/vanjsko/jsQR.js) učitava se tek kad zatreba, pa ga index.html ne navodi
+  const popis = new Set(["./", "config.js", "manifest.webmanifest", "fonts/fonts.css", "js/vanjsko/jsQR.js"]);
   const html = await (await fetch("./", {cache: "no-store"})).text();
   for(const m of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) popis.add(m[1]);
   const css = await (await fetch("fonts/fonts.css", {cache: "no-store"})).text();
