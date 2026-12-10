@@ -52,7 +52,7 @@ function heroSpremnost(){
   const naslov = s.prob.length ? "Zona 0 nije spremna" : "Zona 0 je spremna";
   const pod = s.prob.length ? (s.prob.length === 1 ? "Jedna stvar dijeli stanicu od pune spremnosti." : s.prob.length + " stvari dijele stanicu od pune spremnosti.")
     : s.upoz.length ? "Sve je na mjestu. Uskoro treba riješiti:" : "Sve je na mjestu, pregledano i u roku.";
-  const red = (x, u) => `<li class="${u ? "u" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="${x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"}"><b>${esc(x.n)}</b><span>${esc(x.t)}</span></li>`;
+  const red = (x, u) => `<li class="${u ? "u" : ""}"><button type="button" class="z0-b" onclick="${x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"}"><b>${esc(x.n)}</b> <span>${esc(x.t)}</span></button></li>`;
   return `<div class="hero ${stanje}">
     <div class="hm">
       <div class="k">Spremnost za akciju</div>
@@ -149,7 +149,7 @@ function posloviOruzara(){
   poClanovima(javljeni()).forEach(c => {
     const k = "j" + c.id; ZADREG[k] = {k, a: sviClana(c), l: c.a[0], oznaci: new Set(c.a.map(l => l.id))};
     const zadnje = c.a.map(l => l.javljen).sort().slice(-1)[0], nap = [...new Set(c.a.map(l => l.pnap).filter(Boolean))].join(" · ");
-    P.push({r: 2, hitno: 1, ik: "povrat", vrsta: "Povrat čeka potvrdu", naslov: c.ime + " javlja povrat",
+    P.push({r: 2, ik: "povrat", vrsta: "Povrat čeka potvrdu", naslov: c.ime + " javlja povrat",
       opis: komada(c.a.length) + " · javljeno " + danMj(zadnje) + (nap ? " · " + nap : ""), stavke: naziviZad(c.a),
       slike: slikeClana(c.a, c.id),
       gumbi: `<button class="btn sm" onclick="povratZad(${js(k)})">Zaprimi povrat</button>`});
@@ -159,7 +159,7 @@ function posloviOruzara(){
     stavke: sp.prob.map(x => ({t: x.n + ": " + x.t, klik: x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"})),
     gumbi: `<button class="btn sm" onclick="${sp.prob[0].id ? "openItem(" + js(sp.prob[0].id) + ")" : "go('nabava')"}">Riješi prvo</button>`});
   poZaduznici(zahtjevi()).forEach(g => { const l = g.l;
-    P.push({r: 2, hitno: 1, ik: "zad", vrsta: "Zadužnica", naslov: l.clan + " traži " + komada(g.a.length),
+    P.push({r: 2, ik: "zad", vrsta: "Zadužnica", naslov: l.clan + " traži " + komada(g.a.length),
       opis: [l.svrha, "do " + fmt(l.rok)].filter(Boolean).join(" · "), stavke: naziviZad(g.a), slike: slikeZad(l.z, l.clanId),
       gumbi: `<button class="btn sm" onclick="odobriZad(${js(g.k)})">Odobri</button><button class="btn sm alt" onclick="odbijZad(${js(g.k)})">Odbij</button>`}); });
   const kar = quarantine();

@@ -338,7 +338,7 @@ function pripremiUvoz(tekst){
   });
   UVOZ = {oprema, pregledi};
   ishod.innerHTML = `
-    ${greske.length ? `<div class="note d"><b>${greske.length === 1 ? "Jedan red se preskače" : brojRijec(greske.length, "red", "reda", "redova") + " se preskače"}:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
+    ${greske.length ? `<div class="note d"><b>${greske.length === 1 ? "Jedan red se preskače" : brojRijec(greske.length, "red se preskače", "reda se preskaču", "redova se preskače")}:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
     <div class="note">Spremno za uvoz: <b>${komada(oprema.length)}</b>, od toga ${oprema.filter(o => o.psa).length} sigurnosne opreme i ${pregledi.length} sa zadnjim pregledom.</div>
     <button class="btn" ${oprema.length ? "" : "disabled"} onclick="provediUvoz()">Uvezi ${komada(oprema.length)}</button>`;
 }

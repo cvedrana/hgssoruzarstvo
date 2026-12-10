@@ -77,7 +77,8 @@ function scanPrompt(nacin, k){
   nizPrikaz();
   const e = el("sk_kod");
   if(e) e.onkeydown = ev => { if(ev.key === "Enter"){ ev.preventDefault(); otvoriKod(); } };
-  if(imaCitac()) pokreniKameru(); else if(e) e.focus();   // okrugli gumb odmah pali kameru
+  // na mobitelu i tabletu okrugli gumb odmah pali kameru; na računalu (često bez kamere, ili s USB čitačem) čeka upis
+  if(imaCitac() && matchMedia("(pointer: coarse)").matches) pokreniKameru(); else if(e) e.focus();
 }
 function nizNacin(b, n){
   NIZ.nacin = n; NIZ.lista = [];
@@ -157,6 +158,7 @@ async function pokreniKameru(){
     toast(e && e.name === "NotAllowedError"
       ? "Pristup kameri nije dopušten. Dopusti kameru u pregledniku ili upiši oznaku ručno."
       : "Kamera nije dostupna na ovom uređaju. Upiši oznaku ručno.", "warn");
+    const polje = el("sk_kod"); if(polje) polje.focus();
     return;
   }
   // list je zatvoren (Natrag, Esc) ili je kamera za isti prikaz već upaljena: ugasi ovu odmah, da ne snima i ne otvara komade

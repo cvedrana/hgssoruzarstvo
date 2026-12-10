@@ -181,7 +181,8 @@ td.sel .sel-l{display:grid;place-items:center;min-width:44px;min-height:44px;mar
 .hero.upoz h2 .st, .hero.nije h2 .st{background:var(--crit);box-shadow:0 0 0 4px rgba(245,200,74,.25)}
 .hero p{margin:0;font-size:13px;color:var(--head-muted)}
 .hero ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
-.hero li{display:flex;gap:8px;align-items:baseline;font-size:13px;cursor:pointer}
+.hero li{display:flex;gap:8px;align-items:baseline;font-size:13px}
+.hero .z0-b{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .hero li::before{content:"!";flex:0 0 auto;width:16px;height:16px;border-radius:50%;background:var(--crit);color:var(--oncrit);
   font:800 11px var(--f-display);display:grid;place-items:center;transform:translateY(2px)}
 .hero li.u::before{content:"";background:none;border:2px solid var(--crit);width:10px;height:10px;margin:0 3px;transform:none}
@@ -247,7 +248,7 @@ input[type=checkbox]{accent-color:var(--accent-ink);width:17px;height:17px;flex:
 .btn:focus-visible,.hbtn:focus-visible,nav button:focus-visible,.red:focus-visible,.kpi:focus-visible,
 .tabbar button:focus-visible,.chip:focus-visible,.seg button:focus-visible,.plus:focus-visible,
 .it:focus-visible,.mr:focus-visible,.x:focus-visible,.ts-tipka:focus-visible,.ts-clan:focus-visible,.vani-r:focus-visible,
-.hmeni:focus-visible,.hero li:focus-visible,.preskoci:focus-visible{
+.hmeni:focus-visible,.hero .z0-b:focus-visible,.preskoci:focus-visible{
   outline:2px solid var(--fokus);outline-offset:2px}
 
 .seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex:0 0 auto}
@@ -1134,6 +1135,7 @@ svg.zig{display:block;width:100%;height:auto}
   nav button, .hbtn{min-height:44px;min-width:44px}
   .card .ch a{display:inline-flex;align-items:center;min-height:44px}
   label.sw{min-height:44px}
+  .hero .z0-b{min-height:44px}
 }
 
 /* tablet u stanici (korak 30): Tko si?, PIN i traka člana koji radi na tabletu */

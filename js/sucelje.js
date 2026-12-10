@@ -107,6 +107,7 @@ function list(html){
 function closeSheet(){
   const bio = el("ov").classList.contains("on");
   ugasiKameru(); el("ov").classList.remove("on");
+  try{ CEKA_OBRAZAC = null; }catch(e){}   // tko odustane od „Tko si?“, obrazac ne čeka sljedećeg člana
   povSkladi();
   if(!bio) return;
   const f = LIST_FOKUS; LIST_FOKUS = null;

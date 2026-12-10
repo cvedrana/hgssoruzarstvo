@@ -41,14 +41,6 @@ test('karta: razmaknica na polici odabire mjesto kao i Enter', async ({ page }) 
   expect(await page.evaluate(() => KARTA.sel)).not.toBe('');
 });
 
-test('Zona 0: stavke na početnoj su gumbi do kojih se dolazi tipkovnicom', async ({ page }) => {
-  await prijavi(page, 'oruzar@test.hr');
-  const li = page.locator('.hero li');
-  test.skip(!(await li.count()), 'u probnim podacima Zona 0 je spremna');
-  await expect(li.first()).toHaveAttribute('role', 'button');
-  await expect(li.first()).toHaveAttribute('tabindex', '0');
-});
-
 test('podnožje u tamnoj temi ima dovoljan kontrast (4,5 : 1)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await prijavi(page, 'oruzar@test.hr');
