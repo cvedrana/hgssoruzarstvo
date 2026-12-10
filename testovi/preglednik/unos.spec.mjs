@@ -34,3 +34,15 @@ test('uvoz iz tablice upisuje sve redove jednom radnjom', async ({ page }) => {
   await expect(page.locator('#view')).toContainText('Beal Industrie');
   expect(greske).toEqual([]);
 });
+
+// Pregled PR-ova #83 do #95: s 2 do 4 reda glagol je u množini.
+test('uvoz: tri neispravna reda pišu „3 reda se preskaču“', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Oprema');
+  await page.getByRole('button', { name: 'Unos opreme' }).click();
+  const csv = ['oznaka;kategorija;naziv;zona;vijek',
+    'ZB-UZE-210;UZE;Uže A;Z1;deset', 'ZB-UZE-211;UZE;Uže B;Z1;deset', 'ZB-UZE-212;UZE;Uže C;Z1;deset',
+    'ZB-UZE-213;UZE;Uže D;Z1;10'].join('\r\n');
+  await page.locator('#u_dat').setInputFiles({ name: 'uvoz.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(page.locator('#u_ishod')).toContainText('3 reda se preskaču');
+});

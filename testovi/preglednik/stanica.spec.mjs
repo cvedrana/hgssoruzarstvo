@@ -388,3 +388,67 @@ test('nakon povratka iz kamere opet vrijedi obični rok mirovanja', async ({ pag
   });
   await expect(page.locator('#probni .na-stanici')).toHaveCount(0, { timeout: 5000 });
 });
+
+// Ispravci nakon pregleda PR-ova #83 do #95.
+test('tablet: Vani slaže glagol s brojem (2 kasne, 2 javljena)', async ({ page }) => {
+  sql(`insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od) values
+    ('ZB-UZE-002', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date - 2, current_date - 9),
+    ('ZB-RAS-002', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date - 1, current_date - 9);
+    insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od, javljen_povrat) values
+    ('ZB-UZE-003', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date + 3, current_date - 9, now()),
+    ('ZB-UZE-001', '10000000-0000-4000-8000-000000000003', 'Ana Članica', 'AKTIVNO', current_date + 3, current_date - 9, now())`);
+  try {
+    await prijavi(page, 'stanica@test.hr');
+    await expect(page.locator('#view .vani-g summary').first()).toContainText('4 komada · 2 kasne · 2 javljena');
+  } finally {
+    sql(`delete from public.zaduzenja where oprema_id in ('ZB-UZE-001', 'ZB-UZE-002', 'ZB-RAS-002', 'ZB-UZE-003') and status = 'AKTIVNO'`);
+  }
+});
+
+test('tablet: stavke Zone 0 su pravi gumbi u popisu i otvaraju komad', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  const id = await page.evaluate(() => {
+    const z0 = ZONE.filter((z) => !z.posudiva).map((z) => z.id);
+    const i = S.items.find((x) => z0.includes(x.zona) && !x.komplet && x.status === 'NA STANJU');
+    i.status = 'NA SERVISU'; render(); return i.id;
+  });
+  const b = page.locator('.hero li > button.z0-b').first();
+  await expect(b).toBeVisible();
+  await b.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sheet .code')).toHaveText(id);
+});
+
+test('tablet: odustajanje od Tko si? ne ostavlja obrazac sljedećem članu', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await page.evaluate(() => openItem('ZB-RAS-001'));
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'Prijavi oštećenje' }).click();
+  await expect(sheet).toContainText('Tko si?');
+  await sheet.getByRole('button', { name: 'Odustani' }).click();
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#view')).toContainText('Bok, Ana');
+  await expect(sheet).not.toContainText('Prijava događaja');
+  await page.evaluate(() => zavrsiNaStanici());
+});
+
+test('tablet: Još si tu? čitač izgovori jednom, bez odbrojavanja svake sekunde', async ({ page }) => {
+  await prijavi(page, 'stanica@test.hr');
+  await tkoSi(page, 'Ana Članica', '2468');
+  await expect(page.locator('#view')).toContainText('Bok, Ana');
+  await page.evaluate(() => { NA_STANICI.zadnje = Date.now() - STANICA_MIR + 10000; mirTraka(); });
+  const t = page.locator('#mir_traka');
+  await expect(t).toHaveAttribute('role', 'alert');
+  await expect(t.locator('[aria-hidden="true"]')).toContainText('Rad se završava za');
+  expect(await t.evaluate((e) => [...e.childNodes].filter((n) => !(n.nodeType === 1 && (n.getAttribute('aria-hidden') === 'true' || n.tagName === 'BUTTON')))
+    .map((n) => n.textContent).join('').trim())).toBe('Još si tu?');
+  await page.evaluate(() => zavrsiNaStanici());
+});
+
+test('tablet sa starim Safarijem (bez addEventListener na matchMedia) radi i završava rad člana', async ({ page }) => {
+  await page.addInitScript(() => { if (window.MediaQueryList) Object.defineProperty(MediaQueryList.prototype, 'addEventListener', { value: undefined }); });
+  const greske = pratiGreske(page);
+  await prijavi(page, 'stanica@test.hr');
+  expect(await page.evaluate(() => typeof STANICA_UPOZORI)).toBe('number');
+  expect(greske).toEqual([]);
+});

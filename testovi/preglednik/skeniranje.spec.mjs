@@ -95,3 +95,17 @@ test('skener: gumb Otvori zadržava oznaku da radi i bez veze kad se promijeni n
   await expect(page.locator('#sk_otvori')).toHaveClass(/bez-mreze/);
   await expect(page.locator('#sk_otvori')).not.toHaveClass(/\balt\b/);
 });
+
+// Pregled PR-ova #83 do #95: na računalu skener ne pali kameru sam, nego čeka upis (ili USB čitač).
+test('na računalu skener ne pali kameru, a polje za upis ima fokus', async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR', timezoneId: 'Europe/Zagreb',
+    viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { window.__kamera = 0;
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => { window.__kamera++; return Promise.reject(Object.assign(new Error('x'), { name: 'NotFoundError' })); }; });
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => scanPrompt());
+  await expect(page.locator('#sk_kod')).toBeFocused();
+  expect(await page.evaluate(() => window.__kamera)).toBe(0);
+  await ctx.close();
+});

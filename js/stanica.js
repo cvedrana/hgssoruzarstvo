@@ -34,7 +34,11 @@ function prikazStanice(){
   if(m.content !== zeli) m.content = zeli;
 }
 // okretanje tableta: uspravno 720 px, položeno puna širina
-if(window.matchMedia) matchMedia("(orientation: landscape)").addEventListener("change", () => { try{ prikazStanice(); }catch(e){} });
+if(window.matchMedia){
+  const okret = matchMedia("(orientation: landscape)"), f = () => { try{ prikazStanice(); }catch(e){} };
+  if(okret.addEventListener) okret.addEventListener("change", f);
+  else if(okret.addListener) okret.addListener(f);   // Safari stariji od 14
+}
 
 async function tkoSi(uvod){
   if(!jeStanica()) return;
@@ -97,11 +101,12 @@ async function pocniNaStanici(s){
   const kos = KOS.slice();   // što je složeno na tabletu prije „Tko si?“, ide na zadužnicu člana
   JA = profil[0]; TAB = "ploca"; KAO_CLAN = false;
   kosZaKorisnika(); KOS = [...new Set(KOS.concat(kos))]; kosSpremi();
+  const ceka = CEKA_OBRAZAC;   // closeSheet ga briše (odustajanje od „Tko si?“)
   zaboraviUcitavanja(); closeSheet();
   try{ await ucitaj(); }catch(e){ greska(e); }
   render();
   toast(JA.ime + " radi na tabletu. Kad završiš, dodirni Gotovo.", "ok", 5000);
-  const ceka = CEKA_OBRAZAC; CEKA_OBRAZAC = null;
+  CEKA_OBRAZAC = null;
   if(ceka && Date.now() - ceka.kad < 120000) ceka.otvori();
   else if(kos.length) otvoriZaduznicu();
 }
@@ -162,10 +167,10 @@ function mirTraka(){
   if(!naStanici() || RADNJA_TECE || ostalo > STANICA_UPOZORI || ostalo <= 0){ if(t) t.remove(); return; }
   if(!t){
     t = document.createElement("div"); t.id = "mir_traka"; t.className = "mir-traka"; t.setAttribute("role", "alert");
-    t.innerHTML = `<span></span><button type="button" class="btn sm" onclick="NA_STANICI.zadnje = Date.now(); mirTraka()">Nastavi</button>`;
+    t.innerHTML = `<span>Još si tu?</span> <span aria-hidden="true"></span><button type="button" class="btn sm" onclick="NA_STANICI.zadnje = Date.now(); mirTraka()">Nastavi</button>`;
     document.body.appendChild(t);
   }
-  t.firstChild.textContent = "Još si tu? Rad se završava za " + Math.ceil(ostalo / 1000) + " s.";
+  t.children[1].textContent = "Rad se završava za " + Math.ceil(ostalo / 1000) + " s.";
 }
 setInterval(() => {
   if(!naStanici() || RADNJA_TECE){ mirTraka(); return; }
@@ -185,8 +190,8 @@ function vPlocaStanica(){
   vani.forEach(x => (po[x.clan] = po[x.clan] || []).push(x));
   const grupe = Object.entries(po).map(([clan, a]) => ({clan, a, k: a.filter(kasni).length, j: a.filter(x => x.javljen).length}))
     .sort((x, y) => (y.k - x.k) || x.clan.localeCompare(y.clan, "hr"));
-  const opisGrupe = g => [brojRijec(g.a.length, "komad", "komada", "komada"), g.k ? (g.k === g.a.length ? "kasni" : g.k + " kasni") : "",
-    g.j ? (g.j === g.a.length ? "povrat javljen" : g.j + " javljeno") : "", g.a.every(x => x.trajno) ? "trajno" : ""].filter(Boolean).join(" · ");
+  const opisGrupe = g => [brojRijec(g.a.length, "komad", "komada", "komada"), g.k ? (g.k === g.a.length ? "kasni" : brojRijec(g.k, "kasni", "kasne", "kasni")) : "",
+    g.j ? (g.j === g.a.length ? "povrat javljen" : brojRijec(g.j, "javljen", "javljena", "javljeno")) : "", g.a.every(x => x.trajno) ? "trajno" : ""].filter(Boolean).join(" · ");
   return `<div class="hero"><div class="hm"><div class="k">Tablet u stanici</div><h2>${esc(danasTekst())}</h2>
       <p>Za zaduženje, povrat, pregled ili prijavu oštećenja odaberi sebe i upiši svoj PIN.</p></div>
       <div class="ha"><button class="btn" onclick="tkoSi()">Tko si?</button></div></div>

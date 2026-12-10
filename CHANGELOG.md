@@ -2,6 +2,13 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Ispravci nakon pregleda PR-ova #83 do #95:
+  - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.
+  - Kad netko na tabletu odustane od „Tko si?“, započeti obrazac više ne čeka sljedećeg člana koji se prijavi.
+  - Na računalu skener ne pali kameru sam. Polje za upis odmah ima fokus, pa radi i USB čitač kodova.
+  - Novi zahtjev za zadužnicu i javljen povrat stoje na vrhu početne oružara, ali nisu označeni kao hitni.
+  - Hrvatski brojevi: „2 kasne“, „2 javljena“, „3 reda se preskaču“.
+  - Stavke „Zona 0“ na tabletu su pravi gumbi unutar popisa. „Još si tu?“ čitač zaslona izgovori jednom, bez odbrojavanja svake sekunde.
 - Pristupačnost (korak 55):
   - Čitač zaslona izgovara naslov lista koji se otvori (kartica komada, zadužnica i ostali).
   - Prvi pritisak tipke Tab nudi „Preskoči na sadržaj“, pa se ne mora prolaziti kroz cijeli izbornik.

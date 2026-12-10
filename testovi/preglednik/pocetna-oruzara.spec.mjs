@@ -22,6 +22,11 @@ test('Početna oružara: tko čeka je gore, znak i naslov se slažu, povrat čla
     const iSig = naslovi.findIndex((t) => t.includes('bez važećeg pregleda'));
     expect(naslovi.findIndex((t) => t.includes('Marko Član traži'))).toBeLessThan(iSig);
     expect(naslovi.findIndex((t) => t.includes('Ana Članica javlja povrat'))).toBeLessThan(iSig);
+    // redovni zahtjev i javljen povrat su gore, ali nisu hitni (pregled PR-ova #83 do #95)
+    const kartica = (t) => page.locator('#view .posao').filter({ hasText: t });
+    await expect(kartica('Ana Članica kasni')).toHaveClass(/\bhit\b/);
+    await expect(kartica('Marko Član traži')).not.toHaveClass(/\bhit\b/);
+    await expect(kartica('Ana Članica javlja povrat')).not.toHaveClass(/\bhit\b/);
     const naslov = await page.locator('#view h2', { hasText: 'za tebe' }).innerText();
     const znak = await page.evaluate(() => TABS.find((t) => t[0] === 'ploca')[2]);
     expect(naslov).toContain(String(znak) + ' ');
