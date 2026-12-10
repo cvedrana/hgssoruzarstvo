@@ -31,6 +31,7 @@
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Povrat s kartice komada i skenerom (korak 48): na svojem komadu član ima „Javi povrat“ (označen je samo taj komad), umjesto onemogućenog „Kod tebe do …“. Skener ima način „Vraćam“: skeniraš što vraćaš, a „Gotovo“ otvara Javi povrat s tim komadima. Dio kompleta vodi na zaduženje kompleta. Na svojem komadu piše „Kod tebe do …“ umjesto vlastitog imena u trećem licu.
 - Pregled i prijava bez unaprijed odabranog odgovora (korak 49): nalaz pregleda (i skupnog) i vrsta oštećenja moraju se odabrati. Dosad su počinjali kao „Ispravno“ i „Pad ili jak trzaj“, pa je prebrzi dodir mogao upisati sigurnosni zapis koji nitko nije odabrao.
+- Kartica komada vodi na pravu radnju (korak 50): kad je istekao vijek, glavni gumb oružara je „Rashoduj“, a kad je istekao servis, „Upiši servis“. Zaduženje koje kasni označeno je s brojem dana kašnjenja.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

@@ -63,13 +63,16 @@ function openItem(id){
       ? `<button class="btn vel" onclick="pregledajSadrzaj(${js(i.id)})">Pregledaj sadržaj (${nep.length})</button>`
       : `<button class="btn vel" onclick="vratiIzKarantene(${js(i.id)})">Vrati u uporabu</button>`;
     else if(i.status === "U AKCIJI") glavna = `<button class="btn vel" onclick="setStatus(${js(i.id)},'NA STANJU')">Vraćeno s akcije</button>`;
+    // korak 50: kad je istekao vijek, prvo rashod; kad je istekao servis, prvo upis servisa
+    else if(r && r < iso(0) && i.status !== "RASHODOVANO") glavna = `<button class="btn vel dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
+    else if(sv && sv.k === "bad" && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     else if(!zap) glavna = naZad;
     else if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status)) glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
     if(i.psa && !["RASHODOVANO", "KARANTENA", "NA PREGLEDU"].includes(i.status)) druge.push(`<button class="btn alt" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`);
     if(i.status !== "RASHODOVANO" && i.status !== "KARANTENA") druge.push(prijavi);
     if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status) && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
     if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'U AKCIJI')">Izlazi na akciju</button>`;
-    if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv)) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
+    if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv) && !glavna.includes("servisForm")) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
     if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
@@ -98,8 +101,8 @@ function openItem(id){
       ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
       ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
-      ${kod ? `<div class="note">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok))
-        : `<b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok)}`}</div>` : ""}
+      ${kod ? `<div class="note${!kod.trajno && !kod.javljen && kod.rok && kod.rok < iso(0) ? " w" : ""}">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok))
+        : `<b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok)}`}${!kod.trajno && !kod.javljen && kod.rok && kod.rok < iso(0) ? ` <b>Kasni ${days(TODAY, d(kod.rok))} d.</b>` : ""}</div>` : ""}
       ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
       ${vrh}
       ${zah.length ? `<div class="pov"><h4>Zadužnice koje traže ovaj komad</h4><div class="lista">${zah.map(zadKartica).join("")}</div></div>` : ""}
