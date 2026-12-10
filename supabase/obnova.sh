@@ -15,11 +15,11 @@
 # Poslije: POSTAVLJANJE.md (tajne, Edge Functions, config.js) i README repozitorija s kopijama.
 set -euo pipefail
 UPOTREBA="Upotreba: supabase/obnova.sh <adresa nove baze> <kopija.sql.gz>"
-KORIJEN="$(cd "$(dirname "$0")/.." && pwd)"
+KORIJEN="$(cd "$(dirname "$0")/.." && pwd -P)"
 BAZA="${1:?$UPOTREBA}"; [ -n "${2:-}" ] || { echo "$UPOTREBA" >&2; exit 1; }
 [ -f "$2" ] || { echo "Nema kopije $2." >&2; exit 1; }
-KOPIJA="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
-case "$KOPIJA" in "$KORIJEN"/*)
+KOPIJA="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
+case "$(tr '[:upper:]' '[:lower:]' <<<"$KOPIJA")" in "$(tr '[:upper:]' '[:lower:]' <<<"$KORIJEN")"/*)
   echo "Kopija je u mapi repozitorija ($KOPIJA). Premjesti je izvan nje: repozitorij je javan, a kopija ima osobne podatke." >&2; exit 1;;
 esac
 cd "$KORIJEN"

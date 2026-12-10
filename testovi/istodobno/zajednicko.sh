@@ -19,7 +19,7 @@ MARKO=10000000-0000-4000-8000-000000000004
 svjeza_baza() { "${PSQL[@]}" -d postgres -c "drop database if exists $DB" -c "create database $DB template $IZVOR" >/dev/null; rm -f "${RADNA:?}"/*; }
 kao() { echo "select set_config('request.jwt.claims', json_build_object('sub', '$1', 'role', 'authenticated')::text, false); set role authenticated;"; }
 sql() { "${PSQL[@]}" -d "$DB" -tA -c "$1"; }
-veza() { "${PSQL[@]}" -d postgres -tAc "select count(*) from pg_stat_activity where application_name = '$1' and $2"; }
+veza() { "${PSQL[@]}" -d postgres -tAc "select count(*) from pg_stat_activity where datname = '$DB' and application_name = '$1' and $2"; }
 # drzi_sql "select … for update": treća veza drži redove dok ih test ne pusti; drzi <komad> drži jedan komad
 drzi_sql() {
   PGAPPNAME=zz_drzi "${PSQL[@]}" -d "$DB" -c "begin; $1; select pg_sleep(60); commit;" >/dev/null 2>&1 &
@@ -27,7 +27,7 @@ drzi_sql() {
   pao "treća veza ne drži: $1"
 }
 drzi() { drzi_sql "select 1 from public.oprema where id = '$1' for update"; }
-pusti() { "${PSQL[@]}" -d postgres -tAc "select pg_cancel_backend(pid) from pg_stat_activity where application_name = 'zz_drzi'" >/dev/null; }
+pusti() { "${PSQL[@]}" -d postgres -tAc "select pg_cancel_backend(pid) from pg_stat_activity where datname = '$DB' and application_name = 'zz_drzi'" >/dev/null; }
 # pokreni <ime> <sql>: vraća se kad radnja čeka zaključan red (ili ono što kaže CEKAJ) ili je već gotova
 pokreni() {
   local ime="$1" p; shift
