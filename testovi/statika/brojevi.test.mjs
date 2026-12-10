@@ -15,7 +15,7 @@ const LOSE = [
 ];
 test('broj i riječ uz njega slažu se u broju (1 komad, 3 lista, 5 godina)', () => {
   const nadeno = [];
-  for (const f of readdirSync('js')) {
+  for (const f of readdirSync('js').filter((x) => x.endsWith('.js'))) {
     readFileSync('js/' + f, 'utf8').split('\n').forEach((red, n) => {
       for (const [uzorak, opis] of LOSE) if (uzorak.test(red)) nadeno.push(`${f}:${n + 1}: ${opis}`);
     });

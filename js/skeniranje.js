@@ -3,9 +3,34 @@
 
 /* ---------- skeniranje ----------
    QR na naljepnici je poveznica na ovu stranicu, pa ga čita i obična kamera mobitela.
-   Skeniranje unutar aplikacije koristi čitač ugrađen u preglednik (BarcodeDetector) gdje postoji. */
+   Skeniranje unutar aplikacije koristi čitač ugrađen u preglednik (BarcodeDetector) gdje postoji, a drugdje (iPhone)
+   biblioteku jsQR iz js/vanjsko (Apache-2.0), koja se učita tek kad zatreba (korak 54). */
 const SK = {stream: null, raf: 0};
-const imaCitac = () => ("BarcodeDetector" in window) && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const imaCitac = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+function ucitajJsQR(){
+  if(window.jsQR) return Promise.resolve();
+  return new Promise((ok, ne) => {
+    const s = document.createElement("script"); s.src = "js/vanjsko/jsQR.js";
+    s.onload = () => ok(); s.onerror = () => ne(new Error("Čitač kodova se nije učitao."));
+    document.head.appendChild(s);
+  });
+}
+/* Čitač: funkcija koja iz slike s kamere vraća tekst QR koda ili null. */
+async function citacKodova(){
+  if("BarcodeDetector" in window){
+    try{ const d = new BarcodeDetector({formats: ["qr_code"]}); return async v => { const r = await d.detect(v); return r && r.length ? r[0].rawValue : null; }; }
+    catch(e){ /* nema QR formata: jsQR */ }
+  }
+  await ucitajJsQR();
+  const c = document.createElement("canvas"), x = c.getContext("2d", {willReadFrequently: true});
+  return async v => {
+    const w = v.videoWidth || v.width, h = v.videoHeight || v.height; if(!w || !h) return null;
+    const m = Math.min(1, 640 / Math.max(w, h)); c.width = Math.round(w * m); c.height = Math.round(h * m);
+    x.drawImage(v, 0, 0, c.width, c.height);
+    const k = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {inversionAttempts: "dontInvert"});
+    return k ? k.data : null;
+  };
+}
 function ocistiKod(t){
   t = String(t || "").trim();
   const m = t.match(/#o=([A-Za-z0-9-]+)/) || t.match(/^HGSSZB:([A-Za-z0-9-]+)$/i);
@@ -124,9 +149,9 @@ async function pokreniKameru(){
   if(!v) return;
   // kamera je u lokalnoj varijabli dok se pali: skener zatvoren i odmah ponovno otvoren pokreće drugu, a SK.stream
   // smije pripasti samo onoj koja još ima svoj prikaz
-  let det, tok;
+  let citaj, tok;
   try{
-    det = new BarcodeDetector({formats: ["qr_code"]});
+    citaj = await citacKodova();
     tok = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
   }catch(e){
     toast(e && e.name === "NotAllowedError"
@@ -146,9 +171,9 @@ async function pokreniKameru(){
     if(t - zadnje > 180 && t > pauzaDo && v.readyState >= 2){
       zadnje = t;
       try{
-        const r = await det.detect(v);
-        if(r && r.length){
-          const c = procitajKod(r[0].rawValue);
+        const tekst = await citaj(v);
+        if(tekst){
+          const c = procitajKod(tekst);
           if(!postojiKod(c)){ toast("Ovaj kod nije naljepnica iz oružarstva.", "warn", 2500); pauzaDo = t + 2500; }
           else if(NIZ.nacin === "otvori"){ if(navigator.vibrate) navigator.vibrate(40); otvoriOdrediste(c); return; }
           else if(c !== NIZ.zadnji || t - NIZ.zadnjeU > 2500){ NIZ.zadnji = c; NIZ.zadnjeU = t; nizKod(c); pauzaDo = t + 700; }   // isti kod ne broji se dvaput
