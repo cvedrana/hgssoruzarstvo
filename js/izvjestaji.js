@@ -32,6 +32,7 @@ function izvList(naslov, podnaslov, tijelo){
     <div class="izv-glava">${IZV_ZNAK}<div><div class="izv-org">HGSS Stanica Zlatar Bistrica · Oružarstvo</div>
       <h2>${esc(naslov)}</h2>
       <div class="izv-meta">${podnaslov ? esc(podnaslov) + " · " : ""}${esc(rod(JA, "Izradio"))}: ${esc(JA ? JA.ime : "")} · ${esc(sada)}</div></div></div>
+    <div class="izv-klizi noprint">Na mobitelu povuci tablicu vodoravno da vidiš sve stupce.</div>
     <div class="izv-sirina">${tijelo}</div>
     <div class="izv-dno">Izvještaj iz aplikacije Oružarstvo Zlatar Bistrica.</div>
   </div>`;

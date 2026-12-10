@@ -138,7 +138,7 @@ function qr(text, cls){
   const n=mm.length, q=4, tot=n+2*q;
   let p="";
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(mm[y][x])p+=`M${x+q} ${y+q}h1v1h-1z`;
-  return `<svg class="${cls||"qr"}" viewBox="0 0 ${tot} ${tot}" xmlns="http://www.w3.org/2000/svg"
+  return `<svg class="${cls||"qr"}" role="img" aria-label="QR kôd" viewBox="0 0 ${tot} ${tot}" xmlns="http://www.w3.org/2000/svg"
     shape-rendering="crispEdges"><rect width="${tot}" height="${tot}" fill="#fff"/>
     <path d="${p}" fill="#000"/></svg>`;
 }

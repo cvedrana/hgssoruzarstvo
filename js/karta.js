@@ -50,7 +50,7 @@ function kartaSvg(o){
   MJ.forEach(m => {
     const z = zonaOd(m.zona), st = o.mini ? null : stanjeMjesta(m.id);
     const cls = ["mj", m.vrsta === "vozila" ? "voz" : "", z && !z.posudiva ? "z0" : "", o.sel === m.id ? "sel" : ""].filter(Boolean).join(" ");
-    s += `<g class="${cls}"${o.mini ? "" : ` tabindex="0" role="button" aria-label="${esc(m.n)}" onclick="odaberiMjesto(${js(m.id)})" onkeydown="if(event.key==='Enter')odaberiMjesto(${js(m.id)})"`}>`;
+    s += `<g class="${cls}"${o.mini ? "" : ` tabindex="0" role="button" aria-label="${esc(m.n)}" onclick="odaberiMjesto(${js(m.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();odaberiMjesto(${js(m.id)})}"`}>`;
     m.oblik.forEach(r => { s += `<rect class="s" x="${kb(r[0])}" y="${kb(r[1])}" width="${kb(r[2])}" height="${kb(r[3])}" rx="6"/>`; });
     if(!o.mini){
       m.natpis.forEach(n => { s += `<text x="${kb(n.x)}" y="${kb(n.y)}" dominant-baseline="central"${n.rot ? ` transform="rotate(${kb(n.rot)} ${kb(n.x)} ${kb(n.y)})"` : ""}>${esc(n.t)}</text>`; });

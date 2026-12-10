@@ -2,6 +2,13 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Pristupačnost (korak 55):
+  - Čitač zaslona izgovara naslov lista koji se otvori (kartica komada, zadužnica i ostali).
+  - Prvi pritisak tipke Tab nudi „Preskoči na sadržaj“, pa se ne mora prolaziti kroz cijeli izbornik.
+  - Vidljiv okvir fokusa i na stavkama popisa, gumbima za zatvaranje, PIN tipkama na tabletu i stavkama „Vani“.
+  - Police na karti odabiru se i razmaknicom, ne samo Enterom. Stavke „Zona 0“ na početnoj dostupne su tipkovnici.
+  - QR kôd ima opis za čitač zaslona. Podnožje u tamnoj temi ima dovoljan kontrast.
+  - Izvještaj na mobitelu kaže da se tablica može povući vodoravno.
 - Prijava oštećenja bez zloupotrebe (korak 39):
   - Datum prijave ne može biti u budućnosti ni stariji od 30 dana. Prijava iz budućnosti (npr. s mobitela s krivim datumom) dosad je sigurnosnu opremu mogla zauvijek zaključati u karanteni. Takva stara prijava više ne priječi pregled, a pri nadogradnji dobiva datum upisa.
   - Član može prijaviti najviše 5 puta na sat. Oružar nema ograničenja.
