@@ -55,7 +55,7 @@ function poljaOpreme(i){
       <div class="f"><label for="f_narudzba">Broj narudžbe</label><input type="text" id="f_narudzba" value="${esc(i ? i.narudzba : "")}"></div>
       <div class="f"><label for="f_otpis">Otpis kroz (godina)</label><input type="number" id="f_otpis" value="${i && i.otpisGod ? i.otpisGod : ""}" min="1" max="50" inputmode="numeric"
         placeholder="${Number(POST.amortizacija_godina) || 5}">
-        <div class="hint">Prazno: kao za svu opremu, ${Number(POST.amortizacija_godina) || 5} godina. Promijeni samo za iznimke, npr. AED ili vozilo.</div></div>
+        <div class="hint">Prazno: kao za svu opremu, ${brojRijec(Number(POST.amortizacija_godina) || 5, "godinu", "godine", "godina")}. Promijeni samo za iznimke, npr. AED ili vozilo.</div></div>
       <div class="f"><label for="f_servis">Sljedeći servis do</label><input type="date" id="f_servis" value="${esc(i && i.servisDo || "")}">
         <div class="hint">Samo ako proizvođač propisuje servis, npr. sprave, nosila ili AED. Kad rok prođe, oprema se ne izdaje.</div></div>
       <div class="f full"><label for="f_psa">Je li ovo sigurnosna oprema?</label><select id="f_psa" onchange="(this.closest('#sheet') || document).querySelector('#psafields').style.display=this.value==='da'?'grid':'none'">
@@ -338,7 +338,7 @@ function pripremiUvoz(tekst){
   });
   UVOZ = {oprema, pregledi};
   ishod.innerHTML = `
-    ${greske.length ? `<div class="note d"><b>${greske.length === 1 ? "Jedan red se preskače" : greske.length + " redova se preskače"}:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
+    ${greske.length ? `<div class="note d"><b>${greske.length === 1 ? "Jedan red se preskače" : brojRijec(greske.length, "red", "reda", "redova") + " se preskače"}:</b><br>${greske.slice(0, 12).map(esc).join("<br>")}${greske.length > 12 ? "<br>i još " + (greske.length - 12) : ""}</div>` : ""}
     <div class="note">Spremno za uvoz: <b>${komada(oprema.length)}</b>, od toga ${oprema.filter(o => o.psa).length} sigurnosne opreme i ${pregledi.length} sa zadnjim pregledom.</div>
     <button class="btn" ${oprema.length ? "" : "disabled"} onclick="provediUvoz()">Uvezi ${komada(oprema.length)}</button>`;
 }

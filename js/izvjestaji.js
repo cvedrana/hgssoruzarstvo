@@ -120,7 +120,7 @@ function izvVrijednost(){
   const tijelo = red.length ? `<table class="izv-t"><thead><tr><th>Kategorija</th><th class="num">Komada</th><th class="num">Nabavna vrijednost</th><th class="num">Sadašnja vrijednost</th></tr></thead><tbody>
     ${red.map(([k, v]) => `<tr><td>${esc(KAT[k] || k)}</td><td class="num">${v.n}</td><td class="num">${eur(v.nab)}</td><td class="num">${eur(v.sad)}</td></tr>`).join("")}
     </tbody><tfoot><tr><td>Ukupno</td><td class="num">${ziva.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td></tr></tfoot></table>
-    <p class="izv-zbroj">Sadašnja vrijednost je procjena: ravnomjerni otpis kroz ${g} godina od datuma nabave, a bez njega od datuma proizvodnje.</p>`
+    <p class="izv-zbroj">Sadašnja vrijednost je procjena: ravnomjerni otpis kroz ${brojRijec(g, "godinu", "godine", "godina")} od datuma nabave, a bez njega od datuma proizvodnje.</p>`
     : `<p class="izv-zbroj">Još nema upisane opreme.</p>`;
   IZV.html = izvList("Vrijednost opreme", izvStanje(), tijelo);
 }

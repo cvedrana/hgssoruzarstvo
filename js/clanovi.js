@@ -191,7 +191,7 @@ function vVrijednost(){
   return `
   <div class="kpis">
     <div class="kpi"><div class="lab">Nabavna vrijednost</div><div class="val">${eur(nab)}</div><div class="foot">${komada(ziva.length)} u uporabi</div></div>
-    <div class="kpi g"><div class="lab">Procjena sadašnje vrijednosti</div><div class="val">${eur(sad)}</div><div class="foot">ravnomjerni otpis kroz ${g} godina${ziva.some(i => i.otpisGod) ? ", uz iznimke po komadu" : ""}</div></div>
+    <div class="kpi g"><div class="lab">Procjena sadašnje vrijednosti</div><div class="val">${eur(sad)}</div><div class="foot">ravnomjerni otpis kroz ${brojRijec(g, "godinu", "godine", "godina")}${ziva.some(i => i.otpisGod) ? ", uz iznimke po komadu" : ""}</div></div>
     <div class="kpi ${bez ? "a" : ""}"><div class="lab">Bez upisane cijene</div><div class="val">${bez}</div><div class="foot">${bez ? "upiši barem procjenu" : "sve ima cijenu"}</div></div>
   </div>
   <div class="card tbl">
@@ -201,7 +201,7 @@ function vVrijednost(){
         Knjigovodstveni otpis odredi s knjigovođom.</p></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select onchange="spremiAmortizaciju(this.value)" aria-label="Otpis kroz koliko godina">
-          ${[3, 4, 5, 7, 10].map(x => `<option value="${x}" ${x === g ? "selected" : ""}>Otpis kroz ${x} godina</option>`).join("")}</select>
+          ${[3, 4, 5, 7, 10].map(x => `<option value="${x}" ${x === g ? "selected" : ""}>Otpis kroz ${brojRijec(x, "godinu", "godine", "godina")}</option>`).join("")}</select>
         <button class="btn alt sm" onclick="izvozVrijednosti()">Izvoz u tablicu</button></div></div>
     ${red.length ? `<table><thead><tr><th>Kategorija</th><th class="num">Komada</th><th class="num">Nabavna vrijednost</th><th class="num">Sadašnja vrijednost</th></tr></thead><tbody>
       ${red.map(([k, v]) => `<tr class="click" onclick="filt={q:'',zona:'',kat:${js(k)},status:'',dost:false};go('oprema')">
@@ -235,7 +235,7 @@ function vOtpisRazdoblja(ziva){
 }
 function spremiAmortizaciju(v){
   const n = Number(v) || 5;
-  return radnja(() => izmijeni("postavke", "kljuc", "amortizacija_godina", {vrijednost: n}), "Otpis se računa kroz " + n + " godina.");
+  return radnja(() => izmijeni("postavke", "kljuc", "amortizacija_godina", {vrijednost: n}), "Otpis se računa kroz " + brojRijec(n, "godinu", "godine", "godina") + ".");
 }
 function izvozVrijednosti(){
   const {od, do: doDana} = vrRazdoblje(), raz = datumOk(od) && datumOk(doDana) && od <= doDana;

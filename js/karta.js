@@ -92,7 +92,7 @@ function mjestoSadrzaj(id, det, bezNaslova){
     ${gr.length ? `<div class="lista">${gr.map(g => redGrupe(g, {bezMjesta: 1})).join("")}</div>` : roba.length ? "" : `<div class="empty"><b>Bijela mrlja</b>Ovdje još nema upisane opreme.</div>`}
     ${roba.length ? `<div class="lista">${roba.map(a => `<button class="red" onclick="closeSheet();go('roba')"><span class="red-m"><span class="red-t">${esc(a.n)}</span>
       <span class="red-s">${esc([a.polica ? "polica " + a.polica : "", a.vel.map(v => velNaziv(v) + " " + zalihaOd(a.id, v)).join(", ")].filter(Boolean).join(" · "))}</span></span></button>`).join("")}</div>` : ""}
-    ${pot.length ? `<p class="hint">U ovoj zoni je i potrošni materijal: ${pot.length} ${pot.length === 1 ? "stavka" : "stavki"}. <a href="#" onclick="closeSheet();go('nabava');return false">Otvori nabavu</a></p>` : ""}`;
+    ${pot.length ? `<p class="hint">U ovoj zoni je i potrošni materijal: ${brojRijec(pot.length, "stavka", "stavke", "stavki")}. <a href="#" onclick="closeSheet();go('nabava');return false">Otvori nabavu</a></p>` : ""}`;
 }
 function zonePregled(){
   const or = jeOruzar();
