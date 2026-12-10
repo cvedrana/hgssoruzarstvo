@@ -56,7 +56,7 @@ function vNaljepnice(){
     ${l.length ? `<table><thead><tr><th style="width:34px"></th><th>Oznaka</th><th>Naziv</th><th>${mjesta ? "Pripada" : "Mjesto"}</th>${mjesta ? "" : "<th>Gdje se lijepi</th>"}</tr></thead><tbody>
       ${l.map(x => { const k = kljuc(x);
         return `<tr class="click" onclick="labTog(${js(k)})">
-        <td><input type="checkbox" ${labSel.has(k) ? "checked" : ""} onclick="event.stopPropagation();labTog(${js(k)})" aria-label="Označi"></td>
+        <td class="sel" onclick="event.stopPropagation()"><label class="sel-l"><input type="checkbox" ${labSel.has(k) ? "checked" : ""} onclick="labTog(${js(k)})" aria-label="Označi"></label></td>
         <td class="mono">${esc(mjesta ? x.v : x.id)}</td><td class="tname">${esc(mjesta ? x.n : x.naziv)}</td>
         <td class="tsub">${esc(mjesta ? x.s : gdjeTekst(x, 1))}</td>
         ${mjesta ? "" : `<td class="tsub">${esc(kamoLijepiti(x))}</td>`}</tr>`; }).join("")}

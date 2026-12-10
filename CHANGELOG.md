@@ -34,6 +34,7 @@
 - Kartica komada vodi na pravu radnju (korak 50): kad je istekao vijek, glavni gumb oružara je „Rashoduj“, a kad je istekao servis, „Upiši servis“. Zaduženje koje kasni označeno je s brojem dana kašnjenja.
 - Početna oružara (korak 51): prvo povrati koji kasne, pa tko čeka (zadužnica, javljen povrat), pa ostalo. Znak na Početnoj broji isto što i naslov (poslove). „Zaprimi povrat“ otvara sve komade toga člana u jednom obrascu, označeno ono zbog čega je kartica.
 - Hrvatski brojevi (korak 52): „3 lista papira“, „4 reda se preskače“, „otpis kroz 3 godine“, „3 stavke“, „kod 2 člana“, „1 komad u uporabi“. Statički test pazi da se broj opet ne lijepi uz uvijek isti oblik riječi.
+- Veći dodirni ciljevi (korak 53): −/+ na zadužnici, polja za izbor i upis, kvačice na Naljepnicama i poveznice u naslovu kartice imaju barem 44 px. Tablet na dodir s običnim računom dobiva izbornik i gumbe u zaglavlju od 44 px.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

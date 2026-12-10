@@ -1121,6 +1121,12 @@ svg.zig{display:block;width:100%;height:auto}
   .hmeni{width:44px;height:44px}
   .chip{min-height:44px}
   input[type="checkbox"], input[type="radio"]{width:24px;height:24px}
+  /* korak 53: i ono što je ostalo malo, i tablet na dodir s običnim računom (izbornik i zaglavlje računala) */
+  .step button{width:44px;height:44px}
+  select, input[type=text], input[type=date], input[type=number], input[type=email], input[type=password], input[type=search]{min-height:44px}
+  nav button, .hbtn{min-height:44px;min-width:44px}
+  .card .ch a{display:inline-flex;align-items:center;min-height:44px}
+  label.sw{min-height:44px}
 }
 
 /* tablet u stanici (korak 30): Tko si?, PIN i traka člana koji radi na tabletu */

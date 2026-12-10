@@ -25,3 +25,30 @@ for (const [ime, kartica] of [['Početna', null], ['Oprema', 'Oprema'], ['Pregle
     expect(p, JSON.stringify(p, null, 1)).toEqual([]);
   });
 }
+
+// Korak 53: i ono što je ostalo malo (−/+ na zadužnici, Naljepnice, poveznice u naslovu kartice) i tablet na dodir s
+// običnim računom (izbornik i gumbi u zaglavlju).
+test('oružar na mobitelu: nova zadužnica s −/+ i Naljepnice mogu se dodirnuti rukavicom', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => { kosDodaj(['ZB-UZE-001', 'ZB-UZE-002']); otvoriZaduznicu(); });
+  await expect(page.locator('#sheet .step')).toHaveCount(1);
+  let p = await premale(page);
+  expect(p, JSON.stringify(p, null, 1)).toEqual([]);
+  await page.evaluate(() => { kosMakni(['ZB-UZE-001', 'ZB-UZE-002']); closeSheet(); });
+  await otvori(page, 'Naljepnice');
+  p = await premale(page);
+  expect(p, JSON.stringify(p, null, 1)).toEqual([]);
+});
+
+test('tablet na dodir s računom oružara: izbornik, zaglavlje, Početna i Pregledi za rukavicu', async ({ browser }) => {
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR',
+    timezoneId: 'Europe/Zagreb', viewport: { width: 1138, height: 712 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  await prijavi(page, 'oruzar@test.hr');
+  let p = await premale(page);
+  expect(p, JSON.stringify(p, null, 1)).toEqual([]);
+  await page.evaluate(() => go('pregledi'));
+  p = await premale(page);
+  expect(p, JSON.stringify(p, null, 1)).toEqual([]);
+  await ctx.close();
+});
