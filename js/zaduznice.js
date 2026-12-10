@@ -175,7 +175,8 @@ function povratZad(k, skenirano){
   const a = g.a.filter(x => x.status === "AKTIVNO").sort((x, y) => Number(x.trajno) - Number(y.trajno) || (x.rok || "").localeCompare(y.rok || ""));
   const imaSig = a.some(x => { const it = byId(x.opr); return it && it.psa; });
   // nakon skeniranja označeno je točno ono što je skenirano; inače sve osim trajno zaduženog
-  const oznaci = x => skenirano ? skenirano.has(x.id) : (a.length === 1 || !x.trajno);
+  const odabir = skenirano || g.oznaci;   // s Početne: označeno ono zbog čega je kartica (kasni ili javljeno)
+  const oznaci = x => odabir ? odabir.has(x.id) : (a.length === 1 || !x.trajno);
   const napomene = [...new Set(g.a.filter(x => x.status === "AKTIVNO").map(x => x.pnap).filter(Boolean))];   // svaka napomena člana, jednom
   list(`${glava("", "Povrat: " + g.l.clan)}
     <div class="sheet-b">
