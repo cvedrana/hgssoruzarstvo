@@ -75,7 +75,7 @@ function vZad(){
   </div>
   <div class="card">
     <h2>${or ? "Što je kod koga" : "Kod mene"}</h2>
-    <p class="sub">${or ? (clanovi.length ? komada(akt.length) + " kod " + clanovi.length + (clanovi.length === 1 ? " člana" : " članova")
+    <p class="sub">${or ? (clanovi.length ? komada(akt.length) + " kod " + brojRijec(clanovi.length, "člana", "člana", "članova")
         + (kasnih ? ". Kasni: " + kasnih + "." : ". Sve je u roku.") + " Uz svaki komad piše do kada je zadužen, a osobna oprema je trajna." : "")
       : (akt.length ? "Oprema zadužena na tvoje ime. Povrat zaprima oružar." : "")}</p>
     ${clanovi.length ? `<div class="lista">${clanovi.map(c => clanKartica(c, or)).join("")}</div>`

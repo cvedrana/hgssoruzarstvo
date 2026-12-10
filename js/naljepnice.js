@@ -50,7 +50,7 @@ function vNaljepnice(){
       <span style="flex:1"></span>
       <button class="btn" onclick="window.print()" ${sel.length ? "" : "disabled"}>Ispiši (${sel.length})</button>
     </div>
-    <div class="note">Označeno <b>${sel.length}</b> od ${l.length}, to je <b>${listovi}</b> ${listovi === 1 ? "list" : "listova"} papira.
+    <div class="note">Označeno <b>${sel.length}</b> od ${l.length}, to je <b>${listovi}</b> ${brojRijec(listovi, "list", "lista", "listova").replace(/^\d+ /, "")} papira.
       ${mjesta ? "Naljepnicu mjesta zalijepi na policu, kuku ili ladicu. Tako oznaku ima i sitna oprema na koju naljepnica ne može."
         : "Prije pravog ispisa pusti jedan list na običnom papiru i prisloni ga na samoljepljivi, da provjeriš poravnanje."}</div>
     ${l.length ? `<table><thead><tr><th style="width:34px"></th><th>Oznaka</th><th>Naziv</th><th>${mjesta ? "Pripada" : "Mjesto"}</th>${mjesta ? "" : "<th>Gdje se lijepi</th>"}</tr></thead><tbody>

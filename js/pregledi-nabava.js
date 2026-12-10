@@ -74,7 +74,7 @@ function vPregledi(){
       <td class="tsub">${esc(prijavaTekst(i) || "-")}</td></tr>`).join("")}</tbody></table>
     ${or ? prijaveViseKomada(kar).map(a => `<div class="acts"><button class="btn sm alt" onclick="odbaciPrijaveForm(${js(a[0].prijava.clan)})">Odbaci sve prijave: ${esc(a[0].prijava.prijavio || "član")} (${a.length})</button></div>`).join("") : ""}</div>` : ""}
   <div class="kpis">
-    <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" data-filt="sve" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><span class="lab">Sigurnosna oprema</span><span class="val">${sve.length}</span><span class="foot">komada u uporabi</span></button>
+    <button class="kpi kpi-filt ${PREG_FILT === "sve" ? "on" : ""}" data-filt="sve" aria-pressed="${PREG_FILT === "sve"}" onclick="pregFilt('sve')"><span class="lab">Sigurnosna oprema</span><span class="val">${sve.length}</span><span class="foot">${komada(sve.length).replace(/^\d+ /, "")} u uporabi</span></button>
     <button class="kpi kpi-filt ${bad ? "r" : "g"} ${PREG_FILT === "hitno" ? "on" : ""}" data-filt="hitno" aria-pressed="${PREG_FILT === "hitno"}" onclick="pregFilt('hitno')"><span class="lab">Hitno</span><span class="val">${bad}</span>
       <span class="foot">pregled istekao ili nedostaje</span></button>
     <button class="kpi kpi-filt ${warn ? "a" : "g"} ${PREG_FILT === "uskoro" ? "on" : ""}" data-filt="uskoro" aria-pressed="${PREG_FILT === "uskoro"}" onclick="pregFilt('uskoro')"><span class="lab">Uskoro</span><span class="val">${warn}</span>
