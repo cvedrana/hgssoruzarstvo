@@ -98,7 +98,7 @@ function openItem(id){
       ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
       ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
-      ${kod ? `<div class="note">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok) + ".")
+      ${kod ? `<div class="note">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok))
         : `<b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok)}`}</div>` : ""}
       ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
       ${vrh}
