@@ -99,7 +99,10 @@ function list(html){
   popuniSlikeZad();
   datumiHr(el("sheet"));
   povSkladi();
-  const h = el("sheet").querySelector(".sheet-h h3"); if(h){ h.tabIndex = -1; try{ h.focus({preventScroll: true}); }catch(e){} }
+  const h = el("sheet").querySelector(".sheet-h h3");
+  if(h && !h.id) h.id = "sheet-naslov";
+  if(h) el("sheet").setAttribute("aria-labelledby", h.id); else el("sheet").removeAttribute("aria-labelledby");
+  if(h){ h.tabIndex = -1; try{ h.focus({preventScroll: true}); }catch(e){} }
 }
 function closeSheet(){
   const bio = el("ov").classList.contains("on");
@@ -122,7 +125,7 @@ function datumiHr(korijen){
     p.insertAdjacentElement("afterend", s); p.addEventListener("input", piši); p.addEventListener("change", piši); piši();
   });
 }
-const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3>${esc(naslov)}</h3></div>
+const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3 id="sheet-naslov">${esc(naslov)}</h3></div>
   <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
 /* bezMreze: radnja radi i bez veze (npr. odjava), pa gumb ne kaže da čeka vezu */
 function potvrdi(naslov, tekst, oznakaDa, naDa, opasno, bezMreze){

@@ -52,7 +52,7 @@ function heroSpremnost(){
   const naslov = s.prob.length ? "Zona 0 nije spremna" : "Zona 0 je spremna";
   const pod = s.prob.length ? (s.prob.length === 1 ? "Jedna stvar dijeli stanicu od pune spremnosti." : s.prob.length + " stvari dijele stanicu od pune spremnosti.")
     : s.upoz.length ? "Sve je na mjestu. Uskoro treba riješiti:" : "Sve je na mjestu, pregledano i u roku.";
-  const red = (x, u) => `<li class="${u ? "u" : ""}" onclick="${x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"}"><b>${esc(x.n)}</b><span>${esc(x.t)}</span></li>`;
+  const red = (x, u) => `<li class="${u ? "u" : ""}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="${x.id ? "openItem(" + js(x.id) + ")" : "go('nabava')"}"><b>${esc(x.n)}</b><span>${esc(x.t)}</span></li>`;
   return `<div class="hero ${stanje}">
     <div class="hm">
       <div class="k">Spremnost za akciju</div>
