@@ -81,6 +81,6 @@ select t.kao('oruzar@test.hr');
 select t.ok(public.odbaci_prijavu((select id from public.dogadaji where oprema_id = 'ZB-KPL-001' and prijavio_id = t.id('clan2@test.hr')),
   'Torba je cijela') = 'ZADUŽENO', 'zadužen komad s odbačenom prijavom opet je zadužen');
 select t.greska(format('select public.odbaci_prijavu(%s, %L)', (select id from public.dogadaji where oprema_id = 'ZB-UZE-003' and opis = 'Stara prijava'), 'x'),
-  'više nije u karanteni', 'prijava komada koji zbog nje više nije u karanteni ne odbacuje se');
+  'nije', 'prijava komada koji zbog nje više nije u karanteni (i nije prijava člana) ne odbacuje se');
 reset role; select set_config('request.jwt.claims', '{}', true);
 select t.ok((select status = 'AKTIVNO' from public.zaduzenja where oprema_id = 'ZB-KPL-001' order by id desc limit 1), 'zaduženje ostaje aktivno');

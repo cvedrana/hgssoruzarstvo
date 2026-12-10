@@ -73,7 +73,7 @@ function openItem(id){
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
     if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
-    if(i.status === "KARANTENA" && i.prijava && i.prijava.id) ostalo += `<button class="btn alt" onclick="odbaciPrijavuForm(${js(i.id)})">Odbaci prijavu</button>`;
+    if(i.status === "KARANTENA" && i.prijava && i.prijava.id && i.prijava.clan) ostalo += `<button class="btn alt" onclick="odbaciPrijavuForm(${js(i.id)})">Odbaci prijavu</button>`;
     if((i.status === "KARANTENA" || i.status === "NA SERVISU") && !loan) ostalo += `<button class="btn dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
   }else{
     // svoj komad član vraća odavde, uz policu s komadom u ruci (korak 48)
@@ -98,7 +98,7 @@ function openItem(id){
       ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}
       ${razlog ? `<div class="note w">Ne može na zadužnicu: ${esc(razlog.toLowerCase())}.</div>` : ""}
-      ${kod ? `<div class="note">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok) + ".")
+      ${kod ? `<div class="note">${loan && moja(loan) ? (kod.trajno ? "Kod tebe je trajno." : "Kod tebe do " + fmt(kod.rok))
         : `<b>${esc(kod.clan)}</b> ${kod.trajno ? "ima ovaj komad trajno zadužen." : "ima ovaj komad do " + fmt(kod.rok)}`}</div>` : ""}
       ${i.nap ? `<div class="note">${esc(i.nap)}</div>` : ""}
       ${vrh}
@@ -182,7 +182,7 @@ function prijaviDogadaj(id){
           <option>Dodir s kemikalijom</option><option>Oštar brid</option>
           <option>Velika vrućina ili hladnoća</option><option>Oštećenje</option><option>Drugo</option></select></div>
         <div class="f full"><label for="g_opis">Opis</label>
-          <textarea id="g_opis" rows="3" maxlength="500" placeholder="Opiši što točnije možeš: gdje, kako i što se vidi na opremi."></textarea></div>
+          <textarea id="g_opis" rows="3" maxlength="450" placeholder="Opiši što točnije možeš: gdje, kako i što se vidi na opremi."></textarea></div>
       </div>
       <div class="acts">
         <button class="btn dgr" onclick="posaljiDogadaj(${js(id)})">Prijavi i stavi u karantenu</button>
