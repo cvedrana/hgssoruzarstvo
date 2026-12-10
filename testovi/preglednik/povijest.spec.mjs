@@ -64,6 +64,7 @@ test('član prijavi oštećenje komada koji je kod njega: karantena, a zaduženj
     await page.evaluate(() => openItem('ZB-RAS-001'));
     await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
     await page.locator('#g_opis').fill('Ne pali se');
+    await page.locator('#g_vrsta').selectOption('Udar');   // korak 49: vrsta se bira
     await page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' }).click();
     await expect(poruka(page)).toContainText('Ne koristi ga i vrati ga u oružarstvo.');
     expect(sql(`select status from public.zaduzenja where oprema_id = 'ZB-RAS-001' and clan_id = '${ANA}' order by id desc limit 1`)).toBe('AKTIVNO');

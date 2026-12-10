@@ -178,7 +178,7 @@ function prijaviDogadaj(id){
       <div class="frm">
         <div class="f"><label for="g_dat">Datum</label><input type="date" id="g_dat" value="${iso(0)}" min="${iso(-30)}" max="${iso(0)}"></div>
         <div class="f"><label for="g_vrsta">Što se dogodilo</label><select id="g_vrsta">
-          <option>Pad ili jak trzaj</option><option>Udar</option>
+          <option value="" selected disabled>Odaberi što se dogodilo</option><option>Pad ili jak trzaj</option><option>Udar</option>
           <option>Dodir s kemikalijom</option><option>Oštar brid</option>
           <option>Velika vrućina ili hladnoća</option><option>Oštećenje</option><option>Drugo</option></select></div>
         <div class="f full"><label for="g_opis">Opis</label>
@@ -194,6 +194,7 @@ function posaljiDogadaj(id){
   // baza isto odbija (korak 39): prijava iz budućnosti zaključala bi opremu, a starije od 30 dana zna samo oružar
   if(dat > iso(0)){ greskaPolja("g_dat", "Datum ne može biti u budućnosti. Provjeri datum na uređaju."); return; }
   if(dat < iso(-30)){ greskaPolja("g_dat", "Najviše 30 dana unatrag. Za stariji događaj javi se oružaru."); return; }
+  if(!vrsta){ greskaPolja("g_vrsta", "Odaberi što se dogodilo."); return; }   // korak 49: bez unaprijed odabranog
   if(!opis){ greskaPolja("g_opis", "Opiši što se dogodilo."); return; }
   // zaduženi komad ostaje zadužen dok ga oružar ne zaprimi (korak 34): član koji ga ima treba ga vratiti
   // i dio zaduženog kompleta: komplet je kod člana
@@ -243,7 +244,7 @@ function logCheck(id){
           <div class="hint">Nedostaje. Potraži ga na etiketi proizvoda.</div></div>
         <div class="f"><label for="c_vijek">Vijek (godina)</label><input type="number" id="c_vijek" value="${i.vijek || 10}" min="0" max="50"></div>` : ""}
         <div class="f full"><label for="c_nalaz">Nalaz</label><select id="c_nalaz">
-          ${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
+          <option value="" selected disabled>Odaberi nalaz</option>${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
           <div class="hint">„Za servis“ šalje opremu na servis. „Za rashod“ je trajno povlači iz uporabe.</div></div>
         <div class="f full"><label for="c_nap">Napomena</label><input type="text" id="c_nap"></div>
       </div>
@@ -257,6 +258,8 @@ const BLOK = {"KARANTENA": "u karanteni", "NA PREGLEDU": "na pregledu"};   // sa
 const blokOd = i => i && i.psa && BLOK[i.status] ? i.pregledOd : null;
 function doCheck(id){
   const nalaz = val("c_nalaz"), dat = val("c_dat"), i = byId(id), od = blokOd(i);
+  // nalaz se uvijek bira (korak 49): sigurnosni zapis ne smije nastati jer je netko prebrzo dodirnuo Spremi
+  if(!nalaz){ greskaPolja("c_nalaz", "Odaberi nalaz pregleda."); return; }
   if(!dat || dat > iso(0)){ greskaPolja("c_dat", dat ? "Datum pregleda ne može biti u budućnosti." : "Upiši datum pregleda."); return; }
   const blok = i && i.psa && BLOK[i.status] && /^ISPRAVNO/.test(nalaz);
   const poruka = !blok ? "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + "."
