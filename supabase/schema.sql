@@ -2433,6 +2433,22 @@ begin
         'ploca', 'kasni-' || public.danas(), true);
     end if;
   end loop;
+  -- Korak 57: član koji ima sigurnosnu opremu (i trajno zaduženu osobnu) saznaje 30 dana prije i na dan kad joj ističe
+  -- godišnji pregled ili rok uporabe. Jedna obavijest po članu i danu, sa svim komadima.
+  for r in select z.clan_id, x.dana, bool_or(x.vrsta = 'pregled') as pregled, bool_or(x.vrsta = 'rok') as rok,
+                  string_agg(distinct s.naziv || ' (' || s.id || ')', ', ') as popis
+             from public.zaduzenja z join public.oprema_stanje s on s.id = z.oprema_id
+             cross join lateral (values ('pregled', s.slj_pregled - public.danas()), ('rok', s.rok_rashoda - public.danas())) x(vrsta, dana)
+            where z.status = 'AKTIVNO' and s.psa and s.status <> 'RASHODOVANO' and x.dana in (0, 30)
+            group by z.clan_id, x.dana loop
+    perform public.obavijest(r.clan_id,
+      case when r.dana = 0 then 'Danas ističe ' else 'Za 30 dana ističe ' end
+        || case when r.pregled and r.rok then 'pregled ili rok uporabe' when r.rok then 'rok uporabe' else 'pregled' end,
+      r.popis || '. ' || case when r.rok and not r.pregled then 'Nakon isteka roka uporabe oprema se ne koristi. Dogovori zamjenu s oružarom.'
+                              when r.dana = 0 then 'Do novog pregleda ne koristi je na akciji. Donesi je oružaru.'
+                              else 'Donesi je oružaru na pregled prije isteka.' end,
+      'ploca', 'istek-' || r.dana || '-' || public.danas(), r.dana = 0);
+  end loop;
 end $$;
 
 -- ---------- dozvole za Data API ----------
@@ -2823,7 +2839,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261246'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261247'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

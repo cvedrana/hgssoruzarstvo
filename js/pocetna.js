@@ -253,8 +253,10 @@ function rokOznaka(rok){
 }
 function redKodMene(l){
   const it = byId(l.opr);
+  // korak 57: član vidi kad njegovoj opremi ističe pregled, rok uporabe ili servis
+  const st = it ? [psaStanje(it), servisStanje(it)].filter(s => s && s.k !== "ok") : [], s = st.find(x => x.k === "bad") || st[0];
   return `<button class="mr" onclick="openItem(${js(l.opr)})"><span class="kat">${esc(it ? it.kat : "")}</span>
-    <span class="mr-t"><b>${esc(it ? it.naziv : l.opr)}</b><span class="mono">${esc(l.opr)}</span></span><span class="chev">&rsaquo;</span></button>`;
+    <span class="mr-t"><b>${esc(it ? it.naziv : l.opr)}</b><span class="mono">${esc(l.opr)}</span></span>${s ? servisPill(s) : ""}<span class="chev">&rsaquo;</span></button>`;
 }
 function vPlocaClan(){
   const mojaA = aktivna().filter(l => moja(l) && !l.trajno && !l.javljen).sort((x, y) => x.rok.localeCompare(y.rok)), trajno = aktivna().filter(l => moja(l) && l.trajno && !l.javljen);

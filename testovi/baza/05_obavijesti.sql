@@ -56,3 +56,18 @@ select t.ok((select count(*) from cron.job where jobname = 'obavijesti-ponovi') 
 select t.kao('oruzar@test.hr');
 select t.greska($$ select public.vrati_u_red(1, 'x') $$, 'permission denied', 'član ne dira red obavijesti');
 reset role;
+
+-- Korak 57: članu ističe pregled ili rok uporabe opreme koju ima (i trajno zadužene): 30 dana prije i na dan isteka.
+delete from public.obavijesti_red;
+set local session_replication_role = replica;
+update public.zaduzenja set rok = public.danas() + 5 where clan_id = t.id('clan@test.hr') and status = 'AKTIVNO';
+update public.zaduzenja set trajno = true where clan_id = t.id('clan@test.hr') and status = 'AKTIVNO' and oprema_id = 'ZB-UZE-001';
+delete from public.pregledi where oprema_id = 'ZB-UZE-001';
+insert into public.pregledi (oprema_id, datum, pregledao, nalaz) values ('ZB-UZE-001', (public.danas() + 30 - interval '12 months')::date, 'Ivo Oružar', 'ISPRAVNO');
+set local session_replication_role = origin;
+select public.dnevne_obavijesti();
+select t.ok((select count(*) from public.obavijesti_red where clan_id = t.id('clan@test.hr') and naslov = 'Za 30 dana ističe pregled') = 1,
+  'član dobiva obavijest 30 dana prije isteka pregleda, i za trajno zaduženu opremu');
+select t.ok((select tekst from public.obavijesti_red where naslov = 'Za 30 dana ističe pregled') like '%(ZB-UZE-001)%', 'obavijest navodi komad');
+select public.dnevne_obavijesti();
+select t.ok((select count(*) from public.obavijesti_red where naslov like '%ističe%') = 1, 'ista obavijest ne šalje se dvaput isti dan');
