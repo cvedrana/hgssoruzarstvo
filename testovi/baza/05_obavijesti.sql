@@ -70,4 +70,28 @@ select t.ok((select count(*) from public.obavijesti_red where clan_id = t.id('cl
   'član dobiva obavijest 30 dana prije isteka pregleda, i za trajno zaduženu opremu');
 select t.ok((select tekst from public.obavijesti_red where naslov = 'Za 30 dana ističe pregled') like '%(ZB-UZE-001)%', 'obavijest navodi komad');
 select public.dnevne_obavijesti();
-select t.ok((select count(*) from public.obavijesti_red where naslov like '%ističe%') = 1, 'ista obavijest ne šalje se dvaput isti dan');
+select t.ok((select count(*) from public.obavijesti_red where naslov like '%ističe%') = 1, 'ponovno pokretanje istog dana ne dodaje drugu neposlanu obavijest');
+select t.ok((select tekst from public.obavijesti_red where naslov = 'Za 30 dana ističe pregled') like 'Donesi opremu oružaru%', 'uputa je prva, prije popisa');
+
+-- na dan isteka: hitna obavijest; javljen povrat ne dobiva obavijest; komad u kompletu da
+delete from public.obavijesti_red;
+set local session_replication_role = replica;
+delete from public.pregledi where oprema_id = 'ZB-UZE-001';
+insert into public.pregledi (oprema_id, datum, pregledao, nalaz) values ('ZB-UZE-001', (public.danas() - interval '12 months')::date, 'Ivo Oružar', 'ISPRAVNO');
+set local session_replication_role = origin;
+select public.dnevne_obavijesti();
+select t.ok((select hitno and tekst like 'Do novog pregleda%' from public.obavijesti_red where naslov = 'Danas ističe pregled'), 'na dan isteka obavijest je hitna');
+delete from public.obavijesti_red;
+set local session_replication_role = replica;
+update public.zaduzenja set javljen_povrat = now() where clan_id = t.id('clan@test.hr') and status = 'AKTIVNO';
+set local session_replication_role = origin;
+select public.dnevne_obavijesti();
+select t.ok(not exists (select 1 from public.obavijesti_red where naslov like '%ističe%'), 'za javljen povrat nema obavijesti o isteku');
+set local session_replication_role = replica;
+update public.zaduzenja set javljen_povrat = null where clan_id = t.id('clan@test.hr') and status = 'AKTIVNO';
+delete from public.pregledi where oprema_id in ('ZB-UZE-001', 'ZB-KAR-001');
+insert into public.pregledi (oprema_id, datum, pregledao, nalaz) values ('ZB-KAR-001', (public.danas() + 30 - interval '12 months')::date, 'Ivo Oružar', 'ISPRAVNO');
+insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od) values ('ZB-KPL-001', t.id('clan@test.hr'), 'Ana Članica', 'AKTIVNO', public.danas() + 5, public.danas());
+set local session_replication_role = origin;
+select public.dnevne_obavijesti();
+select t.ok((select tekst from public.obavijesti_red where naslov = 'Za 30 dana ističe pregled') like '%(ZB-KAR-001)%', 'komad u kompletu koji član ima dobiva obavijest');

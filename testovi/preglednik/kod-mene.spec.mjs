@@ -25,3 +25,19 @@ test('Kod mene: uz komad piše da pregled ističe za 10 dana', async ({ page }) 
       delete from public.pregledi where oprema_id = 'ZB-UZE-002'${stari ? ` and id not in (${stari})` : ''}`);
   }
 });
+
+// Pregled PR-a #99: komplet koji član ima pokazuje i istek pregleda komada u njemu.
+test('Kod mene: komplet pokazuje istek pregleda komada u kompletu', async ({ page }) => {
+  sql(`set session_replication_role = replica;
+    insert into public.zaduzenja (oprema_id, clan_id, clan_ime, status, rok, od)
+      values ('ZB-KPL-001', t.id('clan@test.hr'), 'Ana Članica', 'AKTIVNO', public.danas() + 5, public.danas());
+    update public.pregledi set datum = datum - 345 where oprema_id = 'ZB-KAR-001'`);   // pregled ističe za 10-ak dana
+  try {
+    await prijavi(page, 'clan@test.hr');
+    await expect(page.locator('#view .mr', { hasText: 'ZB-KPL-001' }).locator('.pill')).toHaveText(/Pregled za \d+ d/);
+  } finally {
+    sql(`set session_replication_role = replica;
+      delete from public.zaduzenja where oprema_id = 'ZB-KPL-001' and status = 'AKTIVNO';
+      update public.pregledi set datum = datum + 345 where oprema_id = 'ZB-KAR-001'`);
+  }
+});

@@ -2433,20 +2433,24 @@ begin
         'ploca', 'kasni-' || public.danas(), true);
     end if;
   end loop;
-  -- Korak 57: član koji ima sigurnosnu opremu (i trajno zaduženu osobnu) saznaje 30 dana prije i na dan kad joj ističe
-  -- godišnji pregled ili rok uporabe. Jedna obavijest po članu i danu, sa svim komadima.
-  for r in select z.clan_id, x.dana, bool_or(x.vrsta = 'pregled') as pregled, bool_or(x.vrsta = 'rok') as rok,
-                  string_agg(distinct s.naziv || ' (' || s.id || ')', ', ') as popis
-             from public.zaduzenja z join public.oprema_stanje s on s.id = z.oprema_id
-             cross join lateral (values ('pregled', s.slj_pregled - public.danas()), ('rok', s.rok_rashoda - public.danas())) x(vrsta, dana)
-            where z.status = 'AKTIVNO' and s.psa and s.status <> 'RASHODOVANO' and x.dana in (0, 30)
-            group by z.clan_id, x.dana loop
+  -- Korak 57: član koji ima sigurnosnu opremu (i trajno zaduženu osobnu, i onu u kompletu koji ima) saznaje 30 dana prije
+  -- i na dan kad joj ističe godišnji pregled ili rok uporabe. Po članu jedna obavijest za 30 dana i jedna za istek danas,
+  -- sa svim komadima. Uputa je prva, a popis skraćen, jer se obavijest reže na 300 znakova.
+  for r in select g.*, array_length(g.svi, 1) as n, (select string_agg(p, ', ') from unnest(g.svi[1:2]) p) as prva
+             from (select z.clan_id, x.dana, bool_or(x.vrsta = 'pregled') as pregled, bool_or(x.vrsta = 'rok') as rok,
+                          array_agg(distinct s.naziv || ' (' || s.id || ')') as svi
+                     from public.zaduzenja z join public.oprema_stanje s on s.id = z.oprema_id or s.komplet = z.oprema_id
+                     cross join lateral (values ('pregled', s.slj_pregled - public.danas()), ('rok', s.rok_rashoda - public.danas())) x(vrsta, dana)
+                    where z.status = 'AKTIVNO' and z.javljen_povrat is null and s.psa and s.status <> 'RASHODOVANO' and x.dana in (0, 30)
+                    group by z.clan_id, x.dana) g loop
     perform public.obavijest(r.clan_id,
       case when r.dana = 0 then 'Danas ističe ' else 'Za 30 dana ističe ' end
         || case when r.pregled and r.rok then 'pregled ili rok uporabe' when r.rok then 'rok uporabe' else 'pregled' end,
-      r.popis || '. ' || case when r.rok and not r.pregled then 'Nakon isteka roka uporabe oprema se ne koristi. Dogovori zamjenu s oružarom.'
-                              when r.dana = 0 then 'Do novog pregleda ne koristi je na akciji. Donesi je oružaru.'
-                              else 'Donesi je oružaru na pregled prije isteka.' end,
+      concat_ws(' ',
+        case when r.pregled and r.dana = 0 then 'Do novog pregleda ne koristi opremu na akciji, donesi je oružaru.'
+             when r.pregled then 'Donesi opremu oružaru na pregled prije isteka.' end,
+        case when r.rok then 'Nakon isteka roka uporabe oprema se ne koristi, dogovori zamjenu s oružarom.' end,
+        'Oprema: ' || r.prva || case when r.n > 2 then ' i još ' || public.komada(r.n - 2) else '' end || '.'),
       'ploca', 'istek-' || r.dana || '-' || public.danas(), r.dana = 0);
   end loop;
 end $$;
