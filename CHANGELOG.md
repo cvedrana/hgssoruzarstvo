@@ -6,6 +6,7 @@
   - Izvještaj vrijednosti ima razdoblje (Od, Do). Rashodovana oprema više ne nestaje iz izvještaja: ima stupac „Rashodovano u razdoblju“ s nabavnom vrijednošću.
   - Ispod tablice je pregled: u uporabi na početku razdoblja, nabavljeno, rashodovano i u uporabi na kraju. Kraj jedne godine je početak sljedeće, pa se godišnja izvješća slažu.
   - Baza sama upisuje dan rashoda. Postojeći rashodi dobivaju ga iz dnevnika. Rashod stariji od dnevnika ostaje bez dana i broji se kao rashod prije razdoblja.
+  - Ispravak (verzija 20261246): dan iz dnevnika dobiva samo pravi prijelaz u rashod. Komad koji je već na početku dnevnika bio rashodovan ostaje bez dana, a dan koji mu je prva verzija dala iz neke izmjene briše se. Rashod bez dana ne broji se kao nabavljen, pa se zbroj izvještaja slaže.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Ispravci nakon pregleda PR-ova #83 do #95:
   - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.

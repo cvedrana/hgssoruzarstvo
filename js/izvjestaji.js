@@ -125,9 +125,10 @@ function izvVrijednost(){
   const nabavljen = (i, dan) => !datumNabave(i) || datumNabave(i) <= dan;
   const rashodovan = (i, dan) => i.status === "RASHODOVANO" && (!i.rashodovano || i.rashodovano <= dan);
   const uUporabi = dan => S.items.filter(i => nabavljen(i, dan) && !rashodovan(i, dan));
-  const dan = isoLok(new Date(d(od).getTime() - 864e5));   // dan prije početka razdoblja
+  const p = d(od); p.setDate(p.getDate() - 1); const dan = isoLok(p);   // dan prije početka (bez 24 h: pomak sata u ožujku)
   const pocetak = uUporabi(dan), kraj = uUporabi(doDana);
-  const novi = S.items.filter(i => datumNabave(i) && datumNabave(i) >= od && datumNabave(i) <= doDana);
+  const bezDana = i => i.status === "RASHODOVANO" && !i.rashodovano;   // računa se kao rashod prije razdoblja
+  const novi = S.items.filter(i => !bezDana(i) && datumNabave(i) && datumNabave(i) >= od && datumNabave(i) <= doDana);
   const rash = S.items.filter(i => i.status === "RASHODOVANO" && i.rashodovano && i.rashodovano >= od && i.rashodovano <= doDana);
   const bezDatuma = S.items.filter(i => i.status === "RASHODOVANO" && !i.rashodovano).length;
   const kat = k => poKat[k] = poKat[k] || {n: 0, nab: 0, sad: 0, rn: 0, rnab: 0};

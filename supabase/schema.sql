@@ -767,6 +767,7 @@ begin
   -- dan rashoda upisuje baza i ne mijenja se; stari rashod bez datuma može ga dobiti jednom (nadogradnja iz dnevnika)
   if new.status = 'RASHODOVANO' then
     if tg_op = 'INSERT' or old.status <> 'RASHODOVANO' then new.rashodovano := public.danas();
+    elsif coalesce(current_setting('oruzarna.nadogradnja', true), '') = '1' then null;   -- ispravak dana pri nadogradnji
     else new.rashodovano := coalesce(old.rashodovano, new.rashodovano); end if;
   else
     new.rashodovano := null;
@@ -2773,23 +2774,56 @@ do $$ begin
   end if;
 end $$;
 
--- Jednokratno, pri nadogradnji na 20261245: rashodovana oprema dobiva dan rashoda iz dnevnika (prva promjena u RASHODOVANO).
--- Rashod stariji od dnevnika ostaje bez datuma; izvještaj ga broji kao rashod prije svakog razdoblja (korak 56).
+-- Dan rashoda iz dnevnika (korak 56): prva zapisana promjena u RASHODOVANO iz nekog drugog statusa. Prethodni status je u
+-- zapisu (staro, od 8. 12. 2026.), a za starije zapise u prethodnom zapisu istog komada. Zapis koji već na početku
+-- dnevnika pokazuje RASHODOVANO (npr. izmjena napomene davno rashodovanog komada) nije rashod: taj komad ostaje bez dana.
+create or replace function privatno.popuni_dane_rashoda() returns int
+language plpgsql set search_path = public as $$
+declare n int;
+begin
+  update public.oprema o set rashodovano = x.dan
+    from (select redak, min(kad at time zone 'Europe/Zagreb')::date as dan
+            from (select dn.redak, dn.kad, dn.radnja, dn.novo->>'status' as st,
+                         coalesce(dn.staro->>'status',
+                                  lag(dn.novo->>'status') over (partition by dn.redak order by dn.kad, dn.id)) as prije
+                    from public.dnevnik dn where dn.tablica = 'oprema') z
+           where z.st = 'RASHODOVANO' and (z.radnja = 'INSERT' or (z.prije is not null and z.prije <> 'RASHODOVANO'))
+           group by redak) x
+   where o.id = x.redak and o.status = 'RASHODOVANO' and o.rashodovano is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function privatno.popuni_dane_rashoda() from public, anon, authenticated;
+
+-- Jednokratno, pri nadogradnji na 20261245: rashodovana oprema dobiva dan rashoda iz dnevnika.
+-- Rashod stariji od dnevnika ostaje bez datuma; izvještaj ga broji kao rashod prije svakog razdoblja.
 do $$ begin
   if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261245 then
-    update public.oprema o set rashodovano = x.dan
-      from (select dn.redak, min(dn.kad at time zone 'Europe/Zagreb')::date as dan from public.dnevnik dn
-             where dn.tablica = 'oprema' and dn.novo->>'status' = 'RASHODOVANO'
-               and (dn.staro is null or dn.staro->>'status' is distinct from 'RASHODOVANO')
-             group by dn.redak) x
-     where o.id = x.redak and o.status = 'RASHODOVANO' and o.rashodovano is null;
+    perform privatno.popuni_dane_rashoda();
+  end if;
+end $$;
+
+-- Prva verzija popunjavanja (20261245, 11. 12. 2026.) davala je dan i komadu koji je na početku dnevnika već bio
+-- rashodovan. Dan upisan prije 11. 12. mogao je doći samo iz popunjavanja, pa se briše i računa ponovno.
+create or replace function privatno.ispravi_dane_rashoda() returns int
+language plpgsql set search_path = public as $$
+begin
+  perform set_config('oruzarna.nadogradnja', '1', true);
+  update public.oprema set rashodovano = null where status = 'RASHODOVANO' and rashodovano < date '2026-12-11';
+  perform set_config('oruzarna.nadogradnja', '', true);
+  return privatno.popuni_dane_rashoda();
+end $$;
+revoke all on function privatno.ispravi_dane_rashoda() from public, anon, authenticated;
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261246 then
+    perform privatno.ispravi_dane_rashoda();
   end if;
 end $$;
 
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261245'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261246'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
