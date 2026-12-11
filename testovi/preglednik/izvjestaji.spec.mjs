@@ -101,3 +101,21 @@ test('vrijednost opreme: rashod ove godine je u stupcu Rashodovano, a prošle go
     sql(`set session_replication_role = replica; update public.oprema set status = 'NA STANJU', rashodovano = null where id = 'ZB-UZE-003'`);
   }
 });
+
+// Pregled PR-a #97: zbroj se slaže (početak + nabavljeno − rashodovano = kraj) i kad razdoblje počinje dan nakon
+// pomicanja sata, i kad je u razdoblju nabavljen komad rashodovan prije nego što se dan rashoda bilježio.
+test('vrijednost opreme: početak, nabavljeno, rashodovano i kraj se slažu', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  const r = await page.evaluate(() => {
+    const it = S.items.filter((i) => i.status !== 'RASHODOVANO');
+    it[0].nabava = '2026-03-29';                                          // dan pomicanja sata, dan prije Od
+    for (const x of [it[1], it[2]]) Object.assign(x, { nabava: '2026-05-01', status: 'RASHODOVANO', rashodovano: null });   // rashod bez dana
+    Object.assign(IZV, { od: '2026-03-30', do: '2026-12-31' });
+    izvVrijednost();
+    const t = IZV.html.replace(/<[^>]+>/g, ' ');
+    const broj = (s) => Number((t.match(new RegExp(s + ':? ([0-9]+) komad')) || [])[1]);
+    return { pocetak: broj('Na početku razdoblja u uporabi'), novi: broj('Nabavljeno u razdoblju'), rash: broj('Rashodovano u razdoblju'), kraj: broj('Na kraju razdoblja u uporabi') };
+  });
+  expect(Object.values(r).every(Number.isFinite), JSON.stringify(r)).toBe(true);
+  expect(r.pocetak + r.novi - r.rash, JSON.stringify(r)).toBe(r.kraj);
+});
