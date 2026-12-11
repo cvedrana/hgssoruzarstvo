@@ -70,3 +70,34 @@ test('zakašnjeli odgovor ne prepisuje noviji izvještaj zaduženja', async ({ p
   await expect(page.locator('#izv .izvjestaj h2')).toContainText('Zaduženja od 01. 06. 2026.');
 });
 });
+
+// Korak 56: rashodovano ostaje u izvještaju vrijednosti, u razdoblju u kojem je rashodovano.
+test('vrijednost opreme: rashod ove godine je u stupcu Rashodovano, a prošle godine je komad još u uporabi', async ({ page }) => {
+  const greske = pratiGreske(page);
+  sql(`select set_config('oruzarna.rpc', '1', false); update public.oprema set status = 'RASHODOVANO' where id = 'ZB-UZE-003'`);
+  try {
+    expect(sql(`select rashodovano = public.danas() from public.oprema where id = 'ZB-UZE-003'`)).toBe('t');
+    await prijavi(page, 'oruzar@test.hr');
+    await otvori(page, 'Izvještaji');
+    await page.locator('#iz_vrsta').selectOption('vrijednost');
+    const god = new Date().getFullYear();
+    await page.locator('#iz_od').fill(`${god}-01-01`);
+    await page.getByRole('button', { name: 'Prikaži' }).click();
+    const list = page.locator('#izv .izvjestaj');
+    await expect(list.locator('th', { hasText: 'Rashodovano u razdoblju' })).toBeVisible();
+    await expect(list.locator('tbody tr', { hasText: 'Užad' }).locator('td').nth(4)).toHaveText('1');
+    await expect(list.locator('tfoot td').nth(4)).toHaveText('1');
+    await expect(list).toContainText('Rashodovano u razdoblju: 1 komad (150 €)');
+    await expect(list).toContainText('Na početku razdoblja u uporabi: 10 komada');
+    await expect(list).toContainText('Na kraju razdoblja u uporabi: 9 komada');
+    // prošla godina: komad je tada još bio u uporabi, a kraj prošle godine je početak ove
+    await page.locator('#iz_od').fill(`${god - 1}-01-01`);
+    await page.locator('#iz_do').fill(`${god - 1}-12-31`);
+    await page.getByRole('button', { name: 'Prikaži' }).click();
+    await expect(list).toContainText('Rashodovano u razdoblju: 0 komada');
+    await expect(list).toContainText('Na kraju razdoblja u uporabi: 10 komada');
+    expect(greske).toEqual([]);
+  } finally {
+    sql(`set session_replication_role = replica; update public.oprema set status = 'NA STANJU', rashodovano = null where id = 'ZB-UZE-003'`);
+  }
+});

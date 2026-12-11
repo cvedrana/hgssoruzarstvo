@@ -13,9 +13,10 @@ function vIzvjestaji(){
     <div class="frm">
       <div class="f"><label for="iz_vrsta">Izvještaj</label><select id="iz_vrsta" onchange="IZV.vrsta=this.value;IZV.html='';render()">
         ${Object.entries(IZV_VRSTE).map(([k, n]) => `<option value="${k}" ${IZV.vrsta === k ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      ${IZV.vrsta === "zaduzenja" ? `
+      ${IZV.vrsta !== "inventar" ? `
       <div class="f"><label for="iz_od">Od</label><input type="date" id="iz_od" value="${esc(od)}"></div>
-      <div class="f"><label for="iz_do">Do</label><input type="date" id="iz_do" value="${esc(doDana)}"></div>
+      <div class="f"><label for="iz_do">Do</label><input type="date" id="iz_do" value="${esc(doDana)}"></div>` : ""}
+      ${IZV.vrsta === "zaduzenja" ? `
       <div class="f"><label for="iz_clan">Član</label><select id="iz_clan"><option value="">Svi</option>
         ${CL.slice().sort((a, b) => a.ime.localeCompare(b.ime, "hr")).map(c => `<option value="${esc(c.id)}" ${IZV.clan === c.id ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>` : ""}
     </div>
@@ -44,6 +45,7 @@ async function napraviIzvjestaj(){
   try{
     if(vrsta === "zaduzenja") await izvZaduzenja(broj);
     else{
+      if(vrsta === "vrijednost") Object.assign(IZV, izvRazdoblje());
       // inventar i vrijednost računaju se iz podataka u aplikaciji, pa se prvo osvježe; ako to ne uspije,
       // izvještaj piše od kada su podaci (istekla prijava vodi na prijavu)
       IZV.staro = 0;
@@ -65,10 +67,14 @@ const izvStanje = () => BEZ_VEZE ? "izrađeno bez internetske veze, podaci od " 
 
 /* Tko je što imao u razdoblju: zaduženja koja su počela prije kraja razdoblja i nisu vraćena prije njegova početka.
    Skupine su po članu (ne po imenu upisanom na zaduženju), s njegovim sadašnjim imenom. */
-async function izvZaduzenja(broj){
-  const od = val("iz_od"), doDana = val("iz_do"), clan = val("iz_clan");
+function izvRazdoblje(){
+  const od = val("iz_od"), doDana = val("iz_do");
   if(!od || !doDana || !datumOk(od) || !datumOk(doDana)) throw new Error("Upiši oba datuma.");
   if(od > doDana) throw new Error("Datum Od mora biti prije datuma Do.");
+  return {od, do: doDana};
+}
+async function izvZaduzenja(broj){
+  const {od, do: doDana} = izvRazdoblje(), clan = val("iz_clan");
   Object.assign(IZV, {od, do: doDana, clan});
   const r = await sve("zaduzenja", "select=id,oprema_id,clan_id,clan_ime,status,od,rok,vrat,trajno,stanje_povrat&status=in.(AKTIVNO,VRACENO)"
     + "&od=lte." + doDana + "&or=(vrat.is.null,vrat.gte." + od + ")&order=od,oprema_id,id" + (clan ? "&clan_id=eq." + encodeURIComponent(clan) : ""));
@@ -111,17 +117,37 @@ function izvInventar(){
   IZV.html = izvList("Inventar opreme", izvStanje(), tijelo);
 }
 
-/* Nabavna i sadašnja vrijednost po kategorijama (ravnomjerni otpis, kao na kartici Vrijednost). */
+/* Vrijednost opreme u razdoblju (korak 56): što je u uporabi na kraju razdoblja, po kategorijama, i što je u razdoblju
+   rashodovano. Rashodovano ne nestaje iz izvještaja, pa se godine nastavljaju: kraj jedne je početak sljedeće.
+   Komad bez datuma nabave računa se kao da je tu od početka; rashod bez datuma (stariji od dnevnika) kao rashod prije razdoblja. */
 function izvVrijednost(){
-  const ziva = S.items.filter(i => i.status !== "RASHODOVANO"), g = Number(POST.amortizacija_godina) || 5, poKat = {};
-  let nab = 0, sad = 0;
-  ziva.forEach(i => { const k = poKat[i.kat] = poKat[i.kat] || {n: 0, nab: 0, sad: 0}, s = sadVrijednost(i);
+  const od = IZV.od, doDana = IZV.do, g = Number(POST.amortizacija_godina) || 5, poKat = {};
+  const nabavljen = (i, dan) => !datumNabave(i) || datumNabave(i) <= dan;
+  const rashodovan = (i, dan) => i.status === "RASHODOVANO" && (!i.rashodovano || i.rashodovano <= dan);
+  const uUporabi = dan => S.items.filter(i => nabavljen(i, dan) && !rashodovan(i, dan));
+  const dan = isoLok(new Date(d(od).getTime() - 864e5));   // dan prije početka razdoblja
+  const pocetak = uUporabi(dan), kraj = uUporabi(doDana);
+  const novi = S.items.filter(i => datumNabave(i) && datumNabave(i) >= od && datumNabave(i) <= doDana);
+  const rash = S.items.filter(i => i.status === "RASHODOVANO" && i.rashodovano && i.rashodovano >= od && i.rashodovano <= doDana);
+  const bezDatuma = S.items.filter(i => i.status === "RASHODOVANO" && !i.rashodovano).length;
+  const kat = k => poKat[k] = poKat[k] || {n: 0, nab: 0, sad: 0, rn: 0, rnab: 0};
+  let nab = 0, sad = 0, rnab = 0;
+  kraj.forEach(i => { const k = kat(i.kat), s = vrijednostNaDan(i, d(doDana));
     k.n++; k.nab += i.vrijednost; k.sad += s; nab += i.vrijednost; sad += s; });
-  const red = Object.entries(poKat).sort((a, b) => b[1].nab - a[1].nab);
-  const tijelo = red.length ? `<table class="izv-t"><thead><tr><th>Kategorija</th><th class="num">Komada</th><th class="num">Nabavna vrijednost</th><th class="num">Sadašnja vrijednost</th></tr></thead><tbody>
-    ${red.map(([k, v]) => `<tr><td>${esc(KAT[k] || k)}</td><td class="num">${v.n}</td><td class="num">${eur(v.nab)}</td><td class="num">${eur(v.sad)}</td></tr>`).join("")}
-    </tbody><tfoot><tr><td>Ukupno</td><td class="num">${ziva.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td></tr></tfoot></table>
-    <p class="izv-zbroj">Sadašnja vrijednost je procjena: ravnomjerni otpis kroz ${brojRijec(g, "godinu", "godine", "godina")} od datuma nabave, a bez njega od datuma proizvodnje.</p>`
+  rash.forEach(i => { const k = kat(i.kat); k.rn++; k.rnab += i.vrijednost; rnab += i.vrijednost; });
+  const red = Object.entries(poKat).sort((a, b) => (b[1].nab - a[1].nab) || (b[1].rnab - a[1].rnab));
+  const zbrojNab = a => eur(a.reduce((x, i) => x + i.vrijednost, 0));
+  const tijelo = red.length ? `<table class="izv-t"><thead><tr><th>Kategorija</th><th class="num">Komada</th><th class="num">Nabavna vrijednost</th>
+      <th class="num">Vrijednost na dan ${esc(fmt(doDana))}</th><th class="num">Rashodovano u razdoblju</th><th class="num">Nabavna vrijednost rashodovanog</th></tr></thead><tbody>
+    ${red.map(([k, v]) => `<tr><td>${esc(KAT[k] || k)}</td><td class="num">${v.n}</td><td class="num">${eur(v.nab)}</td><td class="num">${eur(v.sad)}</td>
+      <td class="num">${v.rn || ""}</td><td class="num">${v.rn ? eur(v.rnab) : ""}</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Ukupno</td><td class="num">${kraj.length}</td><td class="num">${eur(nab)}</td><td class="num">${eur(sad)}</td>
+      <td class="num">${rash.length}</td><td class="num">${eur(rnab)}</td></tr></tfoot></table>
+    <p class="izv-zbroj">Na početku razdoblja u uporabi: ${komada(pocetak.length)} (nabavna vrijednost ${zbrojNab(pocetak)}).
+      Nabavljeno u razdoblju: ${komada(novi.length)} (${zbrojNab(novi)}). Rashodovano u razdoblju: ${komada(rash.length)} (${eur(rnab)}).
+      Na kraju razdoblja u uporabi: ${komada(kraj.length)} (${eur(nab)}).</p>
+    ${bezDatuma ? `<p class="izv-zbroj">${bezDatuma === 1 ? "Jedan rashodovani komad nema" : brojRijec(bezDatuma, "rashodovani komad nema", "rashodovana komada nemaju", "rashodovanih komada nema")} zapisan dan rashoda (rashodovan prije nego što se dan bilježio), pa se računa kao rashod prije ovog razdoblja.</p>` : ""}
+    <p class="izv-zbroj">Vrijednost na dan je procjena: ravnomjerni otpis kroz ${brojRijec(g, "godinu", "godine", "godina")} od datuma nabave, a bez njega od datuma proizvodnje.</p>`
     : `<p class="izv-zbroj">Još nema upisane opreme.</p>`;
-  IZV.html = izvList("Vrijednost opreme", izvStanje(), tijelo);
+  IZV.html = izvList("Vrijednost opreme", "razdoblje " + fmt(od) + " – " + fmt(doDana) + " · " + izvStanje(), tijelo);
 }

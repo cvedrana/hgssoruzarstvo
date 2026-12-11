@@ -157,6 +157,8 @@ create table if not exists public.oprema (
 alter table public.oprema add column if not exists mjesto_id text references public.mjesta(id);
 alter table public.oprema add column if not exists komplet   text references public.oprema(id);
 alter table public.oprema add column if not exists nabava    date;
+-- dan rashoda (korak 56): izvještaj vrijednosti po razdobljima; upisuje ga oprema_prije
+alter table public.oprema add column if not exists rashodovano date;
 alter table public.oprema add column if not exists vrsta     text references public.vrste(id);
 -- Sljedeći servis prema uputama proizvođača (sprave, nosila, AED, kompresor). Kad prođe, oprema se ne izdaje.
 alter table public.oprema add column if not exists servis_do date;
@@ -761,6 +763,13 @@ begin
   if new.mjesto_id is not null then
     select zona into v_zona from public.mjesta where id = new.mjesto_id;
     if found then new.zona := v_zona; end if;
+  end if;
+  -- dan rashoda upisuje baza i ne mijenja se; stari rashod bez datuma može ga dobiti jednom (nadogradnja iz dnevnika)
+  if new.status = 'RASHODOVANO' then
+    if tg_op = 'INSERT' or old.status <> 'RASHODOVANO' then new.rashodovano := public.danas();
+    else new.rashodovano := coalesce(old.rashodovano, new.rashodovano); end if;
+  else
+    new.rashodovano := null;
   end if;
   return new;
 end $$;
@@ -2764,10 +2773,23 @@ do $$ begin
   end if;
 end $$;
 
+-- Jednokratno, pri nadogradnji na 20261245: rashodovana oprema dobiva dan rashoda iz dnevnika (prva promjena u RASHODOVANO).
+-- Rashod stariji od dnevnika ostaje bez datuma; izvještaj ga broji kao rashod prije svakog razdoblja (korak 56).
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261245 then
+    update public.oprema o set rashodovano = x.dan
+      from (select dn.redak, min(dn.kad at time zone 'Europe/Zagreb')::date as dan from public.dnevnik dn
+             where dn.tablica = 'oprema' and dn.novo->>'status' = 'RASHODOVANO'
+               and (dn.staro is null or dn.staro->>'status' is distinct from 'RASHODOVANO')
+             group by dn.redak) x
+     where o.id = x.redak and o.status = 'RASHODOVANO' and o.rashodovano is null;
+  end if;
+end $$;
+
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261244'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261245'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
