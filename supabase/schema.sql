@@ -767,6 +767,7 @@ begin
   -- dan rashoda upisuje baza i ne mijenja se; stari rashod bez datuma može ga dobiti jednom (nadogradnja iz dnevnika)
   if new.status = 'RASHODOVANO' then
     if tg_op = 'INSERT' or old.status <> 'RASHODOVANO' then new.rashodovano := public.danas();
+    elsif coalesce(current_setting('oruzarna.nadogradnja', true), '') = '1' then null;   -- ispravak dana pri nadogradnji
     else new.rashodovano := coalesce(old.rashodovano, new.rashodovano); end if;
   else
     new.rashodovano := null;
@@ -2802,10 +2803,27 @@ do $$ begin
   end if;
 end $$;
 
+-- Prva verzija popunjavanja (20261245, 11. 12. 2026.) davala je dan i komadu koji je na početku dnevnika već bio
+-- rashodovan. Dan upisan prije 11. 12. mogao je doći samo iz popunjavanja, pa se briše i računa ponovno.
+create or replace function privatno.ispravi_dane_rashoda() returns int
+language plpgsql set search_path = public as $$
+begin
+  perform set_config('oruzarna.nadogradnja', '1', true);
+  update public.oprema set rashodovano = null where status = 'RASHODOVANO' and rashodovano < date '2026-12-11';
+  perform set_config('oruzarna.nadogradnja', '', true);
+  return privatno.popuni_dane_rashoda();
+end $$;
+revoke all on function privatno.ispravi_dane_rashoda() from public, anon, authenticated;
+do $$ begin
+  if coalesce((select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme'), 0) < 20261246 then
+    perform privatno.ispravi_dane_rashoda();
+  end if;
+end $$;
+
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261245'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261246'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
