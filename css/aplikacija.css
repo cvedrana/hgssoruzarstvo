@@ -1227,3 +1227,7 @@ svg.zig{display:block;width:100%;height:auto}
 /* Provjera kompleta po komadu (korak 59): svaki redak je dovoljno velik za dodir rukavicom. */
 .kpl-l{display:flex;flex-direction:column;gap:2px;margin:10px 0 4px}
 .kpl-r{min-height:44px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line2)}
+/* Fotografija proizvoda (korak 60): sličica na popisu, veća na kartici. */
+.red-sl{flex:0 0 auto;width:40px;height:40px;object-fit:cover;border-radius:6px;background:var(--surface2)}
+.kart-sl{display:block;padding:0;border:0;background:var(--surface2);border-radius:10px;overflow:hidden;margin:0 0 12px;cursor:zoom-in;max-width:100%}
+.kart-sl img{display:block;width:100%;max-height:220px;object-fit:contain}

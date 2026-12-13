@@ -45,3 +45,7 @@ select set_config('request.jwt.claims', '{}', false);
 insert into public.zaduznice_slike (zaduznica, clan_id, vrsta, put)
   select z, clan_id, 'UZETO', clan_id || '/' || z || '/uzeto-1-1.jpg'
     from (select coalesce(zaduznica, gen_random_uuid()) z, clan_id from public.zaduzenja where oprema_id = 'ZB-UZE-001' order by id limit 1) x;
+
+-- fotografija proizvoda (korak 60; aplikacija je upisuje nakon prijenosa u Storage)
+insert into public.proizvodi_slike (kljuc, naziv, proiz, put, dodao)
+  values (public.kljuc_proizvoda('Petzl Vertex Vent Helmet', 'Petzl', ''), 'Petzl Vertex Vent Helmet', 'Petzl', '11111111-1111-1111-1111-111111111111.jpg', 'Ivo Oružar');

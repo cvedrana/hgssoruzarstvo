@@ -74,6 +74,10 @@ function openItem(id){
     if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'U AKCIJI')">Izlazi na akciju</button>`;
     if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv) && !glavna.includes("servisForm")) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
+    // korak 60: jedna fotografija za sve komade istog proizvoda
+    ostalo += `<button class="btn alt" onclick="this.nextElementSibling.click()">${slikaProizvoda(i) ? "Zamijeni fotografiju" : "Dodaj fotografiju proizvoda"}</button>
+      <input type="file" accept="image/*" hidden onchange="postaviSlikuProizvoda(${js(i.id)}, this)">`;
+    if(slikaProizvoda(i)) ostalo += `<button class="btn alt" onclick="makniSlikuProizvoda(${js(i.id)})">Makni fotografiju</button>`;
     if(["NA SERVISU", "NA PREGLEDU"].includes(i.status) && !i.psa) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA STANJU')">Vrati u uporabu</button>`;
     if(i.status === "NA STANJU" && !i.komplet) ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'NA SERVISU')">Na servis</button>`;
     if(i.status === "KARANTENA" && i.prijava && i.prijava.id && i.prijava.clan) ostalo += `<button class="btn alt" onclick="odbaciPrijavuForm(${js(i.id)})">Odbaci prijavu</button>`;
@@ -97,6 +101,8 @@ function openItem(id){
       <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button>
     </div>
     <div class="sheet-b">
+      ${slikaProizvoda(i) ? `<button type="button" class="kart-sl" onclick="pogledajSlikuProizvoda(${js(i.id)})" aria-label="Povećaj fotografiju proizvoda">
+        <img data-kanta="proizvodi" data-put="${esc(slikaProizvoda(i))}" alt="Fotografija proizvoda ${esc(i.naziv)}"></button>` : ""}
       ${i.status === "KARANTENA" ? `<div class="note d"><b>Karantena.</b> ${i.prijava ? "Prijava " + esc(prijavaTekst(i)) + ". " : ""}Komad je izdvojen i ne smije se koristiti dok ga oružar ne pregleda i ne odluči.${i.psa ? " U uporabu se vraća ispravnim pregledom" + (i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : "") + "." : ""}${or && nep.length ? " Prije povratka u uporabu pregledaj sigurnosnu opremu u kompletu: " + esc(nep.map(x => x.id).join(", ")) + "." : ""}</div>` : ""}
       ${i.psa && i.status === "NA PREGLEDU" ? `<div class="note w"><b>Čeka pregled.</b> U uporabu se vraća ispravnim pregledom${i.pregledOd ? " od " + fmt(i.pregledOd) + " nadalje" : ""}.</div>` : ""}
       ${z0 ? `<div class="note w"><b>Zona ${esc(z.id)}, oprema za akciju.</b> Ne posuđuje se ni za vježbu ni za vikend.</div>` : ""}

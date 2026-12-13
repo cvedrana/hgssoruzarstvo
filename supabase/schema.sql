@@ -2199,6 +2199,60 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('zaduznice', 'zaduznice', false, 4194304, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+-- Fotografija proizvoda (korak 60): jedna za sve komade istog naziva, proizvođača i modela (velika i mala slova i
+-- razmaci na krajevima se ne razlikuju). Slika je u privatnom spremištu „proizvodi“; vide je članovi, postavlja oružar.
+create table if not exists public.proizvodi_slike (
+  kljuc  text primary key,
+  naziv  text not null,
+  proiz  text not null default '',
+  model  text not null default '',
+  put    text not null check (put ~ '^[0-9a-f-]{36}\.jpg$'),
+  dodao  text not null default '',
+  dodano timestamptz not null default now()
+);
+alter table public.proizvodi_slike enable row level security;
+drop policy if exists citanje on public.proizvodi_slike;
+-- vide je i tablet u stanici (na njemu se oprema uzima), zato prijavljen(), a ne ja()
+create policy citanje on public.proizvodi_slike for select to authenticated using (public.prijavljen());
+create or replace function public.kljuc_proizvoda(p_naziv text, p_proiz text, p_model text) returns text
+language sql immutable as $$
+  select lower(trim(coalesce(p_naziv, ''))) || '|' || lower(trim(coalesce(p_proiz, ''))) || '|' || lower(trim(coalesce(p_model, '')))
+$$;
+-- Postavlja ili mijenja fotografiju proizvoda (p_put prazan: miče je). Vraća prethodnu sliku, da je aplikacija obriše.
+create or replace function public.postavi_sliku_proizvoda(p_naziv text, p_proiz text, p_model text, p_put text)
+returns text language plpgsql security definer set search_path = public as $$
+declare k text := public.kljuc_proizvoda(p_naziv, p_proiz, p_model); v_stara text;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  if trim(coalesce(p_naziv, '')) = '' then raise exception 'Proizvod nema naziv.'; end if;
+  perform pg_advisory_xact_lock(hashtext('proizvod:' || k));   -- dva oružara i za prvu sliku: druga vidi prvu i vraća je za brisanje
+  select put into v_stara from public.proizvodi_slike where kljuc = k for update;
+  if nullif(p_put, '') is null then
+    delete from public.proizvodi_slike where kljuc = k;
+    return v_stara;
+  end if;
+  if p_put !~ '^[0-9a-f-]{36}\.jpg$' or not exists (select 1 from storage.objects where bucket_id = 'proizvodi' and name = p_put) then
+    raise exception 'Fotografija nije spremljena. Pokušaj ponovno.';
+  end if;
+  insert into public.proizvodi_slike (kljuc, naziv, proiz, model, put, dodao)
+  values (k, trim(p_naziv), trim(coalesce(p_proiz, '')), trim(coalesce(p_model, '')), p_put, coalesce(public.moje_ime(), ''))
+  on conflict (kljuc) do update set put = excluded.put, dodao = excluded.dodao, dodano = now();
+  return case when v_stara is distinct from p_put then v_stara end;
+end $$;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('proizvodi', 'proizvodi', false, 2097152, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "proizvodi citanje" on storage.objects;
+create policy "proizvodi citanje" on storage.objects for select to authenticated
+  using (bucket_id = 'proizvodi' and public.prijavljen());
+drop policy if exists "proizvodi unos" on storage.objects;
+create policy "proizvodi unos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'proizvodi' and public.je_oruzar() and name ~ '^[0-9a-f-]{36}\.jpg$');
+drop policy if exists "proizvodi brisanje" on storage.objects;
+create policy "proizvodi brisanje" on storage.objects for delete to authenticated
+  using (bucket_id = 'proizvodi' and public.je_oruzar());
+
 -- Dokumenti uz pregled i servis (korak 58): čitaju ih članovi (povijest komada), sprema oružar pod oznakom komada.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('dokumenti', 'dokumenti', false, 10485760, array['application/pdf','image/jpeg'])
@@ -2558,7 +2612,7 @@ grant select, insert, update, delete on public.potrosno, public.rokovi, public.m
 grant select, insert, update on public.nabava_plan to authenticated;
 grant select, insert, update on public.vrste, public.roba_artikli, public.roba_zaliha to authenticated;
 grant select on public.roba_izdano, public.roba_zahtjevi to authenticated;
-grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje to authenticated;
+grant select on public.zaduzenja, public.dnevnik, public.oprema_stanje, public.proizvodi_slike to authenticated;
 grant select, insert, delete on public.zaduznice_slike to authenticated;
 grant select on public.obavijesti_pretplate to authenticated;
 grant select on public.blagajna, public.blagajna_popisi to authenticated;   -- pišu se samo kroz funkcije
@@ -2755,6 +2809,7 @@ language sql stable set search_path = public as $$
     'rZah',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.roba_zahtjevi x order by x.id desc limit 300) y), '[]'),
     'plan',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.nabava_plan x order by x.id desc limit 300) y), '[]'),
     'slz',      coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.zaduznice_slike x), '[]'),
+    'slp',      coalesce((select jsonb_agg(jsonb_build_object('kljuc', x.kljuc, 'put', x.put) order by x.kljuc) from public.proizvodi_slike x), '[]'),
     'cl',       case when public.je_oruzar() then coalesce((select jsonb_agg(to_jsonb(x) order by x.ime) from public.clanovi x), '[]') else '[]' end,
     'ja',       (select jsonb_build_object('velicine', c.velicine, 'mora_promijeniti_lozinku', c.mora_promijeniti_lozinku, 'blagajna', c.blagajna)
                    from public.clanovi c where c.user_id = auth.uid()),
@@ -2782,7 +2837,7 @@ grant execute on function
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text), public.zaprimi_povrat(jsonb), public.ponisti_povrat(bigint[]),
-  public.potvrdi_komplet(text, text), public.provjeri_komplet(text, text[], text, text[]), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
+  public.potvrdi_komplet(text, text), public.postavi_sliku_proizvoda(text, text, text, text), public.kljuc_proizvoda(text, text, text), public.provjeri_komplet(text, text[], text, text[]), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
@@ -2936,7 +2991,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261249'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261250'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

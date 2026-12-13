@@ -104,6 +104,7 @@ function redGrupe(g, opc){
   const bezPlusa = opc && opc.bezPlusa;
   return `<div class="red gr" role="button" tabindex="0" onclick="otvoriGrupu(${js(gid)})" onkeydown="if(event.key==='Enter')otvoriGrupu(${js(gid)})">
     <span class="kat">${esc(i.kat)}</span>
+    ${slikaProizvoda(i) ? `<img class="red-sl" data-kanta="proizvodi" data-put="${esc(slikaProizvoda(i))}" alt="">` : ""}
     <span class="red-m"><span class="red-t">${esc(i.naziv)}${g.n > 1 ? `<span class="x">× ${g.n}</span>` : ""}</span>
       <span class="red-s">${esc(pod)}</span></span>
     <span class="red-p">${pill}</span>
