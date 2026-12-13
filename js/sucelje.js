@@ -295,7 +295,7 @@ async function odjavaSad(){
   if(tk) authPoziv("logout?scope=local", {}, tk).catch(() => {});
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   TAB = "ploca"; TABS = []; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
-  BL = {od: "", do: "", vrsta: "", clan: "", html: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
+  BL = {od: "", do: "", vrsta: "", clan: "", html: "", godina: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
   zaboraviPodatke(); zaboraviUcitavanja();
   KOS = []; kosSpremi();
   ocistiOdabir();

@@ -53,7 +53,7 @@ test('provjera kompleta: skeniran komad je označen, neoznačen fali i vidi se u
     await sheet.getByRole('button', { name: 'Gotovo' }).click();
     await expect(sheet.locator(`.kpl-r input[value="${dj[0]}"]`)).toBeChecked();
     await sheet.getByRole('button', { name: 'Spremi provjeru' }).click();
-    await expect(poruka(page)).toContainText('zapisano da fali');
+    await expect(page.locator('.toast', { hasText: 'zapisano da fali' })).toBeVisible();   // poruka o kameri zna stići kasnije
     expect(sql(`select nalaz || ':' || array_to_string(nedostaje, ',') from public.pregledi where oprema_id = 'ZB-KPL-001' order by id desc limit 1`))
       .toBe('KOMPLET NEPOTPUN:' + dj.slice(1).join(','));
     expect(sql(`select array_to_string(nedostaje_u_kompletu, ',') from public.oprema_stanje where id = 'ZB-KPL-001'`)).toBe(dj.slice(1).join(','));
