@@ -71,13 +71,27 @@ const noviUuid = () => crypto.randomUUID ? crypto.randomUUID()
 async function posaljiDokument(oprema, f){
   if(!f) return null;
   const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
-  if(pdf && f.size > 10485760) throw new Error("PDF je veći od 10 MB. Spremi ga manjeg ili ga slikaj.");
+  if(pdf && f.size > 10485760) throw new Error("PDF je veći od 10 MB. Smanji ga ili ga fotografiraj.");
   const tijelo = pdf ? f : await smanjiSliku(f, 2000, 0.8), ime = noviUuid() + (pdf ? ".pdf" : ".jpg"), put = oprema + "/" + ime;
-  const {r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + encodeURIComponent(oprema) + "/" + ime, {method: "POST",
-    headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": pdf ? "application/pdf" : "image/jpeg"}, body: tijelo},
-    true, CEKANJE.slanje);
-  if(!r.ok) throw new Error("Dokument nije spremljen. Pokušaj ponovno.");
+  let r;
+  try{
+    ({r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + encodeURIComponent(oprema) + "/" + ime, {method: "POST",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": pdf ? "application/pdf" : "image/jpeg"}, body: tijelo},
+      true, CEKANJE.slanje));
+  }catch(e){ r = null; }   // pregled ili servis još nije upisan, pa „možda je spremljeno“ ne vrijedi
+  if(!r || !r.ok) throw new Error("Dokument nije spremljen. Pregled ili servis nije upisan. Pokušaj ponovno.");
   return put;
+}
+/* Upis s dokumentom: prvo dokument, pa upis. Ako upis ne prođe (a nije pitanje veze, kad je možda ipak upisan),
+   dokument se briše, da u spremištu ne ostaju datoteke bez zapisa. */
+async function sDokumentom(oprema, f, upis){
+  const put = await posaljiDokument(oprema, f);
+  try{ return await upis(put); }
+  catch(e){
+    if(put && !e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + put.split("/").map(encodeURIComponent).join("/"), {method: "DELETE",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+    throw e;
+  }
 }
 async function otvoriDokument(put){
   const w = window.open("", "_blank");   // prozor se otvara odmah, inače ga preglednik blokira

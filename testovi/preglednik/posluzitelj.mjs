@@ -128,7 +128,7 @@ async function storage(req, res, put) {
   if (req.method === 'POST' && put.startsWith('object/sign/')) {
     const kanta = put.slice('object/sign/'.length);
     const { paths } = JSON.parse((await tijelo(req)).toString() || '{}');
-    if (!paths) return json(res, 200, { signedURL: `/object/public/${kanta}?token=test` });   // jedna datoteka (dokument)
+    if (!paths) return json(res, 200, { signedURL: `/object/public/${decodeURIComponent(kanta)}?token=test` });   // jedna datoteka (dokument)
     return json(res, 200, paths.map((p) => ({ path: p, signedURL: `/object/public/${kanta}/${p}?token=test` })));
   }
   if (req.method === 'POST' && put.startsWith('object/')) {

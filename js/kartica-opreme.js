@@ -234,7 +234,7 @@ async function spremiServis(id){
   if(slj && (slj <= dat || slj <= iso(0))){ greskaPolja("s_do", "Sljedeći servis mora biti nakon današnjeg dana."); return; }
   const i = byId(id), naPregled = i && i.psa && i.status === "NA SERVISU";
   const dok = el("s_dok") && el("s_dok").files[0], nap = val("s_nap");
-  if(await radnja(async () => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: nap, p_dokument: await posaljiDokument(id, dok)}),
+  if(await radnja(() => sDokumentom(id, dok, put => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: nap, p_dokument: put})),
     naPregled ? "Servis je upisan. Prije uporabe upiši pregled." : "Servis je upisan.", true)) openItem(id);
 }
 function logCheck(id){
@@ -275,7 +275,7 @@ function doCheck(id){
   const dok = el("c_dok") && el("c_dok").files[0];
   const p = {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
     p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null};
-  return radnja(async () => rpc("upisi_pregled", Object.assign(p, {p_dokument: await posaljiDokument(id, dok)})), poruka);
+  return radnja(() => sDokumentom(id, dok, put => rpc("upisi_pregled", Object.assign(p, {p_dokument: put}))), poruka);
 }
 function setStatus(id, st){
   const i = byId(id), prije = i && i.status;
