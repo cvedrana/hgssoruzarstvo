@@ -31,7 +31,7 @@ shema() { if [ "${OBNOVA_BEZ_PROSIRENJA:-}" = 1 ]; then sed -E '/^create extensi
 verzija() { grep -o "'verzija_sheme', '[0-9]*'" | grep -o '[0-9][0-9]*' | head -1; }
 
 # šifrirana kopija (korak 44): privatni ključ age iz KOPIJA_KLJUC; dešifrirana kopija je samo u privremenoj mapi
-case "$KOPIJA" in *.age)
+case "$(tr '[:upper:]' '[:lower:]' <<<"$KOPIJA")" in *.age)
   [ -n "${KOPIJA_KLJUC:-}" ] && [ -f "$KOPIJA_KLJUC" ] || { echo "Kopija je šifrirana. Postavi KOPIJA_KLJUC na datoteku s privatnim ključem." >&2; exit 1; }
   command -v age >/dev/null || { echo "Za šifriranu kopiju treba alat age." >&2; exit 1; }
   age -d -i "$KOPIJA_KLJUC" -o "$RADNA/kopija.sql.gz" "$KOPIJA" || { echo "Kopija se ne može dešifrirati tim ključem." >&2; exit 1; }

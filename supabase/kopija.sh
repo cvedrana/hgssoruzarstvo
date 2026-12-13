@@ -13,6 +13,14 @@ BAZA="${1:?Upotreba: supabase/kopija.sh <adresa baze> <datoteka.sql.gz>}"
 IZLAZ="${2:?Upotreba: supabase/kopija.sh <adresa baze> <datoteka.sql.gz>}"
 PG_DUMP="${PG_DUMP:-pg_dump}"; PSQL_BIN="${PSQL_BIN:-psql}"
 RADNA="$(mktemp -d)"; trap 'rm -rf "${RADNA:?}"' EXIT
+# šifrirano ime i ključ moraju ići zajedno: prazna tajna u radnom toku ne smije tiho dati nešifriranu kopiju s imenom .age
+case "$IZLAZ" in
+  *.age) [ -n "${KOPIJA_PRIMATELJ:-}" ] || { echo "Kopija $IZLAZ treba biti šifrirana, a KOPIJA_PRIMATELJ (javni ključ) je prazan." >&2; exit 1; };;
+  *) [ -z "${KOPIJA_PRIMATELJ:-}" ] || { echo "Šifrirana kopija treba ime koje završava s .age." >&2; exit 1; };;
+esac
+case "${KOPIJA_PRIMATELJ:-}" in age1pq1*)
+  echo "Javni ključ je postkvantni (age1pq1…), a age na poslužiteljima GitHuba ga ne zna. Napravi ključ s age-keygen -pq=false." >&2; exit 1;;
+esac
 
 verzija=$("$PSQL_BIN" "$BAZA" -XAtc "select vrijednost from public.postavke where kljuc = 'verzija_sheme'")
 # pg_dump upozorava na kružne strane ključeve (oprema, blagajna): obnova zato učitava s isključenim okidačima

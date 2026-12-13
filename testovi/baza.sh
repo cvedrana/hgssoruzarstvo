@@ -135,7 +135,12 @@ else
   fi
   # šifrirana kopija (korak 44): bez ključa se ne čita, krivim ključem se ne vraća, a pravim vraća iste podatke
   if command -v age-keygen >/dev/null; then
-    age-keygen -pq=false -o "$RADNA_T/kljuc.txt" 2>/dev/null; age-keygen -pq=false -o "$RADNA_T/krivi.txt" 2>/dev/null
+    # klasični ključ: age od 1.3 sam radi postkvantni (treba -pq=false), a stariji (npr. 1.2 na Ubuntuu) tu opciju ne zna
+    kljuc() { age-keygen -pq=false -o "$1" 2>/dev/null || age-keygen -o "$1" 2>/dev/null; }
+    kljuc "$RADNA_T/kljuc.txt"; kljuc "$RADNA_T/krivi.txt"
+    if KOPIJA_PRIMATELJ="" supabase/kopija.sh "dbname=$I" "$RADNA_T/prazan.sql.gz.age" >/dev/null 2>&1 || [ -e "$RADNA_T/prazan.sql.gz.age" ]; then
+      echo "✗ kopija s imenom .age i praznim ključem nije odbijena"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    fi
     if ! KOPIJA_PRIMATELJ="$(age-keygen -y "$RADNA_T/kljuc.txt")" supabase/kopija.sh "dbname=$I" "$RADNA_T/kopija.sql.gz.age" >/dev/null 2>&1; then
       echo "✗ šifrirana kopija se ne može napraviti"; PALO_PRIJE=$((PALO_PRIJE + 1))
     elif gzip -t "$RADNA_T/kopija.sql.gz.age" 2>/dev/null || grep -aq 'COPY public' "$RADNA_T/kopija.sql.gz.age"; then
