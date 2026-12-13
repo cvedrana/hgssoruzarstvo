@@ -2,6 +2,9 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Blagajna: pregled po mjesecima i predujmovi po članu (korak 61, prvi dio):
+  - Kartica „Po mjesecima“: za odabranu godinu stanje gotovine na početku svakog mjeseca, ulaz, izlaz i stanje na kraju. Kraj jednog mjeseca je početak sljedećeg, a početak godine je kraj prethodne.
+  - Kartica „Predujmovi po članu“: koliko otvorenih predujmova tko ima, koliko je izdano, koliko treba vratiti ili isplatiti i koliko ih čeka obračun.
 - Fotografija proizvoda (korak 60):
   - Oružar na kartici komada doda fotografiju proizvoda („Dodaj fotografiju proizvoda“). Vrijedi za sve komade istog naziva, proizvođača i modela, pa se slika jednom, a ne za svaki komad.
   - Sličica je na popisu opreme, a veća slika na kartici. Dodir je povećava. Vide je svi članovi.
