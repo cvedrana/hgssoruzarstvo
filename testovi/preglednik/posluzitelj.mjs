@@ -7,6 +7,7 @@
 import http from 'node:http';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
 import { obradi as clanovi, Greska } from '../../supabase/functions/clanovi/clanovi.js';
 
@@ -126,11 +127,18 @@ async function auth(req, res, put, url) {
 async function storage(req, res, put) {
   if (req.method === 'POST' && put.startsWith('object/sign/')) {
     const kanta = put.slice('object/sign/'.length);
-    const { paths = [] } = JSON.parse((await tijelo(req)).toString() || '{}');
+    const { paths } = JSON.parse((await tijelo(req)).toString() || '{}');
+    if (!paths) return json(res, 200, { signedURL: `/object/public/${kanta}?token=test` });   // jedna datoteka (dokument)
     return json(res, 200, paths.map((p) => ({ path: p, signedURL: `/object/public/${kanta}/${p}?token=test` })));
   }
   if (req.method === 'POST' && put.startsWith('object/')) {
-    SLIKE.set(put.slice('object/'.length), await tijelo(req));
+    const kljuc = decodeURIComponent(put.slice('object/'.length));
+    SLIKE.set(kljuc, await tijelo(req));
+    // dokument uz pregled ili servis (korak 58): baza provjerava da je spremljen, pa ga upiši i u storage.objects
+    if (kljuc.startsWith('dokumenti/') && process.env.TEST_BAZA) {
+      execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-v', `ime=${kljuc.slice('dokumenti/'.length)}`,
+        ], { input: "insert into storage.objects (bucket_id, name) values ('dokumenti', :'ime');" });   // -c ne zamjenjuje :'ime'
+    }
     return json(res, 200, { Key: put.slice('object/'.length) });
   }
   if (req.method === 'GET' && put.startsWith('object/public/')) {

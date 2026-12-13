@@ -246,6 +246,17 @@ alter table public.dogadaji drop constraint if exists dogadaji_opis_duljina;
 update public.dogadaji set opis = left(opis, 2000) where length(opis) > 2000;
 alter table public.dogadaji add constraint dogadaji_opis_duljina check (length(opis) <= 2000);
 
+-- Dokument uz pregled ili servis (korak 58): zapisnik, servisni izvještaj ili certifikat, jedan PDF ili fotografija
+-- u privatnom spremištu „dokumenti“, pod oznakom komada. Upisuje se samo kroz upisi_pregled i upisi_servis.
+alter table public.pregledi add column if not exists dokument text;
+alter table public.dogadaji add column if not exists dokument text;
+alter table public.pregledi drop constraint if exists pregledi_dokument_oblik;
+alter table public.pregledi add constraint pregledi_dokument_oblik
+  check (dokument is null or dokument = oprema_id || '/' || substring(dokument from '[^/]+$') and dokument ~ '/[0-9a-f-]{36}\.(pdf|jpg)$');
+alter table public.dogadaji drop constraint if exists dogadaji_dokument_oblik;
+alter table public.dogadaji add constraint dogadaji_dokument_oblik
+  check (dokument is null or dokument = oprema_id || '/' || substring(dokument from '[^/]+$') and dokument ~ '/[0-9a-f-]{36}\.(pdf|jpg)$');
+
 create table if not exists public.zaduzenja (
   id            bigint generated always as identity primary key,
   oprema_id     text not null references public.oprema(id),
@@ -1019,9 +1030,22 @@ begin
   return n;
 end $$;
 
+-- Dokument uz pregled ili servis mora biti već spremljen u spremište, pod oznakom tog komada (korak 58).
+create or replace function public.provjeri_dokument(p_oprema text, p_put text) returns text
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if nullif(p_put, '') is null then return null; end if;
+  if split_part(p_put, '/', 1) <> p_oprema or p_put !~ '^[^/]+/[0-9a-f-]{36}\.(pdf|jpg)$'
+     or not exists (select 1 from storage.objects where bucket_id = 'dokumenti' and name = p_put) then
+    raise exception 'Dokument nije spremljen. Pokušaj ponovno.';
+  end if;
+  return p_put;
+end $$;
+
 -- Oružar upisuje pregled sigurnosne opreme.
+drop function if exists public.upisi_pregled(text, date, text, text, text, date, int);
 create or replace function public.upisi_pregled(p_oprema text, p_datum date, p_pregledao text,
-    p_nalaz text, p_napomena text default '', p_dat_proiz date default null, p_vijek int default null)
+    p_nalaz text, p_napomena text default '', p_dat_proiz date default null, p_vijek int default null, p_dokument text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema; v_nep text;
 begin
@@ -1040,9 +1064,9 @@ begin
                              vijek = coalesce(p_vijek, vijek)
      where id = o.id;
   end if;
-  insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena)
+  insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena, dokument)
   values (o.id, p_datum, coalesce(nullif(trim(p_pregledao), ''), public.moje_ime()),
-          p_nalaz, coalesce(trim(p_napomena), ''));
+          p_nalaz, coalesce(trim(p_napomena), ''), public.provjeri_dokument(o.id, p_dokument));
   if p_nalaz in ('ZA RASHOD', 'ZA SERVIS') then
     update public.oprema
        set status = case when p_nalaz = 'ZA RASHOD' then 'RASHODOVANO' else 'NA SERVISU' end
@@ -2124,6 +2148,22 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('zaduznice', 'zaduznice', false, 4194304, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+-- Dokumenti uz pregled i servis (korak 58): čitaju ih članovi (povijest komada), sprema oružar pod oznakom komada.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('dokumenti', 'dokumenti', false, 10485760, array['application/pdf','image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "dokumenti citanje" on storage.objects;
+create policy "dokumenti citanje" on storage.objects for select to authenticated
+  using (bucket_id = 'dokumenti' and public.ja() is not null);
+drop policy if exists "dokumenti unos" on storage.objects;
+create policy "dokumenti unos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'dokumenti' and public.je_oruzar() and name ~ '^[^/]+/[0-9a-f-]{36}\.(pdf|jpg)$'
+    and exists (select 1 from public.oprema o where o.id = (storage.foldername(objects.name))[1]));
+drop policy if exists "dokumenti brisanje" on storage.objects;
+create policy "dokumenti brisanje" on storage.objects for delete to authenticated
+  using (bucket_id = 'dokumenti' and public.je_oruzar());
+
 drop policy if exists "zaduznice citanje" on storage.objects;
 create policy "zaduznice citanje" on storage.objects for select to authenticated
   using (bucket_id = 'zaduznice' and ((storage.foldername(name))[1] = public.ja()::text or public.je_oruzar()));
@@ -2476,7 +2516,9 @@ grant select, insert, update, delete on public.dezurstva to authenticated;
 -- Servis je obavljen: novi rok sljedećeg servisa i zapis u povijest komada.
 -- Komad koji je bio na servisu vraća se na mjesto, a sigurnosna oprema prvo na pregled.
 -- Upis starijeg servisa (dopuna povijesti) ne mijenja noviji rok.
-create or replace function public.upisi_servis(p_oprema text, p_datum date, p_servis_do date, p_napomena text default '')
+drop function if exists public.upisi_servis(text, date, date, text);
+create or replace function public.upisi_servis(p_oprema text, p_datum date, p_servis_do date, p_napomena text default '',
+    p_dokument text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema;
 begin
@@ -2491,11 +2533,11 @@ begin
   if not exists (select 1 from public.dogadaji where oprema_id = o.id and vrsta = 'SERVIS' and datum > p_datum) then
     update public.oprema set servis_do = p_servis_do where id = o.id;
   end if;
-  insert into public.dogadaji (oprema_id, datum, vrsta, opis, odluka, prijavio)
+  insert into public.dogadaji (oprema_id, datum, vrsta, opis, odluka, prijavio, dokument)
   values (o.id, p_datum, 'SERVIS', coalesce(nullif(trim(p_napomena), ''), 'Servis obavljen.'),
           case when p_servis_do is null then 'Sljedeći servis nije zadan.'
                else 'Sljedeći servis do ' || to_char(p_servis_do, 'FMDD. FMMM. YYYY') || '.' end,
-          coalesce(public.moje_ime(), ''));
+          coalesce(public.moje_ime(), ''), public.provjeri_dokument(o.id, p_dokument));
   if o.status = 'NA SERVISU' then
     perform set_config('oruzarna.rpc', '1', true);
     -- sigurnosna oprema i komplet s nepregledanom sigurnosnom opremom nakon servisa čekaju pregled
@@ -2680,11 +2722,11 @@ grant execute on function
   public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
-  public.upisi_pregled(text, date, text, text, text, date, int), public.upisi_preglede(text[], date, text, text, text),
+  public.upisi_pregled(text, date, text, text, text, date, int, text), public.upisi_preglede(text[], date, text, text, text),
   public.pregled_od(public.oprema), public.nepregledani_sadrzaj(public.oprema),
   public.pregled_vrijedi_do(date), public.rok_uporabe(public.oprema), public.psa_razlog(public.oprema), public.zapreka(public.oprema, boolean),
   public.prijavi_dogadaj(text, date, text), public.odbaci_prijavu(bigint, text), public.odbaci_prijave_clana(uuid, timestamptz, text),
-  public.postavi_status(text, text), public.upisi_servis(text, date, date, text),
+  public.postavi_status(text, text), public.upisi_servis(text, date, date, text, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
@@ -2843,7 +2885,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261247'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261248'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
