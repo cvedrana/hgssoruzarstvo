@@ -27,3 +27,26 @@ reset role; select set_config('request.jwt.claims', '{}', true);
 select t.kao('clan@test.hr');
 select t.ok(not exists (select 1 from storage.objects where bucket_id = 'racuni'), 'član bez prava ne vidi račune');
 reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- zaključenje predujma s računom; tablet u stanici i blagajnik kojemu je pravo oduzeto ne vide račune (pregled PR-a #105)
+select t.kao('procelnik@test.hr');
+insert into storage.objects (bucket_id, name) values ('racuni', '44444444-4444-4444-4444-444444444444.jpg');
+select public.blagajna_upis('PREDUJAM', 3000, null, '', t.id('clan@test.hr'));
+select public.blagajna_upis('ZAKLJUCENJE', 0, null, 'Izgubljen dio računa', null,
+  (select id from public.blagajna where vrsta = 'PREDUJAM' order by id desc limit 1), 2500, '44444444-4444-4444-4444-444444444444.jpg');
+select t.ok((select racun from public.blagajna where vrsta = 'ZAKLJUCENJE') = '44444444-4444-4444-4444-444444444444.jpg', 'zaključenje pamti račun');
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.admin_novi('stanica@test.hr', 'lozinka-za-testove');
+insert into public.clanovi (id, user_id, email, ime, uloga, aktivan)
+select '10000000-0000-4000-8000-0000000000aa', id, 'stanica@test.hr', 'Stanica', 'stanica', true from auth.users where email = 'stanica@test.hr';
+select t.kao('stanica@test.hr');
+select t.ok(not exists (select 1 from storage.objects where bucket_id = 'racuni'), 'tablet u stanici ne vidi račune');
+reset role; select set_config('request.jwt.claims', '{}', true);
+update public.clanovi set blagajna = true where id = t.id('clan@test.hr');
+select t.kao('clan@test.hr');
+select t.ok(exists (select 1 from storage.objects where bucket_id = 'racuni'), 'član s pravom na blagajnu vidi račune');
+reset role; select set_config('request.jwt.claims', '{}', true);
+update public.clanovi set blagajna = false where id = t.id('clan@test.hr');
+select t.kao('clan@test.hr');
+select t.ok(not exists (select 1 from storage.objects where bucket_id = 'racuni'), 'kad mu se pravo oduzme, više ih ne vidi');
+reset role; select set_config('request.jwt.claims', '{}', true);

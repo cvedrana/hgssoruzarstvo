@@ -153,7 +153,7 @@ async function otvoriDokument(put){
 
 /* ---------- račun uz blagajnu (korak 61) ---------- */
 // Fotografija računa uz trošak ili obračun predujma: smanji se na 1600 px i ide u privatno spremište „racuni“.
-const racunPolje = idp => `<div class="f full"><label for="${idp}">Fotografija računa <span class="opc">(nije obavezno)</span></label>
+const racunPolje = idp => `<div class="f full"><label for="${idp}">Fotografija računa <span class="opc">(nije obavezna)</span></label>
   <input type="file" id="${idp}" accept="image/*"></div>`;
 async function sRacunom(f, upis){
   if(!f) return upis(null);
