@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Fotografija proizvoda (korak 60):
+  - Oružar na kartici komada doda fotografiju proizvoda („Dodaj fotografiju proizvoda“). Vrijedi za sve komade istog naziva, proizvođača i modela, pa se slika jednom, a ne za svaki komad.
+  - Sličica je na popisu opreme, a veća slika na kartici. Dodir je povećava. Vide je svi članovi.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „proizvodi“ stvara se samo.
 - Popis sadržaja kompleta (korak 59):
   - „Provjeri komplet“ zamjenjuje „Komplet je potpun“. Otvara popis sadržaja: svaki komad se označi kvačicom ili skenira (gumb „Skeniraj sadržaj“). Ništa nije unaprijed označeno.
   - Što ostane neoznačeno, zapisuje se: u povijesti piše „Provjera kompleta: nepotpun“ i što fali. Zona 0 nije spremna dok se komplet ponovno ne provjeri potpun.

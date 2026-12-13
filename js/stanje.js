@@ -142,7 +142,7 @@ async function dohvatiPodatke(){
     try{ bl[3] = await rpc("clanovi_za_blagajnu"); }catch(e){ if(e && e.mreza) throw e; }
   }
   return {zone: s.zone, mj: s.mj, kat: s.kat, oprema: s.oprema, otvorena: s.otvorena, povijest: s.povijest, pot: s.pot, rok: s.rok,
-    post: s.post, vani: s.vani, vrste: s.vrste, rArt: s.rArt, rZal: s.rZal, rIzd: s.rIzd, rZah: s.rZah, plan: s.plan, slz: s.slz,
+    post: s.post, vani: s.vani, vrste: s.vrste, rArt: s.rArt, rZal: s.rZal, rIzd: s.rIzd, rZah: s.rZah, plan: s.plan, slz: s.slz, slp: s.slp || [],
     cl: pravaOruzara() ? (s.cl || []) : [], bl, vel: (ja && ja.velicine) || {}};
 }
 async function dohvatiPodatkePoDijelovima(){
@@ -150,7 +150,7 @@ async function dohvatiPodatkePoDijelovima(){
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
   const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });
-  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, dog] = await Promise.all([
+  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
     sve("mjesta", "select=*&order=redoslijed,id"),
     sve("kategorije", "select=*&order=kod"),
@@ -167,7 +167,8 @@ async function dohvatiPodatkePoDijelovima(){
     neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
     neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
-    neobavezno(sve("zaduznice_slike", "select=*&order=id"))]);
+    neobavezno(sve("zaduznice_slike", "select=*&order=id")),
+    neobavezno(rest("proizvodi_slike?select=kljuc,put&order=kljuc"))]);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
   if(!za || JA !== za) return null;   // odjava ili drugi član usred učitavanja: ovi podaci ionako ne vrijede
   const nadji = pravaOruzara() ? cl.find(c => c.id === za.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(za.id)))) || [])[0];
@@ -184,10 +185,11 @@ async function dohvatiPodatkePoDijelovima(){
   const bl = smijeBlagajnu() ? await Promise.all([ili(sve("blagajna", "select=*&order=id")),
     ili(rest("blagajna_popisi?select=*&order=id.desc&limit=30")), ili(sve("dezurstva", "select=*&order=datum.desc,id.desc")),
     pravaOruzara() ? Promise.resolve(null) : neobavezno(rpc("clanovi_za_blagajnu"))]) : null;
-  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, cl, bl, vel: (ja && ja.velicine) || {}};
+  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp: slp || [], cl, bl, vel: (ja && ja.velicine) || {}};
 }
 function primijeniPodatke(d){
-  const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, bl} = d;
+  const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp, bl} = d;
+  SLP = new Map((slp || []).map(x => [x.kljuc, x.put]));   // fotografije proizvoda (korak 60)
   // greska: knjiga se nije učitala (npr. starija baza), pa se ne nudi upis početnog stanja
   BLAG = bl ? {stavke: bl[0] || [], popisi: bl[1] || [], dez: bl[2] || [], clanovi: bl[3] || null, greskaBl: bl[0] === null, greskaDz: bl[2] === null}
             : {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};

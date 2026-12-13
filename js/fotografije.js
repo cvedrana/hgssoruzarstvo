@@ -45,19 +45,60 @@ function slikeZad(z, clanId){
 }
 /* Fotografije sa svih zadužnica u popisu, npr. sve što je trenutno kod jednog člana. */
 const slikeClana = (a, clanId) => [...new Set(a.map(l => l.z).filter(Boolean))].map(z => slikeZad(z, clanId)).join("");
+// Slike iz spremišta (zadužnice, a od koraka 60 i proizvodi): <img data-put="…" data-kanta="…"> dobiva potpisanu poveznicu.
 async function popuniSlikeZad(){
   const im = [...document.querySelectorAll("img[data-put]:not([src])")];
   if(!im.length) return;
-  const sad = Date.now(), treba = [...new Set(im.map(i => i.dataset.put))].filter(p => !(SLIKE_URL[p] && SLIKE_URL[p].do > sad));
-  if(treba.length){
+  const sad = Date.now(), kanta = i => i.dataset.kanta || "zaduznice", kljuc = i => kanta(i) + ":" + i.dataset.put;
+  for(const k of [...new Set(im.map(kanta))]){
+    const treba = [...new Set(im.filter(i => kanta(i) === k).map(i => i.dataset.put))].filter(p => !(SLIKE_URL[k + ":" + p] && SLIKE_URL[k + ":" + p].do > sad));
+    if(!treba.length) continue;
     try{
-      const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/sign/zaduznice", {method: "POST",
+      const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/sign/" + k, {method: "POST",
         headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
         body: JSON.stringify({expiresIn: 3600, paths: treba})}, false);
-      ((r.ok && procitajJson(r, tekst, false)) || []).forEach(x => { if(x.signedURL) SLIKE_URL[x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
-    }catch(e){ return; }
+      ((r.ok && procitajJson(r, tekst, false)) || []).forEach(x => { if(x.signedURL) SLIKE_URL[k + ":" + x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
+    }catch(e){ continue; }
   }
-  im.forEach(i => { const u = SLIKE_URL[i.dataset.put]; if(u) i.src = u.url; });
+  im.forEach(i => { const u = SLIKE_URL[kljuc(i)]; if(u) i.src = u.url; });
+}
+
+/* ---------- fotografija proizvoda (korak 60) ---------- */
+// Jedna fotografija za sve komade istog naziva, proizvođača i modela. Stiže uz ostale podatke (stanje(), slp).
+let SLP = new Map();
+const kljucProizvoda = i => [i.naziv, i.proiz, i.model].map(x => String(x || "").trim().toLowerCase()).join("|");
+const slikaProizvoda = i => (i && SLP.get(kljucProizvoda(i))) || null;
+async function postaviSlikuProizvoda(id, inp){
+  const f = inp.files && inp.files[0]; inp.value = "";
+  const i = byId(id); if(!f || !i) return;
+  return radnja(async () => {
+    const b = await smanjiSliku(f, 1000, 0.8), put = noviUuid() + ".jpg";
+    let r;
+    try{
+      ({r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/proizvodi/" + put, {method: "POST",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: b}, true, CEKANJE.slanje));
+    }catch(e){ r = null; }
+    if(!r || !r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
+    const stara = await rpc("postavi_sliku_proizvoda", {p_naziv: i.naziv, p_proiz: i.proiz || "", p_model: i.model || "", p_put: put});
+    if(stara) obrisiSlikuProizvoda(stara);
+    SLP.set(kljucProizvoda(i), put);
+  }, "Fotografija proizvoda je spremljena. Vidi se na svim komadima istog proizvoda.", true).then(ok => { if(ok) openItem(id); });
+}
+function makniSlikuProizvoda(id){
+  const i = byId(id); if(!i) return;
+  return radnja(async () => {
+    const stara = await rpc("postavi_sliku_proizvoda", {p_naziv: i.naziv, p_proiz: i.proiz || "", p_model: i.model || "", p_put: null});
+    if(stara) obrisiSlikuProizvoda(stara);
+    SLP.delete(kljucProizvoda(i));
+  }, "Fotografija proizvoda je maknuta.", true).then(ok => { if(ok) openItem(id); });
+}
+async function obrisiSlikuProizvoda(put){
+  try{ await dohvatiNaVrijeme(BAZA + "/storage/v1/object/proizvodi/" + put, {method: "DELETE", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true); }catch(e){}
+}
+function pogledajSlikuProizvoda(id){
+  const i = byId(id), sl = slikaProizvoda(i); if(!sl) return;
+  list(`${glava(id, i.naziv)}<div class="sheet-b"><img class="zsl-v" data-kanta="proizvodi" data-put="${esc(sl)}" alt="Fotografija proizvoda ${esc(i.naziv)}">
+    <div class="acts"><button class="btn alt" onclick="openItem(${js(id)})">Natrag</button></div></div>`);
 }
 function pogledajSliku(put){
   list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
