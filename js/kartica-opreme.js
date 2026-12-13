@@ -109,6 +109,7 @@ function openItem(id){
       <div class="blk"><span class="lab">Gdje živi</span>${gdjeBlok(i)}</div>
       ${dj.length ? `<div class="blk"><span class="lab">Sadržaj kompleta · ${komada(dj.length)}</span>
         <div class="lista">${grupiraj(dj).sort(poNazivu).map(g => redGrupe(g, {bezPlusa: 1, bezMjesta: 1})).join("")}</div>
+        ${i.nedostaje && i.nedostaje.length ? `<div class="note w">U zadnjoj provjeri falilo je: ${esc(i.nedostaje.map(x => { const c = byId(x); return c ? c.naziv + " (" + x + ")" : x; }).join(", "))}.</div>` : ""}
         <p class="hint">${i.provjeraKompleta || i.zadnjiPregled ? "Zadnja provjera kompleta: " + fmt(i.provjeraKompleta || i.zadnjiPregled) : "Komplet još nije provjeren."}</p></div>` : ""}
       ${rokovi.length ? `<div class="blk"><span class="lab">Rokovi</span><div class="lista">${rokovi.map(x => { const n = days(d(x.rok), TODAY);
         return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
@@ -343,16 +344,20 @@ function potvrdiRashod(id){
 }
 /* Provjera kompleta po komadu (korak 59): kvačica ili skeniranje za svaki komad sadržaja; ništa nije unaprijed označeno.
    Što ostane neoznačeno, zapisuje se kao „fali“, a Zona 0 nije spremna dok se komplet ponovno ne provjeri potpun. */
-let KPL = {id: "", ok: new Set(), nap: ""};
+let KPL = {id: "", ok: new Set(), nap: "", dj: []};
+const IZVAN_UPORABE = ["KARANTENA", "NA PREGLEDU", "NA SERVISU"];
 function provjeraKompletaForm(id, nastavi){
   const k = byId(id), dj = (DJECA[id] || []).slice().sort((a, b) => a.id.localeCompare(b.id));
   if(!k) return;
-  if(!nastavi || KPL.id !== id) KPL = {id, ok: new Set(), nap: ""};
+  if(!nastavi || KPL.id !== id) KPL = {id, ok: new Set(), nap: "", dj: []};
+  KPL.dj = dj.map(x => x.id);   // što je na popisu: pri spremanju mora biti isto kao sadašnji sadržaj
+  dj.forEach(x => { if(IZVAN_UPORABE.includes(x.status)) KPL.ok.delete(x.id); });
   list(`${glava(id, "Provjera kompleta")}
     <div class="sheet-b">
       <div class="note">${esc(k.naziv)}: označi ili skeniraj svaki komad koji je u kompletu. Što ostane neoznačeno, zapisuje se da fali.</div>
-      <div class="kpl-l" id="kpl_l">${dj.map(x => `<label class="cb kpl-r"><input type="checkbox" value="${esc(x.id)}" ${KPL.ok.has(x.id) ? "checked" : ""}
-          onchange="kplOznaci(this)"><span><b>${esc(x.naziv)}</b> <span class="mono">${esc(x.id)}</span></span></label>`).join("")}</div>
+      <div class="kpl-l" id="kpl_l">${dj.map(x => { const van = IZVAN_UPORABE.includes(x.status);
+        return `<label class="cb kpl-r"><input type="checkbox" value="${esc(x.id)}" ${KPL.ok.has(x.id) ? "checked" : ""} ${van ? "disabled" : ""}
+          onchange="kplOznaci(this)"><span><b>${esc(x.naziv)}</b> <span class="mono">${esc(x.id)}</span>${van ? ` <span class="pill p-warn">${esc(STATUS_NAZIV[x.status])}, ne računa se</span>` : ""}</span></label>`; }).join("")}</div>
       <p class="hint" id="kpl_broj" aria-live="polite">${kplBroj(dj.length)}</p>
       <div class="acts"><button type="button" class="btn alt" onclick="kplNap();scanPrompt('komplet', ${js(id)})">Skeniraj sadržaj</button></div>
       <div class="frm"><div class="f full"><label for="kpl_nap">Napomena <span class="opc">(nije obavezno)</span></label>
@@ -370,7 +375,11 @@ function kplOznaci(c){
 }
 function spremiProvjeruKompleta(id){
   kplNap();
-  const k = byId(id), fali = (DJECA[id] || []).map(x => x.id).filter(x => !KPL.ok.has(x));
+  const sad = (DJECA[id] || []).map(x => x.id).sort();
+  if(sad.join() !== KPL.dj.slice().sort().join()){
+    toast("Sadržaj kompleta se promijenio. Provjeri popis ponovno.", "warn"); provjeraKompletaForm(id, true); return;
+  }
+  const k = byId(id), fali = sad.filter(x => !KPL.ok.has(x)), ima = sad.filter(x => KPL.ok.has(x));
   const poruka = (k ? k.naziv : id) + (fali.length ? ": zapisano da fali " + komada(fali.length) + "." : ": komplet je provjeren i potpun.");
-  return radnja(() => rpc("provjeri_komplet", {p_oprema: id, p_nedostaje: fali, p_napomena: KPL.nap}), poruka);
+  return radnja(() => rpc("provjeri_komplet", {p_oprema: id, p_nedostaje: fali, p_napomena: KPL.nap, p_prisutno: ima}), poruka);
 }

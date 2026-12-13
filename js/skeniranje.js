@@ -120,6 +120,7 @@ function nizKod(c){
     // provjera kompleta (korak 59): skenirani komad označava se na popisu sadržaja
     if(i.komplet !== NIZ.k){ javi(i.id + " nije u ovom kompletu.", "warn"); return false; }
     if(KPL.ok.has(i.id)){ javi(i.id + " je već označen.", "warn"); return false; }
+    if(IZVAN_UPORABE.includes(i.status)){ javi(i.id + " je izvan uporabe (" + (STATUS_NAZIV[i.status] || i.status).toLowerCase() + "), pa se ne računa kao prisutan.", "warn"); return false; }
     KPL.ok.add(i.id); javi(i.id + " " + i.naziv);
   }else if(NIZ.nacin === "povrat"){
     const g = ZADREG[NIZ.k], l = g && g.a.find(x => x.status === "AKTIVNO" && x.opr === i.id);

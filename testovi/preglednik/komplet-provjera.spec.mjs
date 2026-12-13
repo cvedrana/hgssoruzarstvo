@@ -76,3 +76,26 @@ test('komplet u Zoni 0 kojem nešto fali: Zona 0 nije spremna', async ({ page })
   });
   expect(prob).toContain('fali 1 komad');
 });
+
+// Pregled PR-a #101: komad dodan u komplet dok je popis otvoren ne zapisuje se kao prisutan; kartica kaže što fali.
+test('provjera kompleta: promijenjen sadržaj traži novu provjeru, a kartica pokazuje što fali', async ({ page }) => {
+  try {
+    await prijavi(page, 'oruzar@test.hr');
+    await page.evaluate(() => provjeraKompletaForm('ZB-KPL-001'));
+    const sheet = page.locator('#sheet');
+    for (const c of await sheet.locator('.kpl-r input').all()) await c.check();
+    sql(`update public.oprema set komplet = 'ZB-KPL-001' where id = 'ZB-RAS-002'`);
+    await page.evaluate(() => ucitaj());   // osvježeni podaci: u kompletu je novi komad
+    await sheet.getByRole('button', { name: 'Spremi provjeru' }).click();
+    await expect(page.locator('.toast').last()).toContainText('Sadržaj kompleta se promijenio');
+    await expect(sheet.locator('.kpl-r input[value="ZB-RAS-002"]')).not.toBeChecked();
+    expect(sql(`select count(*) from public.pregledi where oprema_id = 'ZB-KPL-001'`)).toBe('0');
+    await sheet.getByRole('button', { name: 'Spremi provjeru' }).click();   // RAS-002 nije označen: fali
+    await expect(poruka(page)).toContainText('zapisano da fali 1 komad');
+    await page.evaluate(() => openItem('ZB-KPL-001'));
+    await expect(sheet.locator('.note.w')).toContainText('U zadnjoj provjeri falilo je:');
+    await expect(sheet.locator('.note.w')).toContainText('(ZB-RAS-002)');
+  } finally {
+    sql(`update public.oprema set komplet = null where id = 'ZB-RAS-002'; delete from public.pregledi where oprema_id = 'ZB-KPL-001'`);
+  }
+});

@@ -409,13 +409,13 @@ test('tablet: stavke Zone 0 su pravi gumbi u popisu i otvaraju komad', async ({ 
   await prijavi(page, 'stanica@test.hr');
   const id = await page.evaluate(() => {
     const z0 = ZONE.filter((z) => !z.posudiva).map((z) => z.id);
-    // komad se namjesti u pregledniku: drugi testovi istodobno mijenjaju stanje opreme u bazi
+    // komad se namjesti u pregledniku: raniji testovi ostavljaju opremu u drugim stanjima (npr. zaduženu)
     const i = S.items.find((x) => !jeKomplet(x) && x.status !== 'RASHODOVANO');
     Object.assign(i, { zona: z0[0], komplet: null, status: 'NA SERVISU' });
     S.items.splice(S.items.indexOf(i), 1); S.items.unshift(i);   // prvi u popisu: prikazuju se najviše četiri problema
     render(); return i.id;
   });
-  const b = page.locator(`.hero li > button.z0-b[onclick*="${id}"]`).first();   // drugi testovi istodobno mogu dodati svoje stavke
+  const b = page.locator(`.hero li > button.z0-b[onclick*="${id}"]`).first();   // isti komad može imati i drugi problem (npr. bez pregleda)
   await expect(b).toBeVisible();
   await b.focus();
   await page.keyboard.press('Enter');

@@ -859,9 +859,10 @@ select o.*, p.datum as zadnji_pregled, p.pregledao,
        (select max(k.datum) from public.pregledi k where k.oprema_id = o.id
          and k.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM', 'KOMPLET POTPUN')
          and exists (select 1 from public.oprema x where x.komplet = o.id)) as zadnja_provjera_kompleta,
-       -- što je falilo u zadnjoj provjeri kompleta (korak 59); prazno kad je bio potpun ili kad je poslije ispravno pregledan
+       -- što je falilo u zadnjoj provjeri kompleta (korak 59); prazno kad je poslije provjeren potpun. Pregled same torbe
+       -- to ne briše: ispravna torba ne znači da je nađeno ono što je falilo.
        (select k.nedostaje from public.pregledi k where k.oprema_id = o.id
-         and k.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM', 'KOMPLET POTPUN', 'KOMPLET NEPOTPUN')
+         and k.nalaz in ('KOMPLET POTPUN', 'KOMPLET NEPOTPUN')
          order by k.datum desc, k.id desc limit 1) as nedostaje_u_kompletu
 from public.oprema o
 left join lateral (
@@ -1446,7 +1447,9 @@ end $$;
 -- Oružar potvrđuje da je komplet potpun i spreman (nakon akcije ili redovito).
 -- Provjera kompleta po komadu (korak 59): oružar označi ili skenira što je u torbi; što fali, zapisuje se.
 -- Bez nedostataka je „Komplet potpun“, inače „Komplet nepotpun“ s popisom, pa Zona 0 nije spremna dok se ne nadopuni.
-create or replace function public.provjeri_komplet(p_oprema text, p_nedostaje text[] default '{}', p_napomena text default '')
+drop function if exists public.provjeri_komplet(text, text[], text);
+create or replace function public.provjeri_komplet(p_oprema text, p_nedostaje text[] default '{}', p_napomena text default '',
+    p_prisutno text[] default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema; v_krivo text; v_fali text;
 begin
@@ -1464,6 +1467,17 @@ begin
   select string_agg(x, ', ') into v_krivo from unnest(p_nedostaje) x
    where not exists (select 1 from public.oprema d where d.id = x and d.komplet = o.id and d.status <> 'RASHODOVANO');
   if v_krivo is not null then raise exception 'Nije u kompletu %: %.', o.id, v_krivo; end if;
+  -- popis koji je oružar provjerio mora biti cijeli sadašnji sadržaj: komad dodan u komplet dok je popis bio otvoren
+  -- ne smije se zapisati kao prisutan, a da ga nitko nije vidio
+  if p_prisutno is not null and exists (
+       (select id from public.oprema where komplet = o.id and status <> 'RASHODOVANO')
+       except (select unnest(p_prisutno) union select unnest(p_nedostaje))) then
+    raise exception 'Sadržaj kompleta se promijenio dok je popis bio otvoren. Otvori provjeru ponovno.';
+  end if;
+  -- komad izvan uporabe (karantena, pregled, servis) nije prisutan u kompletu
+  select string_agg(d.id, ', ' order by d.id) into v_krivo from public.oprema d
+   where d.id = any(p_prisutno) and d.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU');
+  if v_krivo is not null then raise exception 'Izvan uporabe, pa nije prisutno u kompletu: %.', v_krivo; end if;
   select string_agg(d.naziv || ' (' || d.id || ')', ', ' order by d.id) into v_fali
     from public.oprema d where d.id = any(p_nedostaje);
   insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena, nedostaje)
@@ -2768,7 +2782,7 @@ grant execute on function
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text), public.zaprimi_povrat(jsonb), public.ponisti_povrat(bigint[]),
-  public.potvrdi_komplet(text, text), public.provjeri_komplet(text, text[], text), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
+  public.potvrdi_komplet(text, text), public.provjeri_komplet(text, text[], text, text[]), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
