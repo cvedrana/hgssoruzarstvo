@@ -66,9 +66,11 @@ function blPromet(){
 const BL_MJ = ["Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj", "Srpanj", "Kolovoz", "Rujan", "Listopad", "Studeni", "Prosinac"];
 function blPoMjesecima(god){
   const st = BLAG.stavke, zadnji = god === TODAY.getFullYear() ? TODAY.getMonth() : 11;
+  // prva godina knjige počinje mjesecom prvog upisa (prije njega blagajna nije vođena)
+  const prvi = st.reduce((a, b) => b.datum < a ? b.datum : a, "9999-99"), prviMj = prvi.slice(0, 4) === String(god) ? Number(prvi.slice(5, 7)) - 1 : 0;
   let stanje = st.filter(b => b.datum < god + "-01-01").reduce((a, b) => a + Number(b.promjena || 0), 0);
   const pocetak = stanje, mj = [];
-  for(let m = 0; m <= zadnji; m++){
+  for(let m = prviMj; m <= zadnji; m++){
     const p = god + "-" + String(m + 1).padStart(2, "0"), u = st.filter(b => b.datum.slice(0, 7) === p);
     const ulaz = u.reduce((a, b) => a + Math.max(Number(b.promjena || 0), 0), 0), izlaz = u.reduce((a, b) => a + Math.max(-Number(b.promjena || 0), 0), 0);
     mj.push({ime: BL_MJ[m], poc: stanje, ulaz, izlaz, kraj: stanje + ulaz - izlaz, n: u.length});
@@ -80,9 +82,10 @@ function blPoMjesecima(god){
 function blPredujmoviPoClanu(otvoreni){
   const po = new Map();
   otvoreni.forEach(({p, s}) => {
-    const r = po.get(p.clan_id) || {ime: blIme(p.clan_id) || "Član", n: 0, izdano: 0, vratiti: 0, isplatiti: 0, ceka: 0};
-    r.n++; r.izdano += s.izdano;
-    if(s.potroseno == null) r.ceka++; else if(s.razlika > 0) r.vratiti += s.razlika; else r.isplatiti -= s.razlika;
+    const r = po.get(p.clan_id) || {ime: blIme(p.clan_id) || "Član", n: 0, izdano: 0, kod: 0, isplatiti: 0, ceka: 0};
+    // „kod člana“ isto kao na vrhu stranice: izdano i isplaćeno, manje vraćeno i potrošeno (dok nema obračuna, bez potrošenog)
+    r.n++; r.izdano += s.izdano; r.kod += Math.max(s.razlika, 0);
+    if(s.potroseno == null) r.ceka++; else if(s.razlika < 0) r.isplatiti -= s.razlika;
     po.set(p.clan_id, r);
   });
   return [...po.values()].sort((a, b) => a.ime.localeCompare(b.ime, "hr"));
@@ -150,9 +153,9 @@ function vBlagajna(){
   ${otvoreni.length ? `<div class="card tbl noprint">
     <h2>Predujmovi po članu</h2>
     <div class="izv-sirina"><table class="bl-pc"><thead><tr><th>Član</th><th class="num">Otvorenih</th><th class="num">Izdano</th>
-      <th class="num">Treba vratiti</th><th class="num">Treba isplatiti</th><th class="num">Čeka obračun</th></tr></thead><tbody>
+      <th class="num">Kod člana</th><th class="num">Treba isplatiti</th><th class="num">Čeka obračun</th></tr></thead><tbody>
       ${blPredujmoviPoClanu(otvoreni).map(r => `<tr><td>${esc(r.ime)}</td><td class="num">${r.n}</td><td class="num">${eurC(r.izdano)}</td>
-        <td class="num">${r.vratiti ? eurC(r.vratiti) : ""}</td><td class="num">${r.isplatiti ? eurC(r.isplatiti) : ""}</td><td class="num">${r.ceka || ""}</td></tr>`).join("")}
+        <td class="num">${r.kod ? eurC(r.kod) : ""}</td><td class="num">${r.isplatiti ? eurC(r.isplatiti) : ""}</td><td class="num">${r.ceka || ""}</td></tr>`).join("")}
     </tbody></table></div></div>` : ""}
   ${(() => { const g = Number(BL.godina) || godina, prva = Number((BLAG.stavke[0] || {}).datum ? BLAG.stavke.reduce((a, b) => b.datum < a ? b.datum : a, "9999").slice(0, 4) : godina);
     const godine = []; for(let y = godina; y >= Math.min(prva, godina); y--) godine.push(y);
@@ -163,7 +166,7 @@ function vBlagajna(){
     <div class="izv-sirina"><table class="bl-mj"><thead><tr><th>Mjesec</th><th class="num">Početno stanje</th><th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Završno stanje</th></tr></thead><tbody>
       ${pm.mj.map(m => `<tr class="${m.n ? "" : "tsub"}"><td>${m.ime}</td><td class="num">${eurC(m.poc)}</td><td class="num">${m.ulaz ? eurC(m.ulaz) : ""}</td>
         <td class="num">${m.izlaz ? eurC(m.izlaz) : ""}</td><td class="num">${eurC(m.kraj)}</td></tr>`).join("")}
-    </tbody><tfoot><tr><td>${g}.</td><td class="num">${eurC(pm.pocetak)}</td><td class="num">${eurC(pm.mj.reduce((a, m) => a + m.ulaz, 0))}</td>
+    </tbody><tfoot><tr><td>Ukupno ${g}.</td><td class="num">${eurC(pm.pocetak)}</td><td class="num">${eurC(pm.mj.reduce((a, m) => a + m.ulaz, 0))}</td>
       <td class="num">${eurC(pm.mj.reduce((a, m) => a + m.izlaz, 0))}</td><td class="num">${eurC(pm.kraj)}</td></tr></tfoot></table></div></div>`; })()}
   <div class="card tbl noprint">
     <div class="ch"><div><h2>Promet</h2>
