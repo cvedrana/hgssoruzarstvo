@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Popis sadržaja kompleta (korak 59):
+  - „Provjeri komplet“ zamjenjuje „Komplet je potpun“. Otvara popis sadržaja: svaki komad se označi kvačicom ili skenira (gumb „Skeniraj sadržaj“). Ništa nije unaprijed označeno.
+  - Što ostane neoznačeno, zapisuje se: u povijesti piše „Provjera kompleta: nepotpun“ i što fali. Zona 0 nije spremna dok se komplet ponovno ne provjeri potpun.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Dokumenti uz pregled i servis (korak 58):
   - Uz „Upiši pregled“ i „Upiši servis“ oružar može priložiti jedan dokument: zapisnik, servisni izvještaj ili certifikat, kao PDF (do 10 MB) ili fotografiju.
   - Dokument se otvara iz povijesti komada (gumb „Dokument“). Vide ga svi članovi, a sprema ga samo oružar.

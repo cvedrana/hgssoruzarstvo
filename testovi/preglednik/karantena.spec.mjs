@@ -70,7 +70,7 @@ test('komplet iz karantene: prvo pregled sigurnosne opreme u njemu, pa povratak 
     await page.locator('#view .red.gr').filter({ hasText: 'Torba za tehničko' }).click();
     const sheet = page.locator('#sheet');
     await expect(sheet).toContainText('pregledaj sigurnosnu opremu u kompletu: ZB-KAR-001');
-    await expect(sheet.getByRole('button', { name: 'Komplet je potpun' })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Provjeri komplet' })).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Pregledaj sadržaj (1)' }).click();
     await expect(sheet).toContainText('Skupni pregled, 1 komad');
     await page.locator('#sp_nalaz').selectOption('ISPRAVNO');   // korak 49: nalaz se bira

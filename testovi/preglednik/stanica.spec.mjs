@@ -409,14 +409,17 @@ test('tablet: stavke Zone 0 su pravi gumbi u popisu i otvaraju komad', async ({ 
   await prijavi(page, 'stanica@test.hr');
   const id = await page.evaluate(() => {
     const z0 = ZONE.filter((z) => !z.posudiva).map((z) => z.id);
-    const i = S.items.find((x) => z0.includes(x.zona) && !x.komplet && x.status === 'NA STANJU');
-    i.status = 'NA SERVISU'; render(); return i.id;
+    // komad se namjesti u pregledniku: drugi testovi istodobno mijenjaju stanje opreme u bazi
+    const i = S.items.find((x) => !jeKomplet(x) && x.status !== 'RASHODOVANO');
+    Object.assign(i, { zona: z0[0], komplet: null, status: 'NA SERVISU' });
+    S.items.splice(S.items.indexOf(i), 1); S.items.unshift(i);   // prvi u popisu: prikazuju se najviše četiri problema
+    render(); return i.id;
   });
-  const b = page.locator('.hero li > button.z0-b').first();
+  const b = page.locator(`.hero li > button.z0-b[onclick*="${id}"]`).first();   // drugi testovi istodobno mogu dodati svoje stavke
   await expect(b).toBeVisible();
   await b.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#sheet .code')).toHaveText(id);
+  await expect(page.locator('#sheet .code')).toContainText(id);
 });
 
 test('tablet: odustajanje od Tko si? ne ostavlja obrazac sljedećem članu', async ({ page }) => {
