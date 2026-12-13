@@ -133,6 +133,23 @@ else
   if OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=${BAZA}_obnova" "$RADNA_T/kopija.sql.gz" >/dev/null 2>&1; then
     echo "✗ obnova je krenula u bazu koja nije prazna"; PALO_PRIJE=$((PALO_PRIJE + 1))
   fi
+  # šifrirana kopija (korak 44): bez ključa se ne čita, krivim ključem se ne vraća, a pravim vraća iste podatke
+  if command -v age-keygen >/dev/null; then
+    age-keygen -pq=false -o "$RADNA_T/kljuc.txt" 2>/dev/null; age-keygen -pq=false -o "$RADNA_T/krivi.txt" 2>/dev/null
+    if ! KOPIJA_PRIMATELJ="$(age-keygen -y "$RADNA_T/kljuc.txt")" supabase/kopija.sh "dbname=$I" "$RADNA_T/kopija.sql.gz.age" >/dev/null 2>&1; then
+      echo "✗ šifrirana kopija se ne može napraviti"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    elif gzip -t "$RADNA_T/kopija.sql.gz.age" 2>/dev/null || grep -aq 'COPY public' "$RADNA_T/kopija.sql.gz.age"; then
+      echo "✗ šifrirana kopija nije šifrirana"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    else
+      "${PSQL[@]}" -d postgres -c "drop database if exists ${BAZA}_obnova" -c "create database ${BAZA}_obnova" >/dev/null 2>&1
+      if KOPIJA_KLJUC="$RADNA_T/krivi.txt" OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=${BAZA}_obnova" "$RADNA_T/kopija.sql.gz.age" >/dev/null 2>&1; then
+        echo "✗ šifrirana kopija se vraća krivim ključem"; PALO_PRIJE=$((PALO_PRIJE + 1))
+      fi
+      KOPIJA_KLJUC="$RADNA_T/kljuc.txt" obnova "$RADNA_T/kopija.sql.gz.age" "$I" "šifrirana kopija" || PALO_PRIJE=$((PALO_PRIJE + 1))
+    fi
+  else
+    echo "✗ za test šifrirane kopije treba alat age"; PALO_PRIJE=$((PALO_PRIJE + 1))
+  fi
 fi
 "${PSQL[@]}" -d postgres -c "drop database if exists $I" -c "drop database if exists ${BAZA}_obnova" >/dev/null 2>&1
 

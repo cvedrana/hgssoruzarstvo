@@ -2,6 +2,11 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Šifrirana kopija (korak 44):
+  - `supabase/kopija.sh` s `KOPIJA_PRIMATELJ` (javni ključ age) sprema kopiju šifriranu (`.sql.gz.age`). Bez privatnog ključa kopiju nitko ne može pročitati, ni s pristupom repozitoriju s kopijama.
+  - `supabase/obnova.sh` vraća šifriranu kopiju uz `KOPIJA_KLJUC` (datoteka s privatnim ključem). Dešifrirana kopija postoji samo u privremenoj mapi.
+  - Privatni ključ čuva admin, izvan GitHuba. Bez njega se šifrirana kopija ne može vratiti.
+  - Testovi: šifrirana kopija nije čitljiva, krivim ključem se ne vraća, a pravim vraća iste podatke.
 - Fotografija proizvoda (korak 60):
   - Oružar na kartici komada doda fotografiju proizvoda („Dodaj fotografiju proizvoda“). Vrijedi za sve komade istog naziva, proizvođača i modela, pa se slika jednom, a ne za svaki komad.
   - Sličica je na popisu opreme, a veća slika na kartici. Dodir je povećava. Vide je svi članovi.

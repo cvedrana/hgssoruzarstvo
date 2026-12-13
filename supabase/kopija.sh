@@ -3,6 +3,7 @@
 # Noćnu kopiju radi privatni repozitorij s kopijama (GitHub Actions) ovom skriptom; vraća se sa supabase/obnova.sh.
 #
 #   supabase/kopija.sh "postgresql://kopija.<ref>:<lozinka>@<host>:5432/postgres" kopije/GGGG-MM-DD.sql.gz
+#   KOPIJA_PRIMATELJ=age1… supabase/kopija.sh … kopije/GGGG-MM-DD.sql.gz.age   (šifrirano, korak 44)
 #
 # Nije u kopiji: tajne (privatno.tajne), PIN-ovi za tablet (privatno.pinovi; nakon obnove članovi ih postavljaju
 # iznova), sesije tableta te datoteke iz Supabase Storagea: fotografije zadužnica i proizvoda i dokumenti uz preglede i servise. Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
@@ -28,5 +29,13 @@ clanova=$(gzip -dc "$RADNA/kopija.sql.gz" | awk '/^COPY public\.clanovi /{u=1; n
 if [ "$tablice" -le 10 ] || [ "$clanova" -lt 1 ]; then
   echo "Kopija je sumnjivo mala ($tablice tablica, $clanova članova)." >&2; exit 1
 fi
-mv "$RADNA/kopija.sql.gz" "$IZLAZ"
-echo "Kopija: $IZLAZ ($tablice tablica, $clanova članova, verzija sheme $verzija)."
+# Šifriranje (korak 44): s KOPIJA_PRIMATELJ (javni ključ age) kopija se sprema šifrirana, pa je bez privatnog ključa
+# nitko ne može pročitati, ni s pristupom repozitoriju s kopijama. Privatni ključ nije na GitHubu; čuva ga admin.
+if [ -n "${KOPIJA_PRIMATELJ:-}" ]; then
+  command -v age >/dev/null || { echo "Za šifriranu kopiju treba alat age." >&2; exit 1; }
+  age -r "$KOPIJA_PRIMATELJ" -o "$RADNA/kopija.sql.gz.age" "$RADNA/kopija.sql.gz"
+  mv "$RADNA/kopija.sql.gz.age" "$IZLAZ"; sif=", šifrirana"
+else
+  mv "$RADNA/kopija.sql.gz" "$IZLAZ"; sif=""
+fi
+echo "Kopija: $IZLAZ ($tablice tablica, $clanova članova, verzija sheme $verzija$sif)."
