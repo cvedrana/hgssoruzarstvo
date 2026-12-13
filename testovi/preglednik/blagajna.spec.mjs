@@ -49,9 +49,9 @@ test('admin vodi blagajnu: uplata, trošak, predujam do zaključenja, storno i p
   await list(page).locator('#bl_spremi').click();
   await expect(page.locator('.bl-pred')).toHaveCount(0);
   await expect(stanje(page)).toHaveText('140,00 €');
-  await expect(page.locator('#view table')).toContainText('Zaključenje predujma');
+  await expect(page.locator('#view table.bl-promet')).toContainText('Zaključenje predujma');
   // zbroj na mobitelu: svaka ćelija ima svoj naslov
-  await expect(page.locator('#view tfoot td[data-l="Ulaz"]')).toHaveText('270,00 €');   // 200 početno + 50 uplata + 20 povrat
+  await expect(page.locator('#view table.bl-promet tfoot td[data-l="Ulaz"]')).toHaveText('270,00 €');   // 200 početno + 50 uplata + 20 povrat
 
   // storno uplate: suprotan upis, izvorni ostaje označen
   await page.locator('#view tr').filter({ hasText: 'Uplata' }).getByRole('button', { name: 'Storno' }).click();
@@ -60,7 +60,7 @@ test('admin vodi blagajnu: uplata, trošak, predujam do zaključenja, storno i p
   await list(page).locator('#bl_opis').fill('Upisano dvaput');
   await list(page).getByRole('button', { name: 'Storniraj · 50,00 €' }).click();
   await expect(stanje(page)).toHaveText('90,00 €');
-  await expect(page.locator('#view tbody tr').filter({ hasText: 'stornirano' })).toContainText('Uplata');
+  await expect(page.locator('#view table.bl-promet tbody tr').filter({ hasText: 'stornirano' })).toContainText('Uplata');
 
   // popis gotovine s razlikom: obrazloženje je obavezno, a korekcija izjednači knjigu s izbrojenim
   await page.locator('#view').getByRole('button', { name: 'Popis gotovine' }).click();
@@ -163,4 +163,50 @@ test('oružar ne postavlja lozinku članu koji vodi blagajnu', async ({ page }) 
   await page.locator('#view tr').filter({ hasText: 'Ana Članica' }).getByRole('button', { name: 'Uredi' }).click();
   await expect(page.locator('#sheet')).toContainText('Lozinku članu koji vodi blagajnu postavlja admin.');
   await expect(page.locator('#sheet #c_loz')).toHaveCount(0);
+});
+
+// Korak 61: pregled po mjesecima (stanje se nastavlja iz mjeseca u mjesec i iz godine u godinu, storno poništava
+// upis i kad je u drugom mjesecu) i otvoreni predujmovi po članu (kod člana isto kao na vrhu stranice).
+test('blagajna: po mjesecima i predujmovi po članu', async ({ page }) => {
+  await prijavi(page, 'procelnik@test.hr');
+  const mjesec = await page.evaluate(() => TODAY.getMonth());
+  test.skip(mjesec === 0, 'u siječnju nema dva mjeseca iste godine');
+  await page.evaluate(() => {
+    const g = TODAY.getFullYear(), m = String(TODAY.getMonth() + 1).padStart(2, '0'), pm = String(TODAY.getMonth()).padStart(2, '0');
+    const ana = (BLAG.clanovi || CL).find((c) => c.ime === 'Ana Članica').id;
+    BLAG.stavke = [
+      {id: 1, vrsta: 'POCETNO', iznos: 10000, promjena: 10000, datum: (g - 1) + '-12-20'},
+      {id: 2, vrsta: 'UPLATA', iznos: 5000, promjena: 5000, datum: g + '-' + pm + '-05'},
+      {id: 3, vrsta: 'TROSAK', iznos: 2000, promjena: -2000, datum: g + '-' + pm + '-06', opis: 'Gorivo'},
+      {id: 4, vrsta: 'STORNO', iznos: 2000, promjena: 2000, storno_od: 3, datum: g + '-' + m + '-01'},
+      {id: 5, vrsta: 'PREDUJAM', iznos: 3000, promjena: -3000, clan_id: ana, datum: g + '-' + m + '-01'},
+      {id: 6, vrsta: 'POVRAT', iznos: 1000, promjena: 1000, clan_id: ana, predujam_id: 5, datum: g + '-' + m + '-01'},
+      {id: 7, vrsta: 'PREDUJAM', iznos: 1000, promjena: -1000, clan_id: ana, datum: g + '-' + m + '-01'},
+      {id: 8, vrsta: 'OBRACUN', iznos: 0, promjena: 0, clan_id: ana, predujam_id: 7, potroseno: 1500, datum: g + '-' + m + '-01'}];
+    BLAG.popisi = []; go('blagajna');
+  });
+  const red = (n) => page.locator('table.bl-mj tbody tr').nth(n).locator('td');
+  const n = mjesec + 1, prosli = n - 2, ovaj = n - 1;
+  await expect(page.locator('table.bl-mj tbody tr')).toHaveCount(n);
+  await expect(red(prosli).nth(1)).toHaveText('100,00 €');   // početak = kraj prošle godine
+  await expect(red(prosli).nth(2)).toHaveText('50,00 €');
+  await expect(red(prosli).nth(3)).toHaveText('20,00 €');
+  await expect(red(prosli).nth(4)).toHaveText('130,00 €');
+  await expect(red(ovaj).nth(1)).toHaveText('130,00 €');     // kraj prošlog mjeseca je početak ovoga
+  await expect(red(ovaj).nth(2)).toHaveText('30,00 €');      // storno 20 + povrat 10
+  await expect(red(ovaj).nth(3)).toHaveText('40,00 €');      // predujmovi 30 + 10
+  await expect(red(ovaj).nth(4)).toHaveText('120,00 €');
+  await expect(page.locator('table.bl-mj tfoot td').first()).toHaveText(/^Ukupno \d{4}\.$/);
+  const pc = page.locator('table.bl-pc tbody tr', { hasText: 'Ana Članica' }).locator('td');
+  await expect(pc.nth(1)).toHaveText('2');
+  await expect(pc.nth(2)).toHaveText('40,00 €');
+  await expect(pc.nth(3)).toHaveText('20,00 €');   // 30 − 10 vraćeno, čeka obračun
+  await expect(pc.nth(4)).toHaveText('5,00 €');    // drugi: potrošeno 15 od 10
+  await expect(pc.nth(5)).toHaveText('1');
+  await expect(page.locator('.kpi', { hasText: 'Otvoreni predujmovi' })).toContainText('kod članova 20,00 €');
+  // prošla godina: prva godina knjige počinje mjesecom prvog upisa (prosinac)
+  await page.locator('#bl_god').selectOption(String(await page.evaluate(() => TODAY.getFullYear() - 1)));
+  await expect(page.locator('table.bl-mj tbody tr')).toHaveCount(1);
+  await expect(red(0).nth(0)).toHaveText('Prosinac');
+  await expect(red(0).nth(4)).toHaveText('100,00 €');
 });

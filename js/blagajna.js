@@ -29,7 +29,7 @@ function blDatumOk(dat){
   return true;
 }
 const fmtTrenutak = t => t ? fmt(isoLok(new Date(t))) : "";   // vrijeme upisa u lokalnom danu (baza ga vraća u UTC)
-let BL = {od: "", do: "", vrsta: "", clan: "", html: ""};   // filtri prometa i zadnji ispis
+let BL = {od: "", do: "", vrsta: "", clan: "", html: "", godina: ""};   // filtri prometa, zadnji ispis i godina pregleda po mjesecima
 const blStornirani = () => new Set(BLAG.stavke.filter(b => b.storno_od).map(b => b.storno_od));
 const blStanje = () => BLAG.stavke.reduce((a, b) => a + Number(b.promjena || 0), 0);
 const blClanovi = () => (BLAG.clanovi || CL).slice().sort((a, b) => a.ime.localeCompare(b.ime, "hr"));
@@ -61,6 +61,36 @@ function blPromet(){
     && (!BL.vrsta || r.b.vrsta === BL.vrsta) && (!BL.clan || r.b.clan_id === BL.clan));
   return {pocetak, redovi};
 }
+/* Pregled po mjesecima (korak 61): za odabranu godinu stanje na početku mjeseca, ulaz, izlaz i stanje na kraju.
+   Storno je u knjizi upis sa suprotnim iznosom, pa se poništeni upis i njegov storno sami ponište. */
+const BL_MJ = ["Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj", "Srpanj", "Kolovoz", "Rujan", "Listopad", "Studeni", "Prosinac"];
+function blPoMjesecima(god){
+  const st = BLAG.stavke, zadnji = god === TODAY.getFullYear() ? TODAY.getMonth() : 11;
+  // prva godina knjige počinje mjesecom prvog upisa (prije njega blagajna nije vođena)
+  const prvi = st.reduce((a, b) => b.datum < a ? b.datum : a, "9999-99"), prviMj = prvi.slice(0, 4) === String(god) ? Number(prvi.slice(5, 7)) - 1 : 0;
+  let stanje = st.filter(b => b.datum < god + "-01-01").reduce((a, b) => a + Number(b.promjena || 0), 0);
+  const pocetak = stanje, mj = [];
+  for(let m = prviMj; m <= zadnji; m++){
+    const p = god + "-" + String(m + 1).padStart(2, "0"), u = st.filter(b => b.datum.slice(0, 7) === p);
+    const ulaz = u.reduce((a, b) => a + Math.max(Number(b.promjena || 0), 0), 0), izlaz = u.reduce((a, b) => a + Math.max(-Number(b.promjena || 0), 0), 0);
+    mj.push({ime: BL_MJ[m], poc: stanje, ulaz, izlaz, kraj: stanje + ulaz - izlaz, n: u.length});
+    stanje += ulaz - izlaz;
+  }
+  return {pocetak, mj, kraj: stanje};
+}
+/* Otvoreni predujmovi po članu (korak 61): koliko je tko dobio i što treba vratiti ili dobiti. */
+function blPredujmoviPoClanu(otvoreni){
+  const po = new Map();
+  otvoreni.forEach(({p, s}) => {
+    const r = po.get(p.clan_id) || {ime: blIme(p.clan_id) || "Član", n: 0, izdano: 0, kod: 0, isplatiti: 0, ceka: 0};
+    // „kod člana“ isto kao na vrhu stranice: izdano i isplaćeno, manje vraćeno i potrošeno (dok nema obračuna, bez potrošenog)
+    r.n++; r.izdano += s.izdano; r.kod += Math.max(s.razlika, 0);
+    if(s.potroseno == null) r.ceka++; else if(s.razlika < 0) r.isplatiti -= s.razlika;
+    po.set(p.clan_id, r);
+  });
+  return [...po.values()].sort((a, b) => a.ime.localeCompare(b.ime, "hr"));
+}
+
 function blOpis(b){
   const izvor = b.storno_od ? BLAG.stavke.find(x => x.id === b.storno_od) : null;
   const dio = [];
@@ -120,6 +150,24 @@ function vBlagajna(){
         <button class="btn sm alt" onclick="blPredForm(${Number(p.id)}, 'ZAKLJUCENJE')">Zaključi</button></div>
     </div>`).join("")}
   </div>` : ""}
+  ${otvoreni.length ? `<div class="card tbl noprint">
+    <h2>Predujmovi po članu</h2>
+    <div class="izv-sirina"><table class="bl-pc"><thead><tr><th>Član</th><th class="num">Otvorenih</th><th class="num">Izdano</th>
+      <th class="num">Kod člana</th><th class="num">Treba isplatiti</th><th class="num">Čeka obračun</th></tr></thead><tbody>
+      ${blPredujmoviPoClanu(otvoreni).map(r => `<tr><td>${esc(r.ime)}</td><td class="num">${r.n}</td><td class="num">${eurC(r.izdano)}</td>
+        <td class="num">${r.kod ? eurC(r.kod) : ""}</td><td class="num">${r.isplatiti ? eurC(r.isplatiti) : ""}</td><td class="num">${r.ceka || ""}</td></tr>`).join("")}
+    </tbody></table></div></div>` : ""}
+  ${(() => { const g = Number(BL.godina) || godina, prva = Number((BLAG.stavke[0] || {}).datum ? BLAG.stavke.reduce((a, b) => b.datum < a ? b.datum : a, "9999").slice(0, 4) : godina);
+    const godine = []; for(let y = godina; y >= Math.min(prva, godina); y--) godine.push(y);
+    const pm = blPoMjesecima(g);
+    return `<div class="card tbl noprint">
+    <div class="ch"><div><h2>Po mjesecima</h2><p class="sub">Stanje gotovine na početku i na kraju svakog mjeseca.</p></div>
+      <div class="f"><label for="bl_god">Godina</label><select id="bl_god" onchange="BL.godina=this.value;render()">${godine.map(y => `<option value="${y}" ${y === g ? "selected" : ""}>${y}.</option>`).join("")}</select></div></div>
+    <div class="izv-sirina"><table class="bl-mj"><thead><tr><th>Mjesec</th><th class="num">Početno stanje</th><th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Završno stanje</th></tr></thead><tbody>
+      ${pm.mj.map(m => `<tr class="${m.n ? "" : "tsub"}"><td>${m.ime}</td><td class="num">${eurC(m.poc)}</td><td class="num">${m.ulaz ? eurC(m.ulaz) : ""}</td>
+        <td class="num">${m.izlaz ? eurC(m.izlaz) : ""}</td><td class="num">${eurC(m.kraj)}</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Ukupno ${g}.</td><td class="num">${eurC(pm.pocetak)}</td><td class="num">${eurC(pm.mj.reduce((a, m) => a + m.ulaz, 0))}</td>
+      <td class="num">${eurC(pm.mj.reduce((a, m) => a + m.izlaz, 0))}</td><td class="num">${eurC(pm.kraj)}</td></tr></tfoot></table></div></div>`; })()}
   <div class="card tbl noprint">
     <div class="ch"><div><h2>Promet</h2>
       <p class="sub">Stupac Stanje pokazuje stanje blagajne nakon tog upisa.</p></div>
@@ -136,7 +184,7 @@ function vBlagajna(){
     </div>
     <div class="acts" style="margin-top:8px"><button class="btn alt sm" onclick="BL.od=${js(godina + "-01-01")};BL.do='';BL.html='';render()">Ova godina</button>
       ${BL.od || BL.do || BL.vrsta || BL.clan ? `<button class="btn alt sm" onclick="BL.od='';BL.do='';BL.vrsta='';BL.clan='';BL.html='';render()">Sve</button>` : ""}</div>
-    ${redovi.length ? `<div class="izv-sirina"><table><thead><tr><th>Datum</th><th>Vrsta</th><th>Član</th><th>Opis</th>
+    ${redovi.length ? `<div class="izv-sirina"><table class="bl-promet"><thead><tr><th>Datum</th><th>Vrsta</th><th>Član</th><th>Opis</th>
       <th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Stanje</th><th></th></tr></thead><tbody>
       ${redovi.slice().reverse().map(({b, stanje: s, storniran}) => `<tr class="${storniran ? "bl-stornirano" : ""}">
         <td>${fmt(b.datum)}</td><td>${esc(BL_VRSTA[b.vrsta] || b.vrsta)}${storniran ? ` <span class="pill p-mute">stornirano</span>` : ""}</td>
