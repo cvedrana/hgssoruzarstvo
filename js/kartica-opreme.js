@@ -141,8 +141,8 @@ async function ucitajPovijest(id){
   try{
     // zaduženja se dohvaćaju za komad (korak 34): zajednički popis ima samo zadnjih 300, pa bi starija nestala iz povijesti
     [pregledi, dogadaji, posudbe] = await Promise.all([
-      rest("pregledi?select=datum,pregledao,nalaz,napomena&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
-      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio,odbaceno&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
+      rest("pregledi?select=datum,pregledao,nalaz,napomena,dokument&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=30"),
+      rest("dogadaji?select=datum,vrsta,opis,odluka,prijavio,odbaceno,dokument&oprema_id=eq." + encodeURIComponent(id) + "&order=datum.desc,id.desc&limit=20"),
       rest("zaduzenja?select=od,vrat,clan_ime,svrha,trajno&oprema_id=eq." + encodeURIComponent(id) + "&od=not.is.null&order=od.desc,id.desc&limit=20")]);
   }catch(e){ return; }
   const i = byId(id), zig = el("zig_" + id);
@@ -150,10 +150,10 @@ async function ucitajPovijest(id){
   const cilj = el("pov_" + id); if(!cilj) return;
   const r = [];
   (dogadaji || []).forEach(x => r.push(x.vrsta === "SERVIS"
-    ? {d: x.datum, k: "p-ok", t: "Servis", s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" · ")}
+    ? {d: x.datum, k: "p-ok", t: "Servis", dok: x.dokument, s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Upisao") + ": " + x.prijavio : ""].filter(Boolean).join(" · ")}
     : {d: x.datum, k: x.odbaceno ? "p-warn" : "p-bad", t: x.odbaceno ? "Događaj, prijava odbačena" : "Događaj",
        s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
-  (pregledi || []).forEach(x => r.push({d: x.datum, k: x.nalaz === "ISPRAVNO" || x.nalaz === "KOMPLET POTPUN" ? "p-ok" : "p-warn",
+  (pregledi || []).forEach(x => r.push({d: x.datum, dok: x.dokument, k: x.nalaz === "ISPRAVNO" || x.nalaz === "KOMPLET POTPUN" ? "p-ok" : "p-warn",
     t: x.nalaz === "KOMPLET POTPUN" ? "Provjera kompleta: potpun"   // nije pregled (korak 41)
       : (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
@@ -165,7 +165,8 @@ async function ucitajPovijest(id){
   cilj.innerHTML = `<div class="pov"><h4>Povijest${r.length > prik.length ? " (zadnjih " + prik.length + ")" : ""}</h4>
     ${prik.map(x => `<div class="pv"><span class="pd">${fmt(x.d)}</span>
       <span><span class="pill ${x.k}">${esc(x.t)}</span></span>
-      ${x.s ? `<span class="ps">${esc(x.s)}</span>` : ""}</div>`).join("")}</div>`;
+      ${x.s ? `<span class="ps">${esc(x.s)}</span>` : ""}
+      ${x.dok ? `<button type="button" class="btn alt sm pv-dok" onclick="otvoriDokument(${js(x.dok)})">Dokument${/\.pdf$/.test(x.dok) ? " (PDF)" : ""}</button>` : ""}</div>`).join("")}</div>`;
 }
 
 /* ---------- radnje nad opremom ---------- */
@@ -219,6 +220,7 @@ function servisForm(id){
           <div class="hint">Prema uputama proizvođača.</div></div>
         <div class="f full"><label class="cb"><input type="checkbox" id="s_bez" onchange="el('s_do').disabled=this.checked"><span>Servis više ne treba</span></label></div>
         <div class="f full"><label for="s_nap">Što je napravljeno <span class="opc">(nije obavezno)</span></label><input type="text" id="s_nap"></div>
+        ${dokumentPolje("s_dok")}
       </div>
       <div class="acts">
         <button class="btn" onclick="spremiServis(${js(id)})">Spremi servis</button>
@@ -231,7 +233,8 @@ async function spremiServis(id){
   if(!bez && !slj){ greskaPolja("s_do", "Upiši rok sljedećeg servisa ili označi da servis više ne treba."); return; }
   if(slj && (slj <= dat || slj <= iso(0))){ greskaPolja("s_do", "Sljedeći servis mora biti nakon današnjeg dana."); return; }
   const i = byId(id), naPregled = i && i.psa && i.status === "NA SERVISU";
-  if(await radnja(() => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: val("s_nap")}),
+  const dok = el("s_dok") && el("s_dok").files[0], nap = val("s_nap");
+  if(await radnja(() => sDokumentom(id, dok, put => rpc("upisi_servis", {p_oprema: id, p_datum: dat, p_servis_do: slj, p_napomena: nap, p_dokument: put})),
     naPregled ? "Servis je upisan. Prije uporabe upiši pregled." : "Servis je upisan.", true)) openItem(id);
 }
 function logCheck(id){
@@ -250,6 +253,7 @@ function logCheck(id){
           <option value="" selected disabled>Odaberi nalaz</option>${NALAZI.map(n => `<option value="${n}">${NALAZ_NAZIV[n]}</option>`).join("")}</select>
           <div class="hint">„Za servis“ šalje opremu na servis. „Za rashod“ je trajno povlači iz uporabe.</div></div>
         <div class="f full"><label for="c_nap">Napomena</label><input type="text" id="c_nap"></div>
+        ${dokumentPolje("c_dok")}
       </div>
       <div class="acts">
         <button class="btn" onclick="doCheck(${js(id)})">Spremi pregled</button>
@@ -268,8 +272,10 @@ function doCheck(id){
   const poruka = !blok ? "Pregled je upisan: " + (NALAZ_NAZIV[nalaz] || nalaz).toLowerCase() + "."
     : od && dat < od ? "Pregled je upisan u povijest. Komad ostaje " + BLOK[i.status] + " jer je pregled stariji od " + fmt(od)
     : "Pregled je upisan. Komad je vraćen u uporabu.";
-  return radnja(() => rpc("upisi_pregled", {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
-    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null}), poruka);
+  const dok = el("c_dok") && el("c_dok").files[0];
+  const p = {p_oprema: id, p_datum: dat, p_pregledao: val("c_tko"), p_nalaz: nalaz,
+    p_napomena: val("c_nap"), p_dat_proiz: val("c_dproiz") || null, p_vijek: el("c_vijek") ? Number(val("c_vijek")) : null};
+  return radnja(() => sDokumentom(id, dok, put => rpc("upisi_pregled", Object.assign(p, {p_dokument: put}))), poruka);
 }
 function setStatus(id, st){
   const i = byId(id), prije = i && i.status;

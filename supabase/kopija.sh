@@ -5,7 +5,7 @@
 #   supabase/kopija.sh "postgresql://kopija.<ref>:<lozinka>@<host>:5432/postgres" kopije/GGGG-MM-DD.sql.gz
 #
 # Nije u kopiji: tajne (privatno.tajne), PIN-ovi za tablet (privatno.pinovi; nakon obnove članovi ih postavljaju
-# iznova), sesije tableta i fotografije (Supabase Storage). Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
+# iznova), sesije tableta te fotografije i dokumenti uz preglede i servise (Supabase Storage). Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
 # glavne verzije od baze.
 set -euo pipefail
 BAZA="${1:?Upotreba: supabase/kopija.sh <adresa baze> <datoteka.sql.gz>}"

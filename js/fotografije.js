@@ -62,6 +62,50 @@ async function popuniSlikeZad(){
 function pogledajSliku(put){
   list(`${glava("", "Fotografija uz zadužnicu")}<div class="sheet-b"><img class="zsl-v" data-put="${esc(put)}" alt="Fotografija uz zadužnicu"></div>`);
 }
+/* ---------- dokument uz pregled i servis (korak 58) ---------- */
+// Jedan PDF (do 10 MB) ili fotografija (smanji se na 2000 px) u privatnom spremištu „dokumenti“, pod oznakom komada.
+const dokumentPolje = idp => `<div class="f full"><label for="${idp}">Dokument <span class="opc">(nije obavezno)</span></label>
+  <input type="file" id="${idp}" accept="application/pdf,image/*"><div class="hint">Zapisnik, servisni izvještaj ili certifikat: PDF ili fotografija.</div></div>`;
+const noviUuid = () => crypto.randomUUID ? crypto.randomUUID()
+  : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+async function posaljiDokument(oprema, f){
+  if(!f) return null;
+  const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  if(pdf && f.size > 10485760) throw new Error("PDF je veći od 10 MB. Smanji ga ili ga fotografiraj.");
+  const tijelo = pdf ? f : await smanjiSliku(f, 2000, 0.8), ime = noviUuid() + (pdf ? ".pdf" : ".jpg"), put = oprema + "/" + ime;
+  let r;
+  try{
+    ({r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + encodeURIComponent(oprema) + "/" + ime, {method: "POST",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": pdf ? "application/pdf" : "image/jpeg"}, body: tijelo},
+      true, CEKANJE.slanje));
+  }catch(e){ r = null; }   // pregled ili servis još nije upisan, pa „možda je spremljeno“ ne vrijedi
+  if(!r || !r.ok) throw new Error("Dokument nije spremljen. Pregled ili servis nije upisan. Pokušaj ponovno.");
+  return put;
+}
+/* Upis s dokumentom: prvo dokument, pa upis. Ako upis ne prođe (a nije pitanje veze, kad je možda ipak upisan),
+   dokument se briše, da u spremištu ne ostaju datoteke bez zapisa. */
+async function sDokumentom(oprema, f, upis){
+  const put = await posaljiDokument(oprema, f);
+  try{ return await upis(put); }
+  catch(e){
+    if(put && !e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + put.split("/").map(encodeURIComponent).join("/"), {method: "DELETE",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+    throw e;
+  }
+}
+async function otvoriDokument(put){
+  const w = window.open("", "_blank");   // prozor se otvara odmah, inače ga preglednik blokira
+  try{
+    const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/sign/dokumenti/" + put.split("/").map(encodeURIComponent).join("/"), {method: "POST",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
+      body: JSON.stringify({expiresIn: 600})}, false);
+    const x = r.ok && procitajJson(r, tekst, false);
+    if(!x || !x.signedURL) throw new Error("Dokument se ne može otvoriti.");
+    const url = BAZA + "/storage/v1" + x.signedURL;
+    if(w) w.location = url; else location.href = url;
+  }catch(e){ if(w) w.close(); toast(e.message || "Dokument se ne može otvoriti.", "bad"); }
+}
+
 async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
 function kosMakniSliku(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
 

@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Dokumenti uz pregled i servis (korak 58):
+  - Uz „Upiši pregled“ i „Upiši servis“ oružar može priložiti jedan dokument: zapisnik, servisni izvještaj ili certifikat, kao PDF (do 10 MB) ili fotografiju.
+  - Dokument se otvara iz povijesti komada (gumb „Dokument“). Vide ga svi članovi, a sprema ga samo oružar.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „dokumenti“ stvara se samo.
 - Upozorenje članu kojemu ističe pregled (korak 57):
   - Na „Kod mene“ uz komad piše kad mu ističe pregled, rok uporabe ili servis („Pregled za 10 d“), i za trajno zaduženu osobnu opremu. Komplet pokazuje i stanje komada u njemu.
   - Jutarnja obavijest 30 dana prije i na dan isteka pregleda ili roka uporabe, sa svim komadima (i onima u kompletu). Uputa je na početku, a popis je skraćen („i još 3 komada“). Za opremu čiji je povrat već javljen obavijest se ne šalje.

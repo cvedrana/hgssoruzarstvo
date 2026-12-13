@@ -537,6 +537,7 @@ body.bez-veze .sheet .acts .btn:not(.alt):not(.bez-mreze)::after{content:" · č
 .pov{margin:2px 0 14px}
 .pov h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-family:var(--f-body);font-weight:600}
 .pv{display:grid;grid-template-columns:86px 1fr;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line2);font-size:12.5px}
+.pv-dok{grid-column:2;justify-self:start;margin-top:2px}
 .pv .pd{color:var(--muted);font-variant-numeric:tabular-nums}
 .pv .ps{color:var(--muted);grid-column:2}
 
