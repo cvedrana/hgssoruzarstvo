@@ -354,6 +354,10 @@ create table if not exists public.blagajna (
   upisano     timestamptz not null default now()
 );
 create index if not exists blagajna_predujam on public.blagajna(predujam_id);
+-- Fotografija računa uz trošak i obračun predujma (korak 61): privatno spremište „racuni“, vide je samo oni koji vode blagajnu.
+alter table public.blagajna add column if not exists racun text;
+alter table public.blagajna drop constraint if exists blagajna_racun_oblik;
+alter table public.blagajna add constraint blagajna_racun_oblik check (racun is null or racun ~ '^[0-9a-f-]{36}\.jpg$');
 
 -- Fizički popis gotovine: koliko bi trebalo biti, koliko je izbrojeno i (ako je upisana) korekcija stanja.
 create table if not exists public.blagajna_popisi (
@@ -1887,8 +1891,9 @@ $$;
 
 -- Upis u blagajnu: početno stanje, uplata, trošak, predujam članu te povrat, nadoknada, obračun i zaključenje predujma.
 -- Stanje gotovine nikad ne pada ispod nule. Predujam kojemu se poklope gotovina i potrošeno zaključuje se sam.
+drop function if exists public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint);
 create or replace function public.blagajna_upis(p_vrsta text, p_iznos bigint, p_datum date default null, p_opis text default '',
-    p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null)
+    p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null, p_racun text default null)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_opis text := coalesce(trim(p_opis), ''); v_datum date := coalesce(p_datum, public.danas());
         v_promjena bigint; v_id bigint; p public.blagajna; st record; v_clan uuid := p_clan; v_potr bigint;
@@ -1912,6 +1917,13 @@ begin
   if p_vrsta = 'POCETNO' and exists (select 1 from public.blagajna) then raise exception 'Početno stanje je već upisano.'; end if;
   if p_vrsta <> 'POCETNO' and not exists (select 1 from public.blagajna) then raise exception 'Prvo upiši početno stanje blagajne.'; end if;
   if p_vrsta = 'TROSAK' and v_opis = '' then raise exception 'Upiši za što je trošak.'; end if;
+  if nullif(p_racun, '') is not null then
+    if p_vrsta not in ('TROSAK', 'OBRACUN', 'ZAKLJUCENJE') then raise exception 'Račun se prilaže uz trošak ili obračun predujma.'; end if;
+    if p_racun !~ '^[0-9a-f-]{36}\.jpg$' or not exists (select 1 from storage.objects where bucket_id = 'racuni' and name = p_racun)
+       or exists (select 1 from public.blagajna where racun = p_racun) then
+      raise exception 'Fotografija računa nije spremljena. Pokušaj ponovno.';
+    end if;
+  end if;
   if p_vrsta = 'PREDUJAM' then
     if not exists (select 1 from public.clanovi where id = p_clan and aktivan) then raise exception 'Odaberi člana kojemu se daje predujam.'; end if;
   elsif p_vrsta in ('POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then
@@ -1944,9 +1956,9 @@ begin
   if (select coalesce(sum(promjena), 0) from public.blagajna) + v_promjena < 0 then
     raise exception 'U blagajni nema toliko gotovine.';
   end if;
-  insert into public.blagajna (vrsta, iznos, promjena, clan_id, predujam_id, potroseno, opis, datum, upisao)
+  insert into public.blagajna (vrsta, iznos, promjena, clan_id, predujam_id, potroseno, opis, datum, upisao, racun)
   values (p_vrsta, p_iznos, v_promjena, v_clan,
-          case when p_vrsta in ('POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then p.id end, v_potr, v_opis, v_datum, v_ime)
+          case when p_vrsta in ('POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then p.id end, v_potr, v_opis, v_datum, v_ime, nullif(p_racun, ''))
   returning id into v_id;
   if p_vrsta in ('POVRAT','NADOKNADA','OBRACUN') then
     select * into st from public.predujam_stanje(p.id);
@@ -2199,6 +2211,22 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('zaduznice', 'zaduznice', false, 4194304, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+-- Računi uz blagajnu (korak 61): čitaju ih i spremaju samo oni koji vode blagajnu. Račun koji je uz upis ne briše se
+-- (knjiga se ne mijenja); briše se samo datoteka koja nije završila ni uz jedan upis (npr. kad upis ne prođe).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('racuni', 'racuni', false, 3145728, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "racuni citanje" on storage.objects;
+create policy "racuni citanje" on storage.objects for select to authenticated
+  using (bucket_id = 'racuni' and public.smije_blagajnu());
+drop policy if exists "racuni unos" on storage.objects;
+create policy "racuni unos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'racuni' and public.smije_blagajnu() and name ~ '^[0-9a-f-]{36}\.jpg$');
+drop policy if exists "racuni brisanje" on storage.objects;
+create policy "racuni brisanje" on storage.objects for delete to authenticated
+  using (bucket_id = 'racuni' and public.smije_blagajnu() and not exists (select 1 from public.blagajna b where b.racun = objects.name));
+
 -- Fotografija proizvoda (korak 60): jedna za sve komade istog naziva, proizvođača i modela (velika i mala slova i
 -- razmaci na krajevima se ne razlikuju). Slika je u privatnom spremištu „proizvodi“; vide je članovi, postavlja oružar.
 create table if not exists public.proizvodi_slike (
@@ -2845,7 +2873,7 @@ grant execute on function
   public.unesi_opremu(jsonb, jsonb, bigint),
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid),
   public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
-  public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint), public.blagajna_korekcija(bigint, text),
+  public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint, text), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
   public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
   public.preslagivanje_korak(int, boolean),
@@ -2991,7 +3019,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261250'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261251'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).

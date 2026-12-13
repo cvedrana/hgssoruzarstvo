@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Blagajna: fotografija računa (korak 61, drugi dio):
+  - Uz trošak i uz obračun predujma može se priložiti fotografija računa. U prometu je uz takav upis gumb „Račun“.
+  - Račune vide samo oni koji vode blagajnu. Račun uz upis ne može se obrisati, kao ni sam upis.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „racuni“ stvara se samo.
 - Blagajna: pregled po mjesecima i predujmovi po članu (korak 61, prvi dio):
   - Kartica „Po mjesecima“: za odabranu godinu stanje gotovine na početku svakog mjeseca, ulaz, izlaz i stanje na kraju. Kraj jednog mjeseca je početak sljedećeg, a početak godine je kraj prethodne.
   - Kartica „Predujmovi po članu“: koliko otvorenih predujmova tko ima, koliko je izdano, koliko treba vratiti ili isplatiti i koliko ih čeka obračun.

@@ -188,7 +188,7 @@ function vBlagajna(){
       <th class="num">Ulaz</th><th class="num">Izlaz</th><th class="num">Stanje</th><th></th></tr></thead><tbody>
       ${redovi.slice().reverse().map(({b, stanje: s, storniran}) => `<tr class="${storniran ? "bl-stornirano" : ""}">
         <td>${fmt(b.datum)}</td><td>${esc(BL_VRSTA[b.vrsta] || b.vrsta)}${storniran ? ` <span class="pill p-mute">stornirano</span>` : ""}</td>
-        <td>${esc(blIme(b.clan_id))}</td><td class="tsub">${esc(blOpis(b))}</td>
+        <td>${esc(blIme(b.clan_id))}</td><td class="tsub">${esc(blOpis(b))}${b.racun ? ` <button type="button" class="btn sm alt" onclick="pogledajRacun(${js(b.racun)})">Račun</button>` : ""}</td>
         <td class="num">${b.promjena > 0 ? eurC(b.promjena) : ""}</td><td class="num">${b.promjena < 0 ? eurC(-b.promjena) : ""}</td>
         <td class="num">${eurC(s)}</td>
         <td style="text-align:right">${b.vrsta !== "STORNO" && !storniran && !st.has(b.id) ? `<button class="btn sm alt" onclick="blStornoForm(${Number(b.id)})">Storno</button>` : ""}</td></tr>`).join("")}
@@ -232,6 +232,7 @@ function blForm(vrsta){
           ${clanovi.map(c => `<option value="${esc(c.id)}">${esc(c.ime)}</option>`).join("")}</select></div>` : ""}
         <div class="f full"><label for="bl_opis">${vrsta === "TROSAK" ? "Za što" : vrsta === "PREDUJAM" ? "Za što" : "Od koga ili za što"}${vrsta === "TROSAK" ? "" : ` <span class="opc">(nije obavezno)</span>`}</label>
           <input type="text" id="bl_opis" maxlength="300" placeholder="${vrsta === "TROSAK" ? "npr. gorivo za vozilo, račun 123" : vrsta === "PREDUJAM" ? "npr. tečaj na Sljemenu" : "npr. članarina, donacija"}"></div>
+        ${vrsta === "TROSAK" ? racunPolje("bl_racun") : ""}
       </div>
       <div class="acts"><button class="btn" id="bl_spremi" onclick="blSpremi(${js(vrsta)})">${BL_GUMB[vrsta]}</button>
         <button class="btn alt" onclick="closeSheet()">Odustani</button></div>
@@ -250,7 +251,8 @@ function blSpremi(vrsta){
   if(vrsta === "TROSAK" && !opis){ greskaPolja("bl_opis", "Upiši za što je trošak."); return; }
   if(vrsta === "PREDUJAM" && !clan){ greskaPolja("bl_clan_f", "Odaberi člana kojemu daješ predujam."); return; }
   if(vrsta !== "UPLATA" && c > blStanje()){ greskaPolja("bl_iznos", "U blagajni nema toliko gotovine. Stanje je " + eurC(blStanje()) + "."); return; }
-  return radnja(() => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: c, p_datum: dat || null, p_opis: opis, p_clan: clan || null}),
+  const racun = el("bl_racun") && el("bl_racun").files[0];
+  return radnja(() => sRacunom(racun, put => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: c, p_datum: dat || null, p_opis: opis, p_clan: clan || null, p_racun: put})),
     BL_VRSTA[vrsta] + " je upisan" + (vrsta === "UPLATA" ? "a" : "") + ": " + eurC(c) + ".");
 }
 
@@ -275,6 +277,7 @@ function blPredForm(id, vrsta){
         ${blDatumPolje()}
         <div class="f full"><label for="bl_opis">Napomena${vrsta === "ZAKLJUCENJE" ? "" : ` <span class="opc">(nije obavezna)</span>`}</label>
           <input type="text" id="bl_opis" maxlength="300" placeholder="${vrsta === "ZAKLJUCENJE" ? "obavezno ako se ne poklapa, npr. izgubljen račun" : "npr. računi u fascikli 2026"}"></div>
+        ${potrosnja ? racunPolje("bl_racun") : ""}
         <div class="f full" id="bl_razlika"></div>
       </div>
       <div class="acts"><button class="btn" id="bl_spremi" onclick="blPredSpremi(${Number(p.id)}, ${js(vrsta)})">${BL_PRED[vrsta]}</button>
@@ -309,8 +312,9 @@ function blPredSpremi(id, vrsta){
     potroseno: potrosnja ? c : s.potroseno};
   const zatvara = vrsta === "ZAKLJUCENJE" || (n.potroseno != null && n.izdano + n.isplaceno - n.vraceno - n.potroseno === 0);
   const poruka = {OBRACUN: "Obračun je upisan.", POVRAT: "Povrat je upisan.", NADOKNADA: "Isplata je upisana.", ZAKLJUCENJE: ""}[vrsta];
-  return radnja(() => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: potrosnja ? 0 : c, p_datum: dat || null, p_opis: opis,
-    p_predujam: Number(id), p_potroseno: potrosnja ? c : null}), (poruka + (zatvara ? " Predujam je zaključen." : "")).trim());
+  const racun = potrosnja && el("bl_racun") && el("bl_racun").files[0];
+  return radnja(() => sRacunom(racun, put => rpc("blagajna_upis", {p_vrsta: vrsta, p_iznos: potrosnja ? 0 : c, p_datum: dat || null, p_opis: opis,
+    p_predujam: Number(id), p_potroseno: potrosnja ? c : null, p_racun: put})), (poruka + (zatvara ? " Predujam je zaključen." : "")).trim());
 }
 
 /* Storno: suprotan upis s razlogom; izvorni upis ostaje u knjizi, označen kao storniran. */

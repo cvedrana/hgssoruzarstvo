@@ -151,6 +151,28 @@ async function otvoriDokument(put){
   }catch(e){ if(w) w.close(); toast(e.message || "Dokument se ne može otvoriti.", "bad"); }
 }
 
+/* ---------- račun uz blagajnu (korak 61) ---------- */
+// Fotografija računa uz trošak ili obračun predujma: smanji se na 1600 px i ide u privatno spremište „racuni“.
+const racunPolje = idp => `<div class="f full"><label for="${idp}">Fotografija računa <span class="opc">(nije obavezno)</span></label>
+  <input type="file" id="${idp}" accept="image/*"></div>`;
+async function sRacunom(f, upis){
+  if(!f) return upis(null);
+  const b = await smanjiSliku(f, 1600, 0.8), put = noviUuid() + ".jpg", url = BAZA + "/storage/v1/object/racuni/" + put;
+  let r;
+  try{ ({r} = await dohvatiNaVrijeme(url, {method: "POST", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: b}, true, CEKANJE.slanje)); }
+  catch(e){ r = null; }
+  if(!r || !r.ok) throw new Error("Fotografija računa nije spremljena. Upis u blagajnu nije napravljen. Pokušaj ponovno.");
+  try{ return await upis(put); }
+  catch(e){   // upis nije prošao: račun bez upisa se briše (bez veze je upis možda ipak prošao, pa ostaje)
+    if(!e.mreza) dohvatiNaVrijeme(url, {method: "DELETE", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+    throw e;
+  }
+}
+function pogledajRacun(put){
+  list(`${glava("Blagajna", "Račun")}<div class="sheet-b"><img class="zsl-v" data-kanta="racuni" data-put="${esc(put)}" alt="Fotografija računa">
+    <div class="acts"><button class="btn alt" onclick="closeSheet()">Zatvori</button></div></div>`);
+}
+
 async function kosSlika(inp){ kosPolja(); await uzmiSliku(inp, KOS_SL); otvoriZaduznicu(); }
 function kosMakniSliku(n){ kosPolja(); KOS_SL.splice(n, 1); otvoriZaduznicu(); }
 
