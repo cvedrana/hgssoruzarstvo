@@ -51,3 +51,18 @@ test('član vidi fotografiju proizvoda, ali je ne mijenja', async ({ page }) => 
     sql(`delete from public.proizvodi_slike; delete from storage.objects where bucket_id = 'proizvodi'`);
   }
 });
+
+// Pregled PR-a #102: kad baza odbije sliku, spremljena datoteka se briše.
+test('odbijena fotografija proizvoda briše se iz spremišta', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.route('**/rest/v1/rpc/postavi_sliku_proizvoda', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Proizvod nema naziv.' }) }));
+  await page.evaluate(() => openItem('ZB-UZE-001'));
+  try {
+    const [brisanje] = await Promise.all([
+      page.waitForRequest((r) => r.method() === 'DELETE' && r.url().includes('/storage/v1/object/proizvodi/')),
+      page.locator('#sheet input[type=file]').setInputFiles({ name: 'uze.png', mimeType: 'image/png', buffer: PNG })]);
+    expect(brisanje.url()).toMatch(/\.jpg$/);
+  } finally {
+    sql(`delete from storage.objects where bucket_id = 'proizvodi'`);
+  }
+});

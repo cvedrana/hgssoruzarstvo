@@ -57,10 +57,12 @@ async function popuniSlikeZad(){
       const {r, tekst} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/sign/" + k, {method: "POST",
         headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "application/json"},
         body: JSON.stringify({expiresIn: 3600, paths: treba})}, false);
-      ((r.ok && procitajJson(r, tekst, false)) || []).forEach(x => { if(x.signedURL) SLIKE_URL[k + ":" + x.path] = {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3}; });
+      // slika koje nema (npr. nakon obnove iz kopije, koja nema datoteke) pamti se 5 minuta, da se ne traži pri svakom crtanju
+      ((r.ok && procitajJson(r, tekst, false)) || []).forEach(x => { SLIKE_URL[k + ":" + x.path] = x.signedURL
+        ? {url: BAZA + "/storage/v1" + x.signedURL, do: sad + 3500e3} : {url: "", do: sad + 300e3}; });
     }catch(e){ continue; }
   }
-  im.forEach(i => { const u = SLIKE_URL[kljuc(i)]; if(u) i.src = u.url; });
+  im.forEach(i => { const u = SLIKE_URL[kljuc(i)]; if(u && u.url) i.src = u.url; });
 }
 
 /* ---------- fotografija proizvoda (korak 60) ---------- */
@@ -79,7 +81,9 @@ async function postaviSlikuProizvoda(id, inp){
         headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: b}, true, CEKANJE.slanje));
     }catch(e){ r = null; }
     if(!r || !r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
-    const stara = await rpc("postavi_sliku_proizvoda", {p_naziv: i.naziv, p_proiz: i.proiz || "", p_model: i.model || "", p_put: put});
+    let stara;
+    try{ stara = await rpc("postavi_sliku_proizvoda", {p_naziv: i.naziv, p_proiz: i.proiz || "", p_model: i.model || "", p_put: put}); }
+    catch(e){ if(!e.mreza) obrisiSlikuProizvoda(put); throw e; }   // bez veze je možda ipak upisana, pa ostaje
     if(stara) obrisiSlikuProizvoda(stara);
     SLP.set(kljucProizvoda(i), put);
   }, "Fotografija proizvoda je spremljena. Vidi se na svim komadima istog proizvoda.", true).then(ok => { if(ok) openItem(id); });

@@ -2212,7 +2212,8 @@ create table if not exists public.proizvodi_slike (
 );
 alter table public.proizvodi_slike enable row level security;
 drop policy if exists citanje on public.proizvodi_slike;
-create policy citanje on public.proizvodi_slike for select to authenticated using (public.ja() is not null);
+-- vide je i tablet u stanici (na njemu se oprema uzima), zato prijavljen(), a ne ja()
+create policy citanje on public.proizvodi_slike for select to authenticated using (public.prijavljen());
 create or replace function public.kljuc_proizvoda(p_naziv text, p_proiz text, p_model text) returns text
 language sql immutable as $$
   select lower(trim(coalesce(p_naziv, ''))) || '|' || lower(trim(coalesce(p_proiz, ''))) || '|' || lower(trim(coalesce(p_model, '')))
@@ -2224,6 +2225,7 @@ declare k text := public.kljuc_proizvoda(p_naziv, p_proiz, p_model); v_stara tex
 begin
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if trim(coalesce(p_naziv, '')) = '' then raise exception 'Proizvod nema naziv.'; end if;
+  perform pg_advisory_xact_lock(hashtext('proizvod:' || k));   -- dva oružara i za prvu sliku: druga vidi prvu i vraća je za brisanje
   select put into v_stara from public.proizvodi_slike where kljuc = k for update;
   if nullif(p_put, '') is null then
     delete from public.proizvodi_slike where kljuc = k;
@@ -2243,7 +2245,7 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
   allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists "proizvodi citanje" on storage.objects;
 create policy "proizvodi citanje" on storage.objects for select to authenticated
-  using (bucket_id = 'proizvodi' and public.ja() is not null);
+  using (bucket_id = 'proizvodi' and public.prijavljen());
 drop policy if exists "proizvodi unos" on storage.objects;
 create policy "proizvodi unos" on storage.objects for insert to authenticated
   with check (bucket_id = 'proizvodi' and public.je_oruzar() and name ~ '^[0-9a-f-]{36}\.jpg$');
