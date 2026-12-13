@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Upozorenje članu kojemu ističe pregled (korak 57):
+  - Na „Kod mene“ uz komad piše kad mu ističe pregled, rok uporabe ili servis („Pregled za 10 d“), i za trajno zaduženu osobnu opremu. Komplet pokazuje i stanje komada u njemu.
+  - Jutarnja obavijest 30 dana prije i na dan isteka pregleda ili roka uporabe, sa svim komadima (i onima u kompletu). Uputa je na početku, a popis je skraćen („i još 3 komada“). Za opremu čiji je povrat već javljen obavijest se ne šalje.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Vrijednost opreme s rashodovanim komadima (korak 56):
   - Izvještaj vrijednosti ima razdoblje (Od, Do). Rashodovana oprema više ne nestaje iz izvještaja: ima stupac „Rashodovano u razdoblju“ s nabavnom vrijednošću.
   - Ispod tablice je pregled: u uporabi na početku razdoblja, nabavljeno, rashodovano i u uporabi na kraju. Kraj jedne godine je početak sljedeće, pa se godišnja izvješća slažu.
