@@ -1224,3 +1224,6 @@ svg.zig{display:block;width:100%;height:auto}
   .izv-t tr{break-inside:avoid;page-break-inside:avoid}
   .izv-sirina{overflow:visible}
 }
+/* Provjera kompleta po komadu (korak 59): svaki redak je dovoljno velik za dodir rukavicom. */
+.kpl-l{display:flex;flex-direction:column;gap:2px;margin:10px 0 4px}
+.kpl-r{min-height:44px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line2)}

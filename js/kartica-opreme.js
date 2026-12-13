@@ -6,7 +6,7 @@
 /* Pregledi kao mjerilo na karti: svaka godina je jedan odsječak, prošle godine su ispunjene.
    Oznake iznad trake su pregledi (zlatna kad nalaz nije bio ispravan), obrubljena zlatna je sljedeći pregled. */
 function zigovi(i, pregledi){
-  const dat = (pregledi || []).filter(p => p.nalaz !== "KOMPLET POTPUN").map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
+  const dat = (pregledi || []).filter(p => !/^KOMPLET /.test(p.nalaz)).map(p => ({t: d(String(p.datum).slice(0, 10)), ok: p.nalaz === "ISPRAVNO" || p.nalaz === "ISPRAVNO S NAPOMENOM"}))
     .filter(p => p.t).sort((a, b) => a.t - b.t);
   if(!dat.length && i.zadnjiPregled) dat.push({t: d(i.zadnjiPregled), ok: true});
   const r = rashod(i), slj = sljPregled(i), DAN = 864e5;
@@ -67,10 +67,10 @@ function openItem(id){
     else if(r && r < iso(0) && i.status !== "RASHODOVANO") glavna = `<button class="btn vel dgr" onclick="potvrdiRashod(${js(i.id)})">Rashoduj</button>`;
     else if(sv && sv.k === "bad" && i.status !== "RASHODOVANO") glavna = `<button class="btn vel" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     else if(!zap) glavna = naZad;
-    else if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status)) glavna = `<button class="btn vel" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    else if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status)) glavna = `<button class="btn vel" onclick="provjeraKompletaForm(${js(i.id)})">Provjeri komplet</button>`;
     if(i.psa && !["RASHODOVANO", "KARANTENA", "NA PREGLEDU"].includes(i.status)) druge.push(`<button class="btn alt" onclick="logCheck(${js(i.id)})">Upiši pregled</button>`);
     if(i.status !== "RASHODOVANO" && i.status !== "KARANTENA") druge.push(prijavi);
-    if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status) && !glavna.includes("potvrdiKomplet")) ostalo += `<button class="btn alt" onclick="potvrdiKomplet(${js(i.id)})">Komplet je potpun</button>`;
+    if(dj.length && !["RASHODOVANO", "KARANTENA"].includes(i.status) && !glavna.includes("provjeraKompletaForm")) ostalo += `<button class="btn alt" onclick="provjeraKompletaForm(${js(i.id)})">Provjeri komplet</button>`;
     if(z0 && !i.komplet && i.status === "NA STANJU") ostalo += `<button class="btn alt" onclick="setStatus(${js(i.id)},'U AKCIJI')">Izlazi na akciju</button>`;
     if(i.status !== "RASHODOVANO" && i.status !== "NA SERVISU" && (i.servisDo || sv) && !glavna.includes("servisForm")) ostalo += `<button class="btn alt" onclick="servisForm(${js(i.id)})">Upiši servis</button>`;
     ostalo += `<button class="btn alt" onclick="urediForm(${js(i.id)})">Uredi</button>`;
@@ -109,6 +109,7 @@ function openItem(id){
       <div class="blk"><span class="lab">Gdje živi</span>${gdjeBlok(i)}</div>
       ${dj.length ? `<div class="blk"><span class="lab">Sadržaj kompleta · ${komada(dj.length)}</span>
         <div class="lista">${grupiraj(dj).sort(poNazivu).map(g => redGrupe(g, {bezPlusa: 1, bezMjesta: 1})).join("")}</div>
+        ${i.nedostaje && i.nedostaje.length ? `<div class="note w">U zadnjoj provjeri falilo je: ${esc(i.nedostaje.map(x => { const c = byId(x); return c ? c.naziv + " (" + x + ")" : x; }).join(", "))}.</div>` : ""}
         <p class="hint">${i.provjeraKompleta || i.zadnjiPregled ? "Zadnja provjera kompleta: " + fmt(i.provjeraKompleta || i.zadnjiPregled) : "Komplet još nije provjeren."}</p></div>` : ""}
       ${rokovi.length ? `<div class="blk"><span class="lab">Rokovi</span><div class="lista">${rokovi.map(x => { const n = days(d(x.rok), TODAY);
         return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
@@ -155,6 +156,7 @@ async function ucitajPovijest(id){
        s: [x.opis, x.odluka, x.prijavio ? rod(clanPoImenu(x.prijavio), "Prijavio") + ": " + x.prijavio : ""].filter(Boolean).join(" ")}));
   (pregledi || []).forEach(x => r.push({d: x.datum, dok: x.dokument, k: x.nalaz === "ISPRAVNO" || x.nalaz === "KOMPLET POTPUN" ? "p-ok" : "p-warn",
     t: x.nalaz === "KOMPLET POTPUN" ? "Provjera kompleta: potpun"   // nije pregled (korak 41)
+      : x.nalaz === "KOMPLET NEPOTPUN" ? "Provjera kompleta: nepotpun"   // korak 59: što fali je u napomeni
       : (i && !i.psa ? "Provjera" : "Pregled") + ": " + (NALAZ_NAZIV[x.nalaz] || x.nalaz || "").toLowerCase(),
     s: [x.pregledao, x.napomena].filter(Boolean).join(" · ")}));
   (posudbe || []).forEach(l => r.push({d: l.od, k: "p-info", t: l.trajno ? "Trajno zaduženje" : "Zaduženje",
@@ -340,7 +342,44 @@ function potvrdiRashod(id){
   potvrdi("Rashod opreme", (i ? i.naziv + " (" + id + ")" : id) + " trajno se povlači iz uporabe i više se ne može zadužiti. Oznaka se ne koristi ponovno.",
     "Rashoduj", () => setStatus(id, "RASHODOVANO"), true);
 }
-function potvrdiKomplet(id){
-  const i = byId(id);
-  return radnja(() => rpc("potvrdi_komplet", {p_oprema: id, p_napomena: ""}), (i ? i.naziv : id) + ": komplet je provjeren i potpun.");
+/* Provjera kompleta po komadu (korak 59): kvačica ili skeniranje za svaki komad sadržaja; ništa nije unaprijed označeno.
+   Što ostane neoznačeno, zapisuje se kao „fali“, a Zona 0 nije spremna dok se komplet ponovno ne provjeri potpun. */
+let KPL = {id: "", ok: new Set(), nap: "", dj: []};
+const IZVAN_UPORABE = ["KARANTENA", "NA PREGLEDU", "NA SERVISU"];
+function provjeraKompletaForm(id, nastavi){
+  const k = byId(id), dj = (DJECA[id] || []).slice().sort((a, b) => a.id.localeCompare(b.id));
+  if(!k) return;
+  if(!nastavi || KPL.id !== id) KPL = {id, ok: new Set(), nap: "", dj: []};
+  KPL.dj = dj.map(x => x.id);   // što je na popisu: pri spremanju mora biti isto kao sadašnji sadržaj
+  dj.forEach(x => { if(IZVAN_UPORABE.includes(x.status)) KPL.ok.delete(x.id); });
+  list(`${glava(id, "Provjera kompleta")}
+    <div class="sheet-b">
+      <div class="note">${esc(k.naziv)}: označi ili skeniraj svaki komad koji je u kompletu. Što ostane neoznačeno, zapisuje se da fali.</div>
+      <div class="kpl-l" id="kpl_l">${dj.map(x => { const van = IZVAN_UPORABE.includes(x.status);
+        return `<label class="cb kpl-r"><input type="checkbox" value="${esc(x.id)}" ${KPL.ok.has(x.id) ? "checked" : ""} ${van ? "disabled" : ""}
+          onchange="kplOznaci(this)"><span><b>${esc(x.naziv)}</b> <span class="mono">${esc(x.id)}</span>${van ? ` <span class="pill p-warn">${esc(STATUS_NAZIV[x.status])}, ne računa se</span>` : ""}</span></label>`; }).join("")}</div>
+      <p class="hint" id="kpl_broj" aria-live="polite">${kplBroj(dj.length)}</p>
+      <div class="acts"><button type="button" class="btn alt" onclick="kplNap();scanPrompt('komplet', ${js(id)})">Skeniraj sadržaj</button></div>
+      <div class="frm"><div class="f full"><label for="kpl_nap">Napomena <span class="opc">(nije obavezno)</span></label>
+        <input type="text" id="kpl_nap" maxlength="300" value="${esc(KPL.nap)}"></div></div>
+      <div class="acts">
+        <button class="btn" onclick="spremiProvjeruKompleta(${js(id)})">Spremi provjeru</button>
+        <button class="btn alt" onclick="openItem(${js(id)})">Odustani</button></div>
+    </div>`);
+}
+const kplBroj = n => `Označeno ${KPL.ok.size} od ${n}.`;
+const kplNap = () => { if(el("kpl_nap")) KPL.nap = val("kpl_nap"); };
+function kplOznaci(c){
+  if(c.checked) KPL.ok.add(c.value); else KPL.ok.delete(c.value);
+  const b = el("kpl_broj"); if(b) b.textContent = kplBroj((DJECA[KPL.id] || []).length);
+}
+function spremiProvjeruKompleta(id){
+  kplNap();
+  const sad = (DJECA[id] || []).map(x => x.id).sort();
+  if(sad.join() !== KPL.dj.slice().sort().join()){
+    toast("Sadržaj kompleta se promijenio. Provjeri popis ponovno.", "warn"); provjeraKompletaForm(id, true); return;
+  }
+  const k = byId(id), fali = sad.filter(x => !KPL.ok.has(x)), ima = sad.filter(x => KPL.ok.has(x));
+  const poruka = (k ? k.naziv : id) + (fali.length ? ": zapisano da fali " + komada(fali.length) + "." : ": komplet je provjeren i potpun.");
+  return radnja(() => rpc("provjeri_komplet", {p_oprema: id, p_nedostaje: fali, p_napomena: KPL.nap, p_prisutno: ima}), poruka);
 }

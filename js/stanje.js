@@ -7,7 +7,7 @@ const STATUS_NAZIV = {"NA STANJU": "Na mjestu", "ZADUŽENO": "Zaduženo", "U AKC
   "NA PREGLEDU": "Na pregledu", "KARANTENA": "Karantena", "RASHODOVANO": "Rashodovano"};
 const NALAZI = ["ISPRAVNO", "ISPRAVNO S NAPOMENOM", "ZA SERVIS", "ZA RASHOD"];
 const NALAZ_NAZIV = {"ISPRAVNO": "Ispravno", "ISPRAVNO S NAPOMENOM": "Ispravno, uz napomenu", "ZA SERVIS": "Za servis", "ZA RASHOD": "Za rashod",
-  "KOMPLET POTPUN": "Komplet potpun",
+  "KOMPLET POTPUN": "Komplet potpun", "KOMPLET NEPOTPUN": "Komplet nepotpun",
   "OŠTEĆENO": "Nije u redu", "PRIJAVLJEN DOGAĐAJ": "Prijavljeno oštećenje"};   // zadnja dva samo kod povrata
 const PRAG = {pregled_dana: 45, rok_dana: 60, zaduzenje_dana: 14, servis_dana: 30};
 const ULOGE = {oruzar: "oružar", procelnik: "admin", clan: "član", stanica: "tablet u stanici"};
@@ -44,7 +44,7 @@ function mapirajOpremu(o){
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
     datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null, rashodovano: o.rashodovano || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
-    provjeraKompleta: o.zadnja_provjera_kompleta || null,
+    provjeraKompleta: o.zadnja_provjera_kompleta || null, nedostaje: o.nedostaje_u_kompletu || null,
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
     pregledOd: o.pregled_od || null, nepregledano: o.nepregledano || "", prijava: o.prijava_opis ? {datum: o.prijava_datum, opis: o.prijava_opis, prijavio: o.prijava_tko || "",
       id: o.prijava_id || null, clan: o.prijava_clan || null, upisano: o.prijava_upisano || null} : null,
@@ -422,6 +422,8 @@ function spremnost(){
   const prob = [], upoz = [];
   for(const i of it){
     if(i.status !== "NA STANJU" && !i.komplet) prob.push({id: i.id, n: i.naziv, t: STATUS_NAZIV[i.status] || i.status});
+    // komplet kojem je u zadnjoj provjeri nešto falilo (korak 59)
+    if(i.nedostaje && i.nedostaje.length) prob.push({id: i.id, n: i.naziv, t: "fali " + komada(i.nedostaje.length)});
     const ps = psaStanje(i), sv = servisStanje(i);
     if(ps && ps.k === "bad") prob.push({id: i.id, n: i.naziv, t: ps.t});
     else if(ps && ps.k === "warn") upoz.push({id: i.id, n: i.naziv, t: ps.t});

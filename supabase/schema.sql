@@ -218,7 +218,9 @@ create index if not exists pregledi_oprema on public.pregledi(oprema_id, datum d
 -- opremi ne produljuje godišnji pregled, a spremnost Zone 0 je čita kao zadnju provjeru kompleta.
 alter table public.pregledi drop constraint if exists pregledi_nalaz_check;
 alter table public.pregledi add constraint pregledi_nalaz_check check (nalaz in
-  ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD','KOMPLET POTPUN'));
+  ('ISPRAVNO','ISPRAVNO S NAPOMENOM','ZA SERVIS','ZA RASHOD','KOMPLET POTPUN','KOMPLET NEPOTPUN'));
+-- Provjera kompleta po komadu (korak 59): što je u provjeri falilo (oznake sadržaja).
+alter table public.pregledi add column if not exists nedostaje text[];
 
 create table if not exists public.dogadaji (
   id        bigint generated always as identity primary key,
@@ -856,7 +858,12 @@ select o.*, p.datum as zadnji_pregled, p.pregledao,
        -- zadnja provjera kompleta: potvrda da je potpun ili ispravan pregled (spremnost Zone 0, korak 41)
        (select max(k.datum) from public.pregledi k where k.oprema_id = o.id
          and k.nalaz in ('ISPRAVNO', 'ISPRAVNO S NAPOMENOM', 'KOMPLET POTPUN')
-         and exists (select 1 from public.oprema x where x.komplet = o.id)) as zadnja_provjera_kompleta
+         and exists (select 1 from public.oprema x where x.komplet = o.id)) as zadnja_provjera_kompleta,
+       -- što je falilo u zadnjoj provjeri kompleta (korak 59); prazno kad je poslije provjeren potpun. Pregled same torbe
+       -- to ne briše: ispravna torba ne znači da je nađeno ono što je falilo.
+       (select k.nedostaje from public.pregledi k where k.oprema_id = o.id
+         and k.nalaz in ('KOMPLET POTPUN', 'KOMPLET NEPOTPUN')
+         order by k.datum desc, k.id desc limit 1) as nedostaje_u_kompletu
 from public.oprema o
 left join lateral (
   select datum, pregledao from public.pregledi
@@ -1438,6 +1445,50 @@ begin
 end $$;
 
 -- Oružar potvrđuje da je komplet potpun i spreman (nakon akcije ili redovito).
+-- Provjera kompleta po komadu (korak 59): oružar označi ili skenira što je u torbi; što fali, zapisuje se.
+-- Bez nedostataka je „Komplet potpun“, inače „Komplet nepotpun“ s popisom, pa Zona 0 nije spremna dok se ne nadopuni.
+drop function if exists public.provjeri_komplet(text, text[], text);
+create or replace function public.provjeri_komplet(p_oprema text, p_nedostaje text[] default '{}', p_napomena text default '',
+    p_prisutno text[] default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare o public.oprema; v_krivo text; v_fali text;
+begin
+  if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
+  perform public.zakljucaj_opremu(array[p_oprema]);
+  select * into o from public.oprema where id = p_oprema;
+  if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
+  if not exists (select 1 from public.oprema where komplet = o.id and status <> 'RASHODOVANO') then
+    raise exception '% nema sadržaj, pa nije komplet.', o.id;
+  end if;
+  if o.status = 'KARANTENA' then
+    raise exception 'Komplet je u karanteni. Pregledaj ga i vrati u uporabu, pa ga provjeri.';
+  end if;
+  p_nedostaje := coalesce((select array_agg(distinct x order by x) from unnest(p_nedostaje) x), '{}');
+  select string_agg(x, ', ') into v_krivo from unnest(p_nedostaje) x
+   where not exists (select 1 from public.oprema d where d.id = x and d.komplet = o.id and d.status <> 'RASHODOVANO');
+  if v_krivo is not null then raise exception 'Nije u kompletu %: %.', o.id, v_krivo; end if;
+  -- popis koji je oružar provjerio mora biti cijeli sadašnji sadržaj: komad dodan u komplet dok je popis bio otvoren
+  -- ne smije se zapisati kao prisutan, a da ga nitko nije vidio
+  if p_prisutno is not null and exists (
+       (select id from public.oprema where komplet = o.id and status <> 'RASHODOVANO')
+       except (select unnest(p_prisutno) union select unnest(p_nedostaje))) then
+    raise exception 'Sadržaj kompleta se promijenio dok je popis bio otvoren. Otvori provjeru ponovno.';
+  end if;
+  -- komad izvan uporabe (karantena, pregled, servis) nije prisutan u kompletu
+  select string_agg(d.id, ', ' order by d.id) into v_krivo from public.oprema d
+   where d.id = any(p_prisutno) and d.status in ('KARANTENA', 'NA PREGLEDU', 'NA SERVISU');
+  if v_krivo is not null then raise exception 'Izvan uporabe, pa nije prisutno u kompletu: %.', v_krivo; end if;
+  select string_agg(d.naziv || ' (' || d.id || ')', ', ' order by d.id) into v_fali
+    from public.oprema d where d.id = any(p_nedostaje);
+  insert into public.pregledi(oprema_id, datum, pregledao, nalaz, napomena, nedostaje)
+  values (o.id, public.danas(), public.moje_ime(),
+          case when v_fali is null then 'KOMPLET POTPUN' else 'KOMPLET NEPOTPUN' end,
+          concat_ws(' ', case when v_fali is not null then 'Fali: ' || v_fali || '.' end,
+                    coalesce(nullif(trim(p_napomena), ''), case when v_fali is null then 'Komplet provjeren i potpun.' end)),
+          nullif(p_nedostaje, '{}'));
+end $$;
+
+-- „Komplet je potpun“ jednim dodirom (korak 41): starija aplikacija; isto kao provjera bez nedostataka.
 create or replace function public.potvrdi_komplet(p_oprema text, p_napomena text default '')
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema;
@@ -2731,7 +2782,7 @@ grant execute on function
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text), public.zaprimi_povrat(jsonb), public.ponisti_povrat(bigint[]),
-  public.potvrdi_komplet(text, text), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
+  public.potvrdi_komplet(text, text), public.provjeri_komplet(text, text[], text, text[]), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
   public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
   public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
@@ -2885,7 +2936,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261248'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261249'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
