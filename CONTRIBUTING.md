@@ -47,7 +47,7 @@ Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi 
 - **Redoslijed:** shema se na produkciji pokreće kad CI prođe, a prije spajanja PR-a. Aplikacija s maina zato kratko radi na novoj bazi, što provjerava `testovi/stara-aplikacija.sh` (i CI). Obrnuto (nova aplikacija na staroj bazi) javlja upozorenje „baza treba ažuriranje“, jer `SHEMA_TREBA` je veći od `verzija_sheme`.
 - Shema ne čeka zaključavanje dulje od 10 sekundi (`set lock_timeout` na vrhu). Ako primjena padne zbog toga, pokreni je ponovno. Svaka primjena je zapisana u `privatno.primjene`.
 - `testovi/baza.sh` nadograđuje i s maina i s najstarije sheme s oznakom verzije (f40d1f8) te uspoređuje strukturu s novom instalacijom (`testovi/baza/struktura.sql`).
-- **Edge Functions** (`supabase/functions/clanovi`, `supabase/functions/obavijesti`) ne objavljuju se same. Kad PR mijenja datoteku u toj mapi, nakon spajanja je objavi: `supabase functions deploy clanovi` (ili `obavijesti`) u mapi repozitorija, prijavljen u Supabase CLI. U PR-u to označi u popisu za provjeru.
+- **Edge Functions** (`supabase/functions/clanovi`, `supabase/functions/obavijesti`) objavljuje CI nakon svake objave s main (posao „funkcije“ u `objava.yml`), s provjerom JWT-a iz `supabase/config.toml`. Treba tajnu `SUPABASE_ACCESS_TOKEN`; bez nje posao samo upozori, a funkcije se objavljuju ručno (`supabase functions deploy clanovi`).
 
 ## Sigurnost u kodu
 

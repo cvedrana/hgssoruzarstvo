@@ -6,6 +6,7 @@
   - Shema ne čeka zaključavanje dulje od 10 sekundi, pa primjena ne može zaustaviti aplikaciju. Svaka primjena se zapisuje (`privatno.primjene`).
   - Testovi baze nadograđuju i s najstarije sheme s oznakom verzije, ne samo s maina, i provjeravaju da je struktura nakon nadogradnje ista kao u novoj instalaciji.
   - Novi test: aplikacija s maina na novoj bazi (`testovi/stara-aplikacija.sh`, i u CI-ju), jer produkcija tako radi između primjene sheme i objave.
+  - Edge Functions objavljuje CI nakon svake objave s main (s provjerom JWT-a iz `supabase/config.toml`), pa je na Supabaseu uvijek verzija s main. Treba tajnu `SUPABASE_ACCESS_TOKEN`.
   - CONTRIBUTING i predložak PR-a: redoslijed primjene sheme i objava Edge Functions.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Nadzor i budnost (korak 66):
