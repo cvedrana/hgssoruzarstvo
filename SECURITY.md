@@ -92,6 +92,19 @@ Kratak pregled, da se lakše procijeni je li nešto propust:
 - **Tekst iz baze** ulazi u HTML samo kroz funkciju `esc()`.
 - **GitHub:** grana `main` je zaštićena, testovi se pokreću na svakom pull requestu, a stranica se objavljuje tek kad prođu. Uključeni su CodeQL, Dependabot i traženje tajni u kodu.
 
+## Tko što vidi i koliko se čuva
+
+- **Član** vidi opće stanje opreme, svoja zaduženja i zadužnice te tko trenutno ima koji komad (ime i rok). Tuđe adrese e-pošte, tuđa zaduženja u povijesti i dnevnik ne vidi.
+- **Tablet u stanici** vidi opće stanje i tko ima što. Član na tabletu radi sa svojim pravima, bez blagajne, najviše 30 minuta.
+- **Oružar** vidi sve članove (i adrese), sva zaduženja i dnevnik. Unose blagajne i dežurstava u dnevniku vidi samo onaj tko vodi blagajnu.
+- **Bez prijave** vidi se samo verzija baze i koliko je stara noćna kopija (`zdravlje`, za dnevnu provjeru).
+- **Čuvanje** (potvrdila vlasnica 14. 12. 2026.):
+  - fotografije uz zadužnice brišu se 6 mjeseci nakon što je zadužnica zatvorena;
+  - dnevnik izmjena briše se nakon 2 godine, a prijašnje vrijednosti u njemu nakon godine dana;
+  - poslane obavijesti brišu se nakon 30 dana, neposlane nakon 7;
+  - blagajna, računi, dokumenti uz preglede i servise te povijest opreme ne brišu se.
+- U dnevnik ulaze i promjene PIN-a za tablet (postavljen, promijenjen, maknut, zaključan), bez samog PIN-a.
+
 ## Tajne
 
 U repozitorij nikad ne idu:

@@ -2,6 +2,12 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Privatnost i čuvanje (korak 69, rokove je potvrdila vlasnica):
+  - Fotografije uz zadužnice brišu se automatski 6 mjeseci nakon što je zadužnica zatvorena (datoteke i zapisi). Briše ih funkcija `obavijesti` na dnevni poziv baze.
+  - Dnevnik izmjena: unosi stariji od 2 godine brišu se, a prijašnje vrijednosti u njemu nakon godine dana.
+  - Promjene PIN-a za tablet ulaze u dnevnik (bez samog PIN-a).
+  - SECURITY.md: tko što vidi i koliko se što čuva.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Funkciju `obavijesti` objavljuje CI.
 - Sigurnost, sitno (korak 68):
   - Poveznica s prijavom drugog računa (npr. podmetnuta ili na QR naljepnici) više ne prebacuje uređaj bez pitanja: aplikacija kaže koji je račun u poveznici i pita.
   - Funkcija `clanovi`: za adresu koja već ima račun za prijavu novi član ne preuzima taj račun s lozinkom koju oružar ne zna. Treba zadati početnu lozinku, a član je mijenja pri prvoj prijavi.

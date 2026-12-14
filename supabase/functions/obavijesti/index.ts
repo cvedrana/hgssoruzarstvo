@@ -5,6 +5,7 @@
 // Tajne funkcije (Edge Function secrets): OBAVIJESTI_TAJNA, VAPID_JAVNI, VAPID_PRIVATNI.
 // SUPABASE_URL i ključ za bazu Supabase daje sam.
 import { sifriraj, vapid } from "./sifra.js";
+import { ocistiSlike } from "./ciscenje.js";
 
 const BAZA = Deno.env.get("SUPABASE_URL") ?? "";
 const TAJNA = Deno.env.get("OBAVIJESTI_TAJNA") ?? "";
@@ -38,6 +39,13 @@ const enc = new TextEncoder();
 
 Deno.serve(async (req) => {
   if (!TAJNA || req.headers.get("x-tajna") !== TAJNA) return new Response("Zabranjeno.", { status: 403 });
+  // korak 69: jednom dnevno baza traži čišćenje starih fotografija zadužnica (ne treba VAPID)
+  const tijelo = await req.json().catch(() => ({}));
+  if (tijelo && tijelo.radnja === "ciscenje") {
+    if (!KLJUC) return Response.json({ greska: "Nedostaje ključ baze." }, { status: 500 });
+    try { return Response.json(await ocistiSlike({ BAZA, zaglavlja: zaglavlja(), fetch })); }
+    catch (e) { return Response.json({ greska: String(e) }, { status: 500 }); }
+  }
   if (!KLJUC || !VAPID_JAVNI || !VAPID_PRIVATNI) return Response.json({ greska: "Nedostaju tajne funkcije." }, { status: 500 });
   const red: Obavijest[] = await rest("rpc/uzmi_obavijesti", { method: "POST", body: "{}" }) ?? [];
   if (!red.length) return Response.json({ redova: 0, poslano: 0 });

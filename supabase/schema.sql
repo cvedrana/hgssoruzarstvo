@@ -3109,7 +3109,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261257'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261258'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- ---------- nadzor (korak 66) ----------
@@ -3149,11 +3149,65 @@ begin
   end if;
   delete from public.obavijesti_red where poslano is not null and poslano < now() - interval '30 days';
   delete from public.obavijesti_red where poslano is null and stvoreno < now() - interval '7 days';   -- nikad poslane
+  -- dnevnik (korak 69): unosi stariji od 2 godine brišu se, a prijašnje vrijednosti starije od godinu dana prazne se
+  delete from public.dnevnik where kad < now() - interval '2 years';
+  update public.dnevnik set staro = null where staro is not null and kad < now() - interval '1 year';
+  perform public.pozovi_ciscenje();   -- fotografije zadužnica starije od roka (funkcija obavijesti)
   if to_regclass('cron.job_run_details') is not null then
     execute 'delete from cron.job_run_details where end_time < now() - interval ''7 days''';
   end if;
 end $$;
 revoke all on function public.dnevni_nadzor() from public, anon, authenticated;
+
+-- ---------- čuvanje podataka (korak 69, rokove potvrdila vlasnica 14. 12. 2026.) ----------
+-- Fotografije zadužnice brišu se 6 mjeseci nakon što je zadužnica zatvorena (nema više otvorenog zaduženja ni zahtjeva).
+-- Datoteke briše funkcija obavijesti preko Storage API-ja (baza datoteke u spremištu ne smije brisati izravno),
+-- a baza joj daje popis. Fotografija bez ijednog zaduženja briše se 6 mjeseci nakon prijenosa.
+create or replace function public.slike_za_brisanje() returns table(id bigint, put text)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.put from public.zaduznice_slike s
+   where not exists (select 1 from public.zaduzenja z where z.zaduznica = s.zaduznica and z.status in ('ZAHTJEV', 'AKTIVNO'))
+     -- zadnja aktivnost zadužnice: povrat, odluka ili početak zaduženja
+     and coalesce((select max(coalesce(z.vrat, z.odluceno::date, z.od)) from public.zaduzenja z where z.zaduznica = s.zaduznica),
+                  s.dodano::date) < public.danas() - interval '6 months'
+     and s.dodano < now() - interval '6 months'
+   order by s.id limit 500
+$$;
+revoke all on function public.slike_za_brisanje() from public, anon, authenticated;
+grant execute on function public.slike_za_brisanje() to service_role;
+-- Poziv funkcije obavijesti za čišćenje (jednom dnevno, iz dnevni_nadzor).
+create or replace function public.pozovi_ciscenje() returns void
+language plpgsql security definer set search_path = public as $$
+declare v_url text; v_tajna text;
+begin
+  select vrijednost into v_url from privatno.tajne where kljuc = 'obavijesti_url';
+  select vrijednost into v_tajna from privatno.tajne where kljuc = 'obavijesti_tajna';
+  if v_url is not null and v_tajna is not null then
+    perform net.http_post(url := v_url, body := '{"radnja": "ciscenje"}'::jsonb,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-tajna', v_tajna), timeout_milliseconds := 30000);
+  end if;
+end $$;
+revoke all on function public.pozovi_ciscenje() from public, anon, authenticated;
+-- Promjene PIN-a za tablet ulaze u dnevnik (korak 69): tko je postavio, promijenio ili maknuo PIN i kad je PIN
+-- zaključan zbog pogrešnih pokušaja. Sam PIN (ni sažetak) se ne zapisuje.
+create or replace function privatno.pin_u_dnevnik() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_radnja text;
+begin
+  if tg_op = 'INSERT' then v_radnja := 'PIN postavljen';
+  elsif tg_op = 'DELETE' then v_radnja := 'PIN maknut';
+  elsif new.hash is distinct from old.hash then v_radnja := 'PIN promijenjen';
+  elsif new.zakljucan_do is not null and new.zakljucan_do is distinct from old.zakljucan_do then v_radnja := 'PIN zaključan';
+  else return null;
+  end if;
+  insert into public.dnevnik(tko, tko_ime, tablica, radnja, redak, novo)
+  values (public.ja(), public.moje_ime(), 'pinovi', v_radnja, coalesce(new.clan_id, old.clan_id)::text,
+          case when tg_op <> 'DELETE' and new.zakljucan_do is not null then jsonb_build_object('zakljucan_do', new.zakljucan_do) end);
+  return null;
+end $$;
+drop trigger if exists pin_u_dnevnik on privatno.pinovi;
+create trigger pin_u_dnevnik after insert or update or delete on privatno.pinovi
+  for each row execute function privatno.pin_u_dnevnik();
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
