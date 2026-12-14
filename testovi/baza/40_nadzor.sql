@@ -25,3 +25,12 @@ select t.ok(not exists (select 1 from public.obavijesti_red where naslov = 'Star
 select t.kao('procelnik@test.hr');
 select t.greska($$ select public.kopija_napravljena() $$, 'permission denied', 'aplikacija ne može lažno upisati kopiju');
 reset role; select set_config('request.jwt.claims', '{}', true);
+
+-- uloga noćne kopije smije upisati kopiju, ali ne i pokrenuti nadzor
+grant usage on schema t to kopija; grant execute on all functions in schema t to kopija;
+update privatno.nadzor set kad = now() - interval '10 hours' where kljuc = 'kopija';
+set local role kopija;
+select public.kopija_napravljena();
+select t.greska($$ select public.dnevni_nadzor() $$, 'permission denied', 'uloga kopija ne pokreće nadzor');
+reset role;
+select t.ok((select kad > now() - interval '1 minute' from privatno.nadzor where kljuc = 'kopija'), 'uloga kopija upisuje da je kopija napravljena');
