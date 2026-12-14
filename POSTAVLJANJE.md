@@ -88,7 +88,7 @@ Obavijesti šalje Edge Function `obavijesti` (mapa `supabase/functions/obavijest
 
 1. Napravi par VAPID ključeva (P-256), npr. `openssl ecparam -name prime256v1 -genkey -noout`. Javni ključ (65 bajtova, base64url) upiši u `config.js` kao `VAPID_JAVNI`.
 2. U Supabaseu, Edge Functions, Secrets dodaj `VAPID_JAVNI`, `VAPID_PRIVATNI` (32 bajta, base64url) i `OBAVIJESTI_TAJNA` (dugi nasumični niz).
-3. Objavi funkciju `obavijesti` s isključenom provjerom JWT-a (`verify_jwt: false`). Funkcija odbija svaki poziv bez tajne.
+3. Objavi funkciju `obavijesti` s isključenom provjerom JWT-a (`verify_jwt: false`). Funkcija odbija svaki poziv bez tajne. Kad je postavljena tajna `SUPABASE_ACCESS_TOKEN` (korak 13), funkcije objavljuje CI nakon svakog spajanja na `main`.
 4. U SQL Editoru upiši adresu funkcije i istu tajnu (ne ide u repozitorij):
    `insert into privatno.tajne values ('obavijesti_url', 'https://<projekt>.supabase.co/functions/v1/obavijesti'), ('obavijesti_tajna', '<tajna>');`
 5. Jutarnje podsjetnike pokreće `pg_cron` u 7:00 UTC, a ponovni pokušaj slanja svakih 5 minuta. Raspored se postavlja sam kad se pokrene `schema.sql`.
@@ -99,7 +99,7 @@ Ako push servis privremeno ne odgovori, obavijest se vraća u red i šalje ponov
 
 Oružar dodaje članove i postavlja im lozinku preko Edge Functiona `clanovi` (mapa `supabase/functions/clanovi`). Ona otvara račun za prijavu preko Supabaseovog Admin API-ja, pa aplikacija nikad ne piše izravno u tablice `auth`.
 
-1. Objavi funkciju `clanovi` **s uključenom** provjerom JWT-a (zadano): `supabase functions deploy clanovi`.
+1. Objavi funkciju `clanovi` **s uključenom** provjerom JWT-a (zadano): `supabase functions deploy clanovi`, ili je objavljuje CI (korak 13).
 2. Tajne ne treba upisivati: adresu projekta i servisni ključ Supabase daje funkciji sam.
 
 Novi član uvijek dobiva račun za prijavu, i bez lozinke, pa se može prijaviti i poveznicom iz e-pošte kad je SMTP postavljen (korak 3).
@@ -118,11 +118,22 @@ Adresa aplikacije je i u QR kodu na naljepnicama, pa je dobro prijeći na vlasti
 4. U Supabaseu, pod **Authentication, URL Configuration**, postavi **Site URL** na novu adresu i dodaj je u **Redirect URLs**. Staru adresu ostavi dok svi ne prijeđu.
 5. Članovi se na novoj adresi jednom ponovno prijave. Obavijesti treba ponovno uključiti, a prečac na početnom zaslonu ponovno dodati, jer ih preglednik veže uz adresu.
 
+## 12. Tablet u stanici i blagajna
+
+- **Tablet:** admin na kartici Članovi doda račun s ulogom „Tablet u stanici“ i prijavi se njime na tabletu. Svaki član na svom mobitelu postavi PIN (Više, PIN za tablet u stanici). Na tabletu član odabere sebe i upiše PIN; rad mu završava kad dodirne Gotovo, kad tablet miruje ili najkasnije nakon 30 minuta. Pet pogrešnih PIN-ova zaključa PIN na 15 minuta, a deset dok član ne postavi novi.
+- **Blagajna i dežurstva:** vodi ih admin, a admin može na kartici Članovi dati pravo na blagajnu i drugom članu. Na tabletu blagajne nema. Prvi upis je početno stanje gotovine.
+
+## 13. Noćna kopija, nadzor i objava funkcija
+
+- **Kopija:** privatni repozitorij s kopijama (radni tok „Kopija baze“, upute u njegovom README-u) svake noći pokrene `supabase/kopija.sh` ulogom `kopija` i spremi kopiju **šifriranu** javnim ključem age. Privatni ključ čuva admin u upravitelju lozinki; bez njega se kopija ne može vratiti (`KOPIJA_KLJUC=… supabase/obnova.sh …`).
+- **Nadzor:** radni tok „Nadzor“ u ovom repozitoriju svaki dan provjeri stranicu, bazu, verzije, funkcije i svježinu kopije; kad padne, GitHub javi e-poštom. Baza svako jutro sama provjeri je li kopija novija od 36 sati i javi adminu na mobitel. Isti promet drži besplatni projekt budnim.
+- **Objava Edge Functions:** u GitHubu, Settings, Secrets and variables, Actions dodaj tajnu `SUPABASE_ACCESS_TOKEN` (Supabase, Account, Access Tokens; poseban ključ samo za ovo). Posao „funkcije“ u radnom toku Objava tada nakon svakog spajanja objavi `clanovi` i `obavijesti`.
+
 ## Na što paziti
 
-- **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče. Ako se aplikacija koristi svaki tjedan, do toga ne dolazi. Plaćeni plan se ne pauzira.
+- **Pauziranje:** besplatni Supabase projekt se pauzira nakon tjedan dana bez aktivnosti. Dnevni nadzor (korak 13) ga svaki dan probudi zahtjevom. Ako se ipak pauzira, podaci ostaju, a projekt se ponovno pokreće iz nadzorne ploče.
 - **Sigurnosne kopije:** besplatni plan Supabasea nema automatske kopije. Noćnu kopiju baze radi zaseban privatni repozitorij s kopijama: GitHub Actions svake noći pokrene `supabase/kopija.sh` ulogom koja u bazi smije samo čitati. Kopija se vraća u novi Supabase projekt sa `supabase/obnova.sh`, a testovi to provjeravaju na svakom pull requestu.
-  - Nije u kopiji: fotografije zadužnica (Storage), tajne (`privatno.tajne` i tajne Edge Functiona), PIN-ovi za tablet i postavke prijave u Supabaseu (SMTP, Site URL). Nakon obnove ponovi korake 3 do 6, 9 i 10 (e-pošta, adresa, `config.js`, Pages, obavijesti, funkcija `clanovi`). Članovi na tabletu postavljaju PIN iznova.
+  - Nije u kopiji: datoteke iz Storagea (fotografije zadužnica i proizvoda, računi, dokumenti), tajne (`privatno.tajne` i tajne Edge Functiona), PIN-ovi za tablet, privremeni zapisi (radnje, nadzor, primjene sheme) i postavke prijave u Supabaseu (SMTP, Site URL). Nakon obnove ponovi korake 3 do 6, 9 i 10 (e-pošta, adresa, `config.js`, Pages, obavijesti, funkcija `clanovi`). Članovi na tabletu postavljaju PIN iznova.
   - Preuzetu kopiju drži **izvan** mape ovog repozitorija (on je javan, a kopija ima osobne podatke); `supabase/obnova.sh` kopiju iz mape repozitorija odbija. Treba `psql` 17.6, 16.10 ili 15.14 ili noviji i repozitorij s cijelom poviješću: kopiju iz starije verzije skripta prvo učita u shemu te verzije, pa je nadogradi.
   - Za obavijesti upiši iste VAPID ključeve kao prije (čuvaj ih i izvan Supabasea). S novima svaki član mora ponovno uključiti obavijesti.
   - Da se noćna kopija nastavi, u novom projektu otvori ulogu `kopija` (upute su u README-u repozitorija s kopijama), **ponovno pokreni `supabase/schema.sql`** (uloga tada dobiva pravo da upiše kad je kopija napravljena, korak 66) i zamijeni tajnu `KOPIJA_DB_URL`.

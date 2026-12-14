@@ -1,7 +1,8 @@
 # Promjene
 
-## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
+## 2026-12-14: nadzor, sigurnost, brzina, privatnost (koraci 61 do 69)
 
+- Dokumentacija (korak 70): README, POSTAVLJANJE, CONTRIBUTING i SECURITY opisuju blagajnu, dežurstva, tablet u stanici, šifriranu kopiju, nadzor i objavu funkcija. CHANGELOG je podijeljen po danima.
 - Privatnost i čuvanje (korak 69, rokove je potvrdila vlasnica):
   - Fotografije uz zadužnice brišu se automatski 6 mjeseci nakon što je zadužnica zatvorena (datoteke i zapisi). Briše ih funkcija `obavijesti` na dnevni poziv baze.
   - Dnevnik izmjena: unosi stariji od 2 godine brišu se, a prijašnje vrijednosti u njemu nakon godine dana.
@@ -53,6 +54,9 @@
   - Uz trošak i uz obračun predujma može se priložiti fotografija računa. U prometu je uz takav upis gumb „Račun“.
   - Račune vide samo oni koji vode blagajnu. Račun uz upis ne može se obrisati, kao ni sam upis.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „racuni“ stvara se samo.
+
+## 2026-12-13: dokumenti, kompleti, fotografije, blagajna (koraci 58 do 61)
+
 - Blagajna: pregled po mjesecima i predujmovi po članu (korak 61, prvi dio):
   - Kartica „Po mjesecima“: za odabranu godinu stanje gotovine na početku svakog mjeseca, ulaz, izlaz i stanje na kraju. Kraj jednog mjeseca je početak sljedećeg, a početak godine je kraj prethodne.
   - Kartica „Predujmovi po članu“: koliko otvorenih predujmova tko ima, koliko je izdano, koliko treba vratiti ili isplatiti i koliko ih čeka obračun.
@@ -68,6 +72,9 @@
   - Uz „Upiši pregled“ i „Upiši servis“ oružar može priložiti jedan dokument: zapisnik, servisni izvještaj ili certifikat, kao PDF (do 10 MB) ili fotografiju.
   - Dokument se otvara iz povijesti komada (gumb „Dokument“). Vide ga svi članovi, a sprema ga samo oružar.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „dokumenti“ stvara se samo.
+
+## 2026-12-11: vrijednost s rashodom, upozorenje o pregledu (koraci 56 i 57)
+
 - Upozorenje članu kojemu ističe pregled (korak 57):
   - Na „Kod mene“ uz komad piše kad mu ističe pregled, rok uporabe ili servis („Pregled za 10 d“), i za trajno zaduženu osobnu opremu. Komplet pokazuje i stanje komada u njemu.
   - Jutarnja obavijest 30 dana prije i na dan isteka pregleda ili roka uporabe, sa svim komadima (i onima u kompletu). Uputa je na početku, a popis je skraćen („i još 3 komada“). Za opremu čiji je povrat već javljen obavijest se ne šalje.
@@ -78,13 +85,9 @@
   - Baza sama upisuje dan rashoda. Postojeći rashodi dobivaju ga iz dnevnika. Rashod stariji od dnevnika ostaje bez dana i broji se kao rashod prije razdoblja.
   - Ispravak (verzija 20261246): dan iz dnevnika dobiva samo pravi prijelaz u rashod. Komad koji je već na početku dnevnika bio rashodovan ostaje bez dana, a dan koji mu je prva verzija dala iz neke izmjene briše se. Rashod bez dana ne broji se kao nabavljen, pa se zbroj izvještaja slaže.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Ispravci nakon pregleda PR-ova #83 do #95:
-  - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.
-  - Kad netko na tabletu odustane od „Tko si?“, započeti obrazac više ne čeka sljedećeg člana koji se prijavi.
-  - Na računalu skener ne pali kameru sam. Polje za upis odmah ima fokus, pa radi i USB čitač kodova.
-  - Novi zahtjev za zadužnicu i javljen povrat stoje na vrhu početne oružara, ali nisu označeni kao hitni.
-  - Hrvatski brojevi: „2 kasne“, „2 javljena“, „3 reda se preskaču“.
-  - Stavke „Zona 0“ na tabletu su pravi gumbi unutar popisa. „Još si tu?“ čitač zaslona izgovori jednom, bez odbrojavanja svake sekunde.
+
+## 2026-12-10: dodir, iPhone, pristupačnost (koraci 53 do 55)
+
 - Pristupačnost (korak 55):
   - Čitač zaslona izgovara naslov lista koji se otvori (kartica komada, zadužnica i ostali).
   - Prvi pritisak tipke Tab nudi „Preskoči na sadržaj“, pa se ne mora prolaziti kroz cijeli izbornik.
@@ -92,40 +95,50 @@
   - Police na karti odabiru se i razmaknicom, ne samo Enterom. Stavke „Zona 0“ na početnoj dostupne su tipkovnici.
   - QR kôd ima opis za čitač zaslona. Podnožje u tamnoj temi ima dovoljan kontrast.
   - Izvještaj na mobitelu kaže da se tablica može povući vodoravno.
+- Skeniranje na iPhoneu (korak 54): Safari nema ugrađen čitač kodova, pa aplikacija tada učita biblioteku jsQR 1.4.0 (Apache-2.0, `js/vanjsko/`, s licencom) i njome čita naljepnice, i u nizu. Učitava se samo kad zatreba i sprema se za rad bez signala.
+- Veći dodirni ciljevi (korak 53): −/+ na zadužnici, polja za izbor i upis, kvačice na Naljepnicama i poveznice u naslovu kartice imaju barem 44 px. Tablet na dodir s običnim računom dobiva izbornik i gumbe u zaglavlju od 44 px.
+
+## 2026-12-09: drugi krug pregleda (koraci 39 do 52)
+
+- Hrvatski brojevi (korak 52): „3 lista papira“, „4 reda se preskače“, „otpis kroz 3 godine“, „3 stavke“, „kod 2 člana“, „1 komad u uporabi“. Statički test pazi da se broj opet ne lijepi uz uvijek isti oblik riječi.
+- Početna oružara (korak 51): prvo povrati koji kasne, pa tko čeka (zadužnica, javljen povrat), pa ostalo. Znak na Početnoj broji isto što i naslov (poslove). „Zaprimi povrat“ otvara sve komade toga člana u jednom obrascu, označeno ono zbog čega je kartica.
+- Kartica komada vodi na pravu radnju (korak 50): kad je istekao vijek, glavni gumb oružara je „Rashoduj“, a kad je istekao servis, „Upiši servis“. Zaduženje koje kasni označeno je s brojem dana kašnjenja.
+- Pregled i prijava bez unaprijed odabranog odgovora (korak 49): nalaz pregleda (i skupnog) i vrsta oštećenja moraju se odabrati. Dosad su počinjali kao „Ispravno“ i „Pad ili jak trzaj“, pa je prebrzi dodir mogao upisati sigurnosni zapis koji nitko nije odabrao.
+- Povrat s kartice komada i skenerom (korak 48): na svojem komadu član ima „Javi povrat“ (označen je samo taj komad), umjesto onemogućenog „Kod tebe do …“. Skener ima način „Vraćam“: skeniraš što vraćaš, a „Gotovo“ otvara Javi povrat s tim komadima. Dio kompleta vodi na zaduženje kompleta. Na svojem komadu piše „Kod tebe do …“ umjesto vlastitog imena u trećem licu.
+- Ploča i odjava na tabletu (korak 47):
+  - „Vani“ je složen po članu: ime, broj komada i što kasni ili je javljeno kao vraćeno, a komadi se vide na dodir. Komad za koji je član javio povrat više ne piše „kasni“. Tekst za kašnjenje čitljiv je i u svijetlom izgledu.
+  - Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“; dodir ili „Nastavi“ rad produžuje.
+  - Račun tableta ne odjavljuje tko god prođe: „Odjava“ na tabletu se ne nudi, a „Odjavi tablet“ ima samo oružar ili admin nakon PIN-a.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Prijava oštećenja na tabletu (korak 46): „Prijavi oštećenje“ prvo pita „Tko si?“, a nakon PIN-a otvara obrazac kao taj član. Dosad se upisani opis gubio: „Tko si?“ je pri slanju zamijenio obrazac, a nakon PIN-a otvarala se Početna, pa komad nije išao u karantenu.
+- Tablet položeno (korak 45): prikaz se više ne smanjuje na 720 px, jer je tada ostajalo samo oko 450 px visine. PIN tipke 7 do 0, popis „Vani“, karta i kartica komada nisu stali na zaslon. Položeno je prikaz u punoj širini, s donjom trakom i gumbom za skeniranje kao na mobitelu, a spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno ostaje kao dosad.
+- Ograničenja protiv zatrpavanja (korak 43):
+  - Tekst koji upisuje član ima najveću duljinu: opis prijave 500 znakova, svrha zadužnice 200, razlog za robu 300, veličina 12. Polja u aplikaciji ne primaju više, a baza odbija i ono što stigne mimo njih. Zadnja prijava u pregledu opreme ima najviše 300 znakova. Dosad je jedan član s nekoliko dugih tekstova mogao svima napuhati svako učitavanje.
+  - Fotografije zadužnica: samo naziv kakav daje aplikacija, uz otvorenu zadužnicu toga člana (oružar sprema i uz tuđu), i najviše 12 po zadužnici.
+  - Član ima najviše 5 pretplata na obavijesti, a ostaju najnovije. O zahtjevu za opremu ili robu oružari dobivaju jednu obavijest po članu, a novu tek 10 minuta nakon poslane, pa zahtjev i otkazivanje u krugu više ne šalju obavijest za obaviješću.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Otvaranje bez čekanja mreže (korak 42): instalirana aplikacija na slabom signalu više ne ostaje prazna. Stranica čeka mrežu najviše 3 sekunde, a onda se otvara iz spremljene verzije. `config.js`, fontovi i manifest dolaze iz spremnika te verzije, kao i ostale datoteke. Kad mreža radi, i dalje stiže svježa stranica, pa i nova verzija nakon objave.
+- Potvrda kompleta nije pregled (korak 41):
+  - „Komplet je potpun“ bilježi se kao provjera kompleta. Torbi koja je i sama sigurnosna oprema (npr. torba s užetom) više ne produljuje godišnji pregled, pa s isteklim pregledom i dalje ne izlazi.
+  - Kartica kompleta i spremnost Zone 0 pokazuju zadnju provjeru kompleta (potvrdu ili ispravan pregled). U povijesti piše „Provjera kompleta: potpun“.
+  - Dosadašnje potvrde kompleta pri nadogradnji postaju provjere kompleta. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
+- Tablet bez blagajne i odluka admina (korak 40):
+  - S prijave PIN-om na tabletu nema blagajne, dežurstava ni odluke o nabavi. Tko vidi nečiji PIN od 4 znamenke, s njim više ne radi s novcem i ne odlučuje u tuđe ime. Na svom mobitelu sve ostaje isto.
+  - Račun tableta u stanici otvara i mijenja samo admin. S takvim računom PIN-ovi bi se mogli pogađati i izvan stanice.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Prijava oštećenja bez zloupotrebe (korak 39):
   - Datum prijave ne može biti u budućnosti ni stariji od 30 dana. Prijava iz budućnosti (npr. s mobitela s krivim datumom) dosad je sigurnosnu opremu mogla zauvijek zaključati u karanteni. Takva stara prijava više ne priječi pregled, a pri nadogradnji dobiva datum upisa.
   - Član može prijaviti najviše 5 puta na sat. Oružar nema ograničenja.
   - Oružar odbacuje neosnovanu prijavu s kartice komada, uz razlog. Prijava ostaje u povijesti („Odbačeno (ime): razlog“). Komad koji je bio u karanteni samo zbog nje vraća se u stanje prije prijave, zadužen ako je još kod člana.
   - Na Pregledima se sve prijave jednog člana koje drže tri ili više komada u karanteni mogu odbaciti odjednom.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Tablet bez blagajne i odluka admina (korak 40):
-  - S prijave PIN-om na tabletu nema blagajne, dežurstava ni odluke o nabavi. Tko vidi nečiji PIN od 4 znamenke, s njim više ne radi s novcem i ne odlučuje u tuđe ime. Na svom mobitelu sve ostaje isto.
-  - Račun tableta u stanici otvara i mijenja samo admin. S takvim računom PIN-ovi bi se mogli pogađati i izvan stanice.
-  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Potvrda kompleta nije pregled (korak 41):
-  - „Komplet je potpun“ bilježi se kao provjera kompleta. Torbi koja je i sama sigurnosna oprema (npr. torba s užetom) više ne produljuje godišnji pregled, pa s isteklim pregledom i dalje ne izlazi.
-  - Kartica kompleta i spremnost Zone 0 pokazuju zadnju provjeru kompleta (potvrdu ili ispravan pregled). U povijesti piše „Provjera kompleta: potpun“.
-  - Dosadašnje potvrde kompleta pri nadogradnji postaju provjere kompleta. Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Otvaranje bez čekanja mreže (korak 42): instalirana aplikacija na slabom signalu više ne ostaje prazna. Stranica čeka mrežu najviše 3 sekunde, a onda se otvara iz spremljene verzije. `config.js`, fontovi i manifest dolaze iz spremnika te verzije, kao i ostale datoteke. Kad mreža radi, i dalje stiže svježa stranica, pa i nova verzija nakon objave.
-- Ograničenja protiv zatrpavanja (korak 43):
-  - Tekst koji upisuje član ima najveću duljinu: opis prijave 500 znakova, svrha zadužnice 200, razlog za robu 300, veličina 12. Polja u aplikaciji ne primaju više, a baza odbija i ono što stigne mimo njih. Zadnja prijava u pregledu opreme ima najviše 300 znakova. Dosad je jedan član s nekoliko dugih tekstova mogao svima napuhati svako učitavanje.
-  - Fotografije zadužnica: samo naziv kakav daje aplikacija, uz otvorenu zadužnicu toga člana (oružar sprema i uz tuđu), i najviše 12 po zadužnici.
-  - Član ima najviše 5 pretplata na obavijesti, a ostaju najnovije. O zahtjevu za opremu ili robu oružari dobivaju jednu obavijest po članu, a novu tek 10 minuta nakon poslane, pa zahtjev i otkazivanje u krugu više ne šalju obavijest za obaviješću.
-  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Tablet položeno (korak 45): prikaz se više ne smanjuje na 720 px, jer je tada ostajalo samo oko 450 px visine. PIN tipke 7 do 0, popis „Vani“, karta i kartica komada nisu stali na zaslon. Položeno je prikaz u punoj širini, s donjom trakom i gumbom za skeniranje kao na mobitelu, a spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno ostaje kao dosad.
-- Prijava oštećenja na tabletu (korak 46): „Prijavi oštećenje“ prvo pita „Tko si?“, a nakon PIN-a otvara obrazac kao taj član. Dosad se upisani opis gubio: „Tko si?“ je pri slanju zamijenio obrazac, a nakon PIN-a otvarala se Početna, pa komad nije išao u karantenu.
-- Ploča i odjava na tabletu (korak 47):
-  - „Vani“ je složen po članu: ime, broj komada i što kasni ili je javljeno kao vraćeno, a komadi se vide na dodir. Komad za koji je član javio povrat više ne piše „kasni“. Tekst za kašnjenje čitljiv je i u svijetlom izgledu.
-  - Zadnjih 15 sekundi prije kraja rada zbog mirovanja traka pita „Još si tu?“; dodir ili „Nastavi“ rad produžuje.
-  - Račun tableta ne odjavljuje tko god prođe: „Odjava“ na tabletu se ne nudi, a „Odjavi tablet“ ima samo oružar ili admin nakon PIN-a.
-  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Povrat s kartice komada i skenerom (korak 48): na svojem komadu član ima „Javi povrat“ (označen je samo taj komad), umjesto onemogućenog „Kod tebe do …“. Skener ima način „Vraćam“: skeniraš što vraćaš, a „Gotovo“ otvara Javi povrat s tim komadima. Dio kompleta vodi na zaduženje kompleta. Na svojem komadu piše „Kod tebe do …“ umjesto vlastitog imena u trećem licu.
-- Pregled i prijava bez unaprijed odabranog odgovora (korak 49): nalaz pregleda (i skupnog) i vrsta oštećenja moraju se odabrati. Dosad su počinjali kao „Ispravno“ i „Pad ili jak trzaj“, pa je prebrzi dodir mogao upisati sigurnosni zapis koji nitko nije odabrao.
-- Kartica komada vodi na pravu radnju (korak 50): kad je istekao vijek, glavni gumb oružara je „Rashoduj“, a kad je istekao servis, „Upiši servis“. Zaduženje koje kasni označeno je s brojem dana kašnjenja.
-- Početna oružara (korak 51): prvo povrati koji kasne, pa tko čeka (zadužnica, javljen povrat), pa ostalo. Znak na Početnoj broji isto što i naslov (poslove). „Zaprimi povrat“ otvara sve komade toga člana u jednom obrascu, označeno ono zbog čega je kartica.
-- Hrvatski brojevi (korak 52): „3 lista papira“, „4 reda se preskače“, „otpis kroz 3 godine“, „3 stavke“, „kod 2 člana“, „1 komad u uporabi“. Statički test pazi da se broj opet ne lijepi uz uvijek isti oblik riječi.
-- Veći dodirni ciljevi (korak 53): −/+ na zadužnici, polja za izbor i upis, kvačice na Naljepnicama i poveznice u naslovu kartice imaju barem 44 px. Tablet na dodir s običnim računom dobiva izbornik i gumbe u zaglavlju od 44 px.
-- Skeniranje na iPhoneu (korak 54): Safari nema ugrađen čitač kodova, pa aplikacija tada učita biblioteku jsQR 1.4.0 (Apache-2.0, `js/vanjsko/`, s licencom) i njome čita naljepnice, i u nizu. Učitava se samo kad zatreba i sprema se za rad bez signala.
+- Ispravci nakon pregleda PR-ova #83 do #95:
+  - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.
+  - Kad netko na tabletu odustane od „Tko si?“, započeti obrazac više ne čeka sljedećeg člana koji se prijavi.
+  - Na računalu skener ne pali kameru sam. Polje za upis odmah ima fokus, pa radi i USB čitač kodova.
+  - Novi zahtjev za zadužnicu i javljen povrat stoje na vrhu početne oružara, ali nisu označeni kao hitni.
+  - Hrvatski brojevi: „2 kasne“, „2 javljena“, „3 reda se preskaču“.
+  - Stavke „Zona 0“ na tabletu su pravi gumbi unutar popisa. „Još si tu?“ čitač zaslona izgovori jednom, bez odbrojavanja svake sekunde.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

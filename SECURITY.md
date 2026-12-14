@@ -86,6 +86,9 @@ Kratak pregled, da se lakše procijeni je li nešto propust:
 - **Podatke vidi samo aktivni član s popisa članova.** Isključen član odmah gubi pristup. Uloge su član, oružar i admin.
 - **Članove i račune za prijavu dodaje oružar**, kroz Edge Function `clanovi`. Funkcija prvo provjeri je li pozivatelj oružar. Član kroz nju mijenja samo svoju lozinku, i to svojom prijavom.
 - **Početna lozinka.** Kad lozinku postavi oružar, član je pri prvoj prijavi mora zamijeniti svojom, drukčijom od početne. Aplikacija mu dotad ne pokazuje ništa drugo. Početna lozinka vrijedi dok je ne zamijeni. Oznaku da je lozinka još početna briše samo baza, nakon stvarne promjene lozinke. Svoju lozinku svatko mijenja svojom prijavom, a ne kroz Admin API.
+- **Tablet u stanici:** račun „Stanica“ sam ne mijenja ništa. Član se na njemu prijavi PIN-om (5 pogrešnih zaključa PIN na 15 minuta, 10 dok član ne postavi novi) i radi sa svojim pravima najviše 30 minuta, što provjerava i baza; blagajna, odluka o nabavi i promjena lozinke ili PIN-a na tabletu nisu moguće.
+- **Blagajna** je samo za admina i člana s pravom na blagajnu, na njegovom uređaju. Upisi se ne mijenjaju ni ne brišu (okidač u bazi); pogreška se ispravlja stornom. Računi su u privatnom spremištu koje vide samo oni koji vode blagajnu.
+- **Noćna kopija** je šifrirana (age); privatni ključ nije na GitHubu.
 - **Fotografije uz zadužnice** su u privatnoj mapi u Supabase Storageu. Vide ih samo član koji ih je priložio te oružar i admin. Slika se otvara poveznicom koja vrijedi jedan sat.
 - **Obavijesti na mobitel** šalje Edge Function `obavijesti`. Poziva je samo baza, s tajnom koja nije u repozitoriju. Privatni VAPID ključ je samo u tajnama te funkcije.
 - **Content-Security-Policy** u `index.html` dopušta skripte i stil samo s ove stranice, a mrežne pozive samo prema Supabaseu.

@@ -21,9 +21,11 @@ export PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=...
 testovi/baza.sh                          # pravila i prava pristupa u bazi
 testovi/preglednik.sh                    # aplikacija u pregledniku (Playwright)
 testovi/preglednik.sh --lokalno          # aplikacija s probnim podacima na http://127.0.0.1:4173
+testovi/brzina.sh                        # brzina osvježavanja s 1000 komada i 5000 zaduženja
+testovi/stara-aplikacija.sh              # aplikacija s maina na shemi iz ove grane
 ```
 
-Probni korisnici: `oruzar@test.hr`, `procelnik@test.hr`, `clan@test.hr`, lozinka `lozinka-za-testove`. Podaci su u `testovi/baza/podaci.sql`.
+Probni korisnici: `oruzar@test.hr`, `procelnik@test.hr` (admin), `clan@test.hr`, `clan2@test.hr`, lozinka `lozinka-za-testove`. Račun tableta (`stanica@test.hr`) i PIN-ove testovi tableta stvaraju sami. Podaci su u `testovi/baza/podaci.sql`.
 
 Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi ono što shema treba od Supabasea (uloge i zadana prava, `auth.uid()`, Storage, pg_net, pg_cron), a `testovi/preglednik/posluzitelj.mjs` prijavu, Storage i Edge Functions. Baza se svaki put složi iznova.
 
