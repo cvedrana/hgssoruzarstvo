@@ -28,14 +28,15 @@ test('osvježavanje je jedan zahtjev za cijelo stanje', async ({ page }) => {
 });
 
 // korak 71: staro učitavanje dio po dio je maknuto; baza bez stanje() dobiva jasnu poruku, a spremljeni podaci ostaju
-test('starija baza bez stanje(): jasna poruka, a spremljeni podaci se ne prepisuju', async ({ page }) => {
+test('starija baza bez stanje(): pri pokretanju jasna poruka, a spremljeni podaci se ne prepisuju', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   await mirno(page);
   const prije = (await spremljeno(page)).d.oprema.length;
   await page.route(STANJE, (r) => r.fulfill(NEMA_FUNKCIJE));
   try {
-    await page.evaluate(() => osvjezi().catch((e) => toast(e.message, 'bad')));
-    await expect(page.locator('.toast').last()).toContainText('Baza treba ažuriranje');
+    await page.reload();
+    await expect(page.locator('.toast').last()).toContainText('Baza treba ažuriranje: pokreni supabase/schema.sql.');
+    await expect(page.locator('#probni')).toContainText('Podaci nisu osvježeni');
     expect((await spremljeno(page)).d.oprema.length).toBe(prije);
   } finally {
     await page.unroute(STANJE);

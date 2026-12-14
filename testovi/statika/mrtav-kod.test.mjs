@@ -11,8 +11,16 @@ test('svako globalno ime u js/ negdje se koristi', () => {
   const sve = Object.values(tekst).join('\n');
   const mrtvo = [];
   for (const f of dat) {
-    for (const m of tekst[f].matchAll(/^(?:async\s+)?function\s+([\w$]+)\s*\(|^(?:const|let|var)\s+([\w$]+)\s*=/gm)) {
-      const ime = m[1] || m[2];
+    const imena = [...tekst[f].matchAll(/^(?:async\s+)?function\s+([\w$]+)\s*\(/gm)].map((m) => m[1]);
+    // const/let s više imena u jednom retku (let a = 1, b = 2): svako ime na vrhu deklaracije
+    for (const m of tekst[f].matchAll(/^(?:const|let|var)\s+(.*)$/gm)) {
+      let dubina = 0, dio = '';
+      for (const z of m[1] + ',') {
+        if ('([{'.includes(z)) dubina++; else if (')]}'.includes(z)) dubina--;
+        if (z === ',' && dubina === 0) { const n = dio.match(/^\s*([\w$]+)\s*=/); if (n) imena.push(n[1]); dio = ''; } else dio += z;
+      }
+    }
+    for (const ime of imena) {
       const n = (sve.match(new RegExp('(?<![\\w$.])' + ime.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
       if (n <= 1) mrtvo.push(f + ': ' + ime);
     }

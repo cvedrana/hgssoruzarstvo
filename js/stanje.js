@@ -29,7 +29,7 @@ const smijeBlagajnu = () => !!JA && !KAO_CLAN && !naStanici() && (JA.uloga === "
 let S = {items: [], loans: [], cons: [], rokovi: [], vani: {}};
 let IDX = new Map(), DJECA = {};
 let TAB = "ploca", ZADNJE_UCITANO = 0, KAO_CLAN = false;
-let filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: ""}, sortKey = {};
+let filt = {q: "", zona: "", kat: "", status: "", dost: false, vrsta: ""};
 let KARTA = {pogled: "", sel: ""};
 let KOS = [];
 /* Admin ima ista prava kao oružar. "Pogled člana" samo skriva oružarske radnje u sučelju. */
@@ -124,7 +124,10 @@ async function dohvatiPodatke(){
   const za = JA;   // za koga se učitava: dok odgovor putuje, na tabletu se član može promijeniti (Gotovo, „Tko si?“)
   let s;
   try{ s = await rpc("stanje"); }
-  catch(e){ if(e && e.status === 404) throw new Error("Baza treba ažuriranje: pokreni supabase/schema.sql."); throw e; }
+  catch(e){
+    if(e && e.status === 404) throw new Error(pravaOruzara() ? "Baza treba ažuriranje: pokreni supabase/schema.sql." : "Baza treba ažuriranje. Javi oružaru.");
+    throw e;
+  }
   // podaci o sebi (pravo na blagajnu, početna lozinka) vrijede samo za onoga za koga je odgovor stigao
   const ja = JA === za ? s.ja || null : null;
   // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
