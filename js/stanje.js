@@ -150,7 +150,7 @@ async function dohvatiPodatkePoDijelovima(){
   // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
   // ostaje kakva je bila umjesto da se prepiše praznim popisima
   const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });
-  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp] = await Promise.all([
+  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slzNove, slp] = await Promise.all([
     sve("zone", "select=*&order=redoslijed,id"),
     sve("mjesta", "select=*&order=redoslijed,id"),
     sve("kategorije", "select=*&order=kod"),
@@ -167,8 +167,12 @@ async function dohvatiPodatkePoDijelovima(){
     neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
     neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
     neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
-    neobavezno(sve("zaduznice_slike", "select=*&order=id")),
+    neobavezno(sve("zaduznice_slike", "select=*&order=id&dodano=gte." + new Date(Date.now() - 30 * 864e5).toISOString())),
     neobavezno(rest("proizvodi_slike?select=kljuc,put&order=kljuc"))]);
+  // fotografije kao u stanje() (korak 64): zadnjih 30 dana i one uz otvorene zadužnice
+  const zOtv = [...new Set((otvorena || []).map(z => z.zaduznica).filter(Boolean))];
+  const slzOtv = zOtv.length ? await neobavezno(rest("zaduznice_slike?select=*&order=id&zaduznica=in.(" + zOtv.join(",") + ")")) : [];
+  const slz = [...new Map([...(slzNove || []), ...(slzOtv || [])].map(x => [x.id, x])).values()].sort((a, b) => a.id - b.id);
   const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
   if(!za || JA !== za) return null;   // odjava ili drugi član usred učitavanja: ovi podaci ionako ne vrijede
   const nadji = pravaOruzara() ? cl.find(c => c.id === za.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(za.id)))) || [])[0];

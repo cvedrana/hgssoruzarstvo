@@ -2,6 +2,11 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Brže osvježavanje (korak 64):
+  - Novi test brzine (`testovi/brzina.sh`, i u CI-ju): `stanje()` s 1000 komada i 5000 zaduženja mora biti brže od 400 ms i manje od 2 MB. Sada traje oko 50 ms i šalje oko 1,2 MB, pa pravila po retku zasad ne treba prepisivati.
+  - Fotografije zadužnica u osvježavanju: samo uz otvorene zadužnice i iz zadnjih 30 dana, ne sve od početka.
+  - Prijava PIN-om na tabletu vrijedi najviše 30 minuta i u bazi, a ne samo u aplikaciji i u zakazanom brisanju prijava.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Sitnice od Ozrena (korak 63, drugi dio):
   - Obrazac s izmjenama ne zatvara se bez pitanja na ×, dodir izvan lista ili Esc: aplikacija pita treba li odbaciti izmjene. Bez izmjena zatvara se odmah.
   - Pregledi imaju pretragu (naziv, oznaka, proizvođač) i izbor kategorije.

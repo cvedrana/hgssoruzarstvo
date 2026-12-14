@@ -389,15 +389,26 @@ create table if not exists public.dezurstva (
 create or replace function public.danas() returns date
 language sql stable as $$ select (now() at time zone 'Europe/Zagreb')::date $$;
 
+-- Prijava PIN-om na tabletu vrijedi najviše 30 minuta (korak 64). Zakazani posao briše prijavu svakih 10 minuta, ali
+-- žeton za pristup vrijedi i dulje; zato i baza odbija žeton s tablet-prijave starije od 30 minuta.
+-- (plpgsql: tablica tablet_sesije je niže u shemi.)
+create or replace function public.tablet_istekla() returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_sid text := nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', '');
+begin
+  if v_sid is null then return false; end if;
+  return exists (select 1 from privatno.tablet_sesije where session_id::text = v_sid and kad < now() - interval '30 minutes');
+end $$;
+
 -- Član koji radi u svoje ime. Račun „Stanica“ (tablet u stanici, korak 30 plana) nije član: čita opće stanje, ali
 -- ništa ne upisuje. Zato mu ja() vraća null, pa ga svaka radnja člana odbija; čitanje ide preko prijavljen().
 create or replace function public.ja() returns uuid
 language sql stable security definer set search_path = public as
-$$ select id from public.clanovi where user_id = auth.uid() and aktivan and uloga <> 'stanica' $$;
+$$ select id from public.clanovi where user_id = auth.uid() and aktivan and uloga <> 'stanica' and not public.tablet_istekla() $$;
 -- Prijavljen je aktivan član ili tablet u stanici: oboje čitaju opće stanje (oprema, tko ima što, karta).
 create or replace function public.prijavljen() returns boolean
 language sql stable security definer set search_path = public as
-$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan) $$;
+$$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan) and not public.tablet_istekla() $$;
 create or replace function public.je_stanica() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi where user_id = auth.uid() and aktivan and uloga = 'stanica') $$;
@@ -405,7 +416,7 @@ $$ select exists (select 1 from public.clanovi where user_id = auth.uid() and ak
 create or replace function public.je_oruzar() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.clanovi
-                  where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) $$;
+                  where user_id = auth.uid() and aktivan and uloga in ('oruzar','procelnik')) and not public.tablet_istekla() $$;
 
 -- Iznos u centima kao tekst na hrvatski način (1.234,56), neovisno o jezičnim postavkama poslužitelja.
 create or replace function public.eur_tekst(p_centi bigint) returns text language sql immutable as $$
@@ -2853,7 +2864,10 @@ language sql stable set search_path = public as $$
     'rIzd',     coalesce((select jsonb_agg(to_jsonb(x) order by x.datum desc, x.id desc) from public.roba_izdano x where x.vraceno is null), '[]'),
     'rZah',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.roba_zahtjevi x order by x.id desc limit 300) y), '[]'),
     'plan',     coalesce((select jsonb_agg(to_jsonb(y) order by y.id desc) from (select * from public.nabava_plan x order by x.id desc limit 300) y), '[]'),
-    'slz',      coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.zaduznice_slike x), '[]'),
+    -- fotografije zadužnica (korak 64): uz otvorene zadužnice i iz zadnjih 30 dana, ne sve od početka
+    'slz',      coalesce((select jsonb_agg(to_jsonb(x) order by x.id) from public.zaduznice_slike x
+                  where x.dodano >= now() - interval '30 days'
+                     or exists (select 1 from public.zaduzenja z where z.zaduznica = x.zaduznica and z.status in ('ZAHTJEV', 'AKTIVNO'))), '[]'),
     'slp',      coalesce((select jsonb_agg(jsonb_build_object('kljuc', x.kljuc, 'put', x.put) order by x.kljuc) from public.proizvodi_slike x), '[]'),
     'cl',       case when public.je_oruzar() then coalesce((select jsonb_agg(to_jsonb(x) order by x.ime) from public.clanovi x), '[]') else '[]' end,
     'ja',       (select jsonb_build_object('velicine', c.velicine, 'mora_promijeniti_lozinku', c.mora_promijeniti_lozinku, 'blagajna', c.blagajna)
@@ -2892,7 +2906,7 @@ grant execute on function
   public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
   public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint, text), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
-  public.prijavljen(), public.je_stanica(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
+  public.prijavljen(), public.je_stanica(), public.tablet_istekla(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
   public.preslagivanje_korak(int, boolean),
   public.stanica_clanovi(), public.provjeri_pin(uuid, text), public.stanje()
 to authenticated;
@@ -3036,7 +3050,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261253'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261254'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
