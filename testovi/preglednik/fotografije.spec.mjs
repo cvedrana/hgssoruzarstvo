@@ -19,3 +19,14 @@ test('član dodaje fotografiju uz novu zadužnicu i miče je', async ({ page }) 
   await expect(sheet.locator('.slizb-i img')).toHaveCount(0);
   expect(greske).toEqual([]);
 });
+
+// Korak 69: kad se zapis fotografije ne upiše, prenesena datoteka se briše (da ne ostane u spremištu bez zapisa).
+test('fotografija bez zapisa briše se iz spremišta', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  await page.route('**/rest/v1/zaduznice_slike', (r) => r.request().method() === 'POST'
+    ? r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'new row violates row-level security policy' }) }) : r.continue());
+  const [brisanje] = await Promise.all([
+    page.waitForRequest((r) => r.method() === 'DELETE' && r.url().includes('/storage/v1/object/zaduznice/')),
+    page.evaluate(() => posaljiSlike('11111111-2222-4333-8444-555555555555', 'UZETO', [{ blob: new Blob(['x'], { type: 'image/jpeg' }) }]).catch(() => {}))]);
+  expect(brisanje.url()).toContain('/11111111-2222-4333-8444-555555555555/uzeto-');
+});

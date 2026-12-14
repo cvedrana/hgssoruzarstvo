@@ -31,7 +31,12 @@ async function posaljiSlike(z, vrsta, slike){
     const {r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
       headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob}, true, CEKANJE.slanje);
     if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
-    await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}});
+    try{ await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}}); }
+    catch(e){   // zapis nije upisan: datoteka se briše, da ne ostane bez zapisa (bez veze zapis je možda ipak upisan)
+      if(!e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "DELETE",
+        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+      throw e;
+    }
   }
 }
 const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<span class="slizb-i"><img src="${x.url}" alt="Fotografija ${n + 1}">
