@@ -21,7 +21,7 @@ test('svaki radni tok ima dopuštenja, a objava ih daje po poslu', () => {
   const objava = tokovi.find(([f]) => f === 'objava.yml')[1];
   assert.match(objava, /^permissions: \{\}$/m);
   // slaganje: configure-pages čita postavke Pagesa (bez toga prva objava pada)
-  assert.match(objava, /^  slaganje:[\s\S]*?permissions:\n      contents: read\n      pages: read\n/m);
+  assert.match(objava, /^  slaganje:[\s\S]*?permissions:\n      contents: read\n      pages: read\b/m);
   assert.match(objava, /^  objava:\n    needs: slaganje\n    runs-on: ubuntu-latest\n    permissions:\n      pages: write\n      id-token: write\n/m);
 });
 
