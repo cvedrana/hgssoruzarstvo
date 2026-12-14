@@ -100,7 +100,7 @@ function vPregledi(){
       <td><div class="tname">${esc(i.naziv)}</div>${bezPonavljanja(i) ? `<div class="tsub">${esc(bezPonavljanja(i))}</div>` : ""}</td>
       <td class="tsub">${uOruzarstvu(i) ? esc(gdjeTekst(i, 1)) : `<b class="vani">${esc(gdjeJe(i))}</b>`}</td>
       <td>${i.datProiz ? fmt(i.datProiz) : (i.vijek ? `<span class="pill p-bad">nedostaje</span>` : `<span class="tsub">-</span>`)}</td>
-      <td>${r ? fmt(r) : `<span class="tsub">${i.vijek ? "-" : "metal, bez roka"}</span>`}</td>
+      <td>${r ? fmt(r) : `<span class="tsub">${i.vijek || i.vijekUp ? "-" : "metal, bez roka"}</span>`}</td>
       <td>${fmt(i.zadnjiPregled)}</td>
       <td>${sp ? fmt(sp) : "-"}</td>
       <td>${psaPill(s)}</td></tr>`;

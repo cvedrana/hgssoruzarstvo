@@ -42,7 +42,7 @@ const komada = n => n + " " + ((n % 10 === 1 && n % 100 !== 11) ? "komad" : "kom
 function mapirajOpremu(o){
   return {id: o.id, kat: o.kat, naziv: o.naziv, proiz: o.proizvodac, model: o.model, ser: o.serijski,
     zona: o.zona, mjId: o.mjesto_id || "", mjesto: o.mjesto || "", komplet: o.komplet || "", vrsta: o.vrsta || "", status: o.status, psa: !!o.psa, norma: o.norma,
-    datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null, rashodovano: o.rashodovano || null,
+    datProiz: o.dat_proiz, prvaUp: o.prva_uporaba, vijek: o.vijek, vijekUp: o.vijek_uporabe || 0, vrijednost: Number(o.vrijednost) || 0, nabava: o.nabava || null, rashodovano: o.rashodovano || null,
     nap: o.napomena, zadnjiPregled: o.zadnji_pregled, pregledao: o.pregledao, servisDo: o.servis_do || null,
     provjeraKompleta: o.zadnja_provjera_kompleta || null, nedostaje: o.nedostaje_u_kompletu || null,
     dobavljac: o.dobavljac || "", racun: o.racun || "", narudzba: o.narudzba || "", otpisGod: o.otpis_godina || null,
@@ -282,7 +282,7 @@ async function radnja(posao, poruka, ostaviList, ponisti){
 
 /* ---------- izvedena stanja ---------- */
 /* Sigurnosna oprema (u bazi stupac psa): užad, pojasevi, karabineri, kacige i slično.
-   Rok rashoda teče od DATUMA PROIZVODNJE, ne od prve uporabe.
+   Rok rashoda teče od DATUMA PROIZVODNJE, a kad je upisan i vijek od prve uporabe, vrijedi raniji rok (korak 62, računa ga baza).
    Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
 const rashod = it => it.rokRashoda || null;
 const sljPregled = it => it.sljPregl || null;

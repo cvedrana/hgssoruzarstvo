@@ -479,9 +479,16 @@ end $$;
 create or replace function public.pregled_vrijedi_do(p_datum date) returns date
 language sql immutable as $$ select (p_datum + interval '12 months')::date $$;
 -- Rok uporabe sigurnosne opreme: vijek u godinama od datuma proizvodnje. Tog dana komad više nije za uporabu.
+-- Korak 62: proizvođač često daje i vijek od prve uporabe (npr. 10 godina od proizvodnje, a najviše 5 od prve uporabe);
+-- vrijedi raniji od dva roka, a kad je upisan samo jedan, taj.
+alter table public.oprema add column if not exists vijek_uporabe int not null default 0;
+alter table public.oprema drop constraint if exists oprema_vijek_uporabe_check;
+alter table public.oprema add constraint oprema_vijek_uporabe_check check (vijek_uporabe between 0 and 50);
 create or replace function public.rok_uporabe(o public.oprema) returns date
 language sql immutable as $$
-  select case when o.psa and o.vijek > 0 and o.dat_proiz is not null then (o.dat_proiz + make_interval(years => o.vijek))::date end
+  select case when o.psa then least(
+    case when o.vijek > 0 and o.dat_proiz is not null then (o.dat_proiz + make_interval(years => o.vijek))::date end,
+    case when o.vijek_uporabe > 0 and o.prva_uporaba is not null then (o.prva_uporaba + make_interval(years => o.vijek_uporabe))::date end) end
 $$;
 
 -- Razlog zbog kojeg sigurnosna oprema (stupac psa) nije za uporabu, ili null ako je u redu.
@@ -492,7 +499,8 @@ language plpgsql stable security invoker set search_path = public as $$
 declare zp date;
 begin
   if not o.psa then return null; end if;
-  if o.vijek > 0 and o.dat_proiz is null then return 'Nema datuma proizvodnje'; end if;
+  -- bez datuma proizvodnje komad se ne izdaje, osim kad rok daje prva uporaba (korak 62)
+  if o.vijek > 0 and o.dat_proiz is null and public.rok_uporabe(o) is null then return 'Nema datuma proizvodnje'; end if;
   if public.rok_uporabe(o) <= public.danas() then return 'Istekao rok uporabe'; end if;
   -- vrijedi samo pregled s ispravnim nalazom; "za servis" i "za rashod" nisu potvrda ispravnosti
   select max(datum) into zp from public.pregledi
@@ -1817,16 +1825,17 @@ begin
   for n in 0..1 loop
     insert into public.oprema (id, kat, naziv, proizvodac, model, serijski, zona, mjesto_id, mjesto, komplet,
                                psa, norma, dat_proiz, prva_uporaba, vijek, vrijednost, nabava, napomena, vrsta, servis_do,
-                               dobavljac, racun, narudzba, otpis_godina)
+                               dobavljac, racun, narudzba, otpis_godina, vijek_uporabe)
     select r.id, r.kat, r.naziv, coalesce(r.proizvodac, ''), coalesce(r.model, ''), coalesce(r.serijski, ''),
            r.zona, nullif(r.mjesto_id, ''), coalesce(r.mjesto, ''), nullif(r.komplet, ''),
            coalesce(r.psa, false), coalesce(r.norma, ''), r.dat_proiz, r.prva_uporaba, coalesce(r.vijek, 0),
            coalesce(r.vrijednost, 0), r.nabava, coalesce(r.napomena, ''), nullif(r.vrsta, ''), r.servis_do,
-           coalesce(trim(r.dobavljac), ''), coalesce(trim(r.racun), ''), coalesce(trim(r.narudzba), ''), r.otpis_godina
+           coalesce(trim(r.dobavljac), ''), coalesce(trim(r.racun), ''), coalesce(trim(r.narudzba), ''), r.otpis_godina,
+           coalesce(r.vijek_uporabe, 0)
       from jsonb_to_recordset(p_komadi) as r(id text, kat text, naziv text, proizvodac text, model text, serijski text,
            zona text, mjesto_id text, mjesto text, komplet text, psa boolean, norma text, dat_proiz date,
            prva_uporaba date, vijek int, vrijednost numeric, nabava date, napomena text, vrsta text, servis_do date,
-           dobavljac text, racun text, narudzba text, otpis_godina int)
+           dobavljac text, racun text, narudzba text, otpis_godina int, vijek_uporabe int)
      where (nullif(r.komplet, '') is not null) = (n = 1);
   end loop;
 
@@ -3019,7 +3028,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261251'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261252'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
