@@ -12,10 +12,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Dopuštenja po poslu (korak 71): slaganje i funkcije samo čitaju, a samo posao objava smije pisati na Pages.
+permissions: {}
 
 concurrency:
   group: objava
@@ -37,10 +35,22 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # ručna objava provjerava da su testovi za ovaj commit prošli
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+
+      # Ručna objava (korak 71) samo za commit kojemu su testovi prošli, kao i automatska.
+      - name: Testovi za ovaj commit su prošli
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok=$(gh api "repos/${{ github.repository }}/actions/workflows/testovi.yml/runs?head_sha=${{ github.sha }}&status=success&per_page=1" --jq '.total_count')
+          [ "${ok:-0}" -gt 0 ] || { echo "Testovi za ${{ github.sha }} nisu prošli (ili se još nisu pokrenuli). Ručna objava se ne radi."; exit 1; }
 
       - name: Složi stranicu
         run: |
@@ -60,20 +70,23 @@ jobs:
           fi
           echo "Objavljuje se verzija $V"
 
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
   objava:
     needs: slaganje
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - id: pages
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # Edge Functions (korak 67): nakon svake objave s main objave se i obje funkcije, pa je na Supabaseu uvijek verzija s
   # main (ponovna objava iste verzije ne smeta). Uvjet je isti kao za stranicu (needs: slaganje). Treba tajnu
@@ -81,11 +94,13 @@ jobs:
   funkcije:
     needs: slaganje
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-      - uses: supabase/setup-cli@v3.2.0
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.4.0
       - name: Objavi funkcije
