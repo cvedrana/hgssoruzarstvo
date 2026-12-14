@@ -241,7 +241,10 @@ const RPC_CITANJE = new Set(["moj_profil", "moj_racun_iskljucen", "vani", "clano
 const RPC_JEDNOM = new Set(["blagajna_upis", "izdaj_robu", "primi_robu", "prijavi_dogadaj", "upisi_servis"]);
 let LIST_KLJUC = "";
 async function kljucRadnje(ime, arg){
-  const t = new TextEncoder().encode((LIST_KLJUC || "pogled") + "|" + ime + "|" + JSON.stringify(arg || {}));
+  // prilog (račun, dokument) nije dio ključa: ponovno slanje ga može prenijeti pod drugim imenom, a radnja je ista.
+  // Izvan obrasca (bez otvorenog lista) svaka radnja dobiva svoj ključ, da se dvije namjerne ne stope u jednu.
+  const {p_racun, p_dokument, ...bez} = arg || {};
+  const t = new TextEncoder().encode((LIST_KLJUC || "pogled-" + Date.now() + "-" + Math.random()) + "|" + ime + "|" + JSON.stringify(bez));
   try{ return [...new Uint8Array(await crypto.subtle.digest("SHA-256", t))].map(b => b.toString(16).padStart(2, "0")).join(""); }
   catch(e){ return null; }   // bez crypto.subtle (stari preglednik): radnja ide bez ključa, kao prije
 }

@@ -1943,11 +1943,12 @@ create or replace function public.blagajna_upis(p_vrsta text, p_iznos bigint, p_
     p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null, p_racun text default null,
     p_kljuc text default null)
 returns bigint language plpgsql security definer set search_path = public as $$
-declare v_opis text := coalesce(trim(p_opis), ''); v_datum date := coalesce(p_datum, public.danas());
+declare v_bilo text; v_opis text := coalesce(trim(p_opis), ''); v_datum date := coalesce(p_datum, public.danas());
         v_promjena bigint; v_id bigint; p public.blagajna; st record; v_clan uuid := p_clan; v_potr bigint;
         v_ime text := coalesce(public.moje_ime(), '');
 begin
-  if privatno.radnja_bila(p_kljuc) is not null then return (select nullif(privatno.radnja_bila(p_kljuc), '')::bigint); end if;   -- korak 65: već knjiženo
+  v_bilo := privatno.radnja_bila(p_kljuc);
+  if v_bilo is not null then return nullif(v_bilo, '')::bigint; end if;   -- korak 65: već knjiženo
   if not public.smije_blagajnu() then raise exception 'Blagajnu vode admin i član s pravom na blagajnu.'; end if;
   perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
   if p_vrsta is null or p_vrsta not in ('POCETNO','UPLATA','TROSAK','PREDUJAM','POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then

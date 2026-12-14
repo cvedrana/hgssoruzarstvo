@@ -136,6 +136,7 @@ function nastaviUredivati(){
   LIST_POLJE = null; if(f) try{ f.focus(); }catch(e){}
 }
 function closeSheet(){
+  LIST_KLJUC = "";   // radnja izvan obrasca nije nastavak zadnjeg obrasca (korak 65)
   const bio = el("ov").classList.contains("on");
   ugasiKameru(); el("ov").classList.remove("on");
   try{ CEKA_OBRAZAC = null; }catch(e){}   // tko odustane od „Tko si?“, obrazac ne čeka sljedećeg člana

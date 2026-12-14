@@ -283,3 +283,34 @@ test('blagajna: ponovno slanje nakon izgubljenog odgovora ne knjiži uplatu dvap
       alter table public.blagajna enable trigger blagajna_zakljucana`);
   }
 });
+
+// Pregled PR-a #110: i s fotografijom računa ponovno slanje knjiži trošak jednom, a račun se ne prenosi drugi put.
+test('blagajna: trošak s računom nakon izgubljenog odgovora jednom, s jednom fotografijom', async ({ page }) => {
+  try {
+    await prijavi(page, 'procelnik@test.hr');
+    await otvori(page, 'Blagajna');
+    if (await page.locator('#bl_iznos').count()) {
+      await page.locator('#bl_iznos').fill('100,00');
+      await page.getByRole('button', { name: 'Upiši početno stanje' }).click();
+      await expect(stanje(page)).toHaveText('100,00 €');
+    }
+    let prvi = true;
+    await page.route('**/rest/v1/rpc/blagajna_upis', async (r) => {
+      if (prvi) { prvi = false; await r.fetch(); return r.abort('failed'); }
+      return r.continue();
+    });
+    await page.locator('#view').getByRole('button', { name: 'Trošak' }).click();
+    await list(page).locator('#bl_iznos').fill('4');
+    await list(page).locator('#bl_opis').fill('Trošak s računom dvaput poslan');
+    await list(page).locator('#bl_racun').setInputFiles({ name: 'racun.png', mimeType: 'image/png', buffer: PNG });
+    await list(page).locator('#bl_spremi').click();
+    await expect(page.locator('.toast').last()).toContainText(/veze|spremljeno/i);
+    await list(page).locator('#bl_spremi').click();
+    await expect(page.locator('.toast', { hasText: 'Trošak je upisan' })).toBeVisible();
+    expect(sql(`select count(*) from public.blagajna where opis = 'Trošak s računom dvaput poslan'`)).toBe('1');
+    expect(sql(`select count(*) from storage.objects where bucket_id = 'racuni'`)).toBe('1');
+  } finally {
+    sql(`alter table public.blagajna disable trigger blagajna_zakljucana; delete from public.blagajna_popisi; delete from public.blagajna;
+      alter table public.blagajna enable trigger blagajna_zakljucana; delete from storage.objects where bucket_id = 'racuni'`);
+  }
+});
