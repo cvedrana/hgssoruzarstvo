@@ -254,3 +254,32 @@ test('blagajna: trošak i obračun s fotografijom računa', async ({ page }) => 
       alter table public.blagajna enable trigger blagajna_zakljucana; delete from storage.objects where bucket_id = 'racuni'`);
   }
 });
+
+// Korak 65: odgovor se izgubi (uplata je ipak knjižena), korisnik pritisne Spremi ponovno: uplata je u knjizi jednom.
+test('blagajna: ponovno slanje nakon izgubljenog odgovora ne knjiži uplatu dvaput', async ({ page }) => {
+  try {
+    await prijavi(page, 'procelnik@test.hr');
+    await otvori(page, 'Blagajna');
+    if (await page.locator('#bl_iznos').count()) {
+      await page.locator('#bl_iznos').fill('100,00');
+      await page.getByRole('button', { name: 'Upiši početno stanje' }).click();
+      await expect(stanje(page)).toHaveText('100,00 €');
+    }
+    let prvi = true;
+    await page.route('**/rest/v1/rpc/blagajna_upis', async (r) => {
+      if (prvi) { prvi = false; await r.fetch(); return r.abort('failed'); }   // stiglo u bazu, odgovor izgubljen
+      return r.continue();
+    });
+    await page.locator('#view').getByRole('button', { name: 'Uplata' }).click();
+    await list(page).locator('#bl_iznos').fill('7');
+    await list(page).locator('#bl_opis').fill('Članarina dvaput poslana');
+    await list(page).locator('#bl_spremi').click();
+    await expect(page.locator('.toast').last()).toContainText(/veze|spremljeno/i);
+    await list(page).locator('#bl_spremi').click();   // isti obrazac još jednom
+    await expect(page.locator('.toast', { hasText: 'Uplata je upisana' })).toBeVisible();
+    expect(sql(`select count(*) from public.blagajna where opis = 'Članarina dvaput poslana' and storno_od is null`)).toBe('1');
+  } finally {
+    sql(`alter table public.blagajna disable trigger blagajna_zakljucana; delete from public.blagajna_popisi; delete from public.blagajna;
+      alter table public.blagajna enable trigger blagajna_zakljucana`);
+  }
+});

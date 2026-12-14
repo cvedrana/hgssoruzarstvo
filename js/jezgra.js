@@ -49,7 +49,7 @@ function izOdgovora(t){
           expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261254;
+const SHEMA_TREBA = 20261255;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIz(s){
@@ -236,7 +236,19 @@ async function rest(put, opc, ponovi){
 }
 /* RPC-ovi koji samo čitaju idu kao čitanje: kraće čekanje i poruka "nema veze", a ne "provjeri je li se spremilo". */
 const RPC_CITANJE = new Set(["moj_profil", "moj_racun_iskljucen", "vani", "clanovi_za_blagajnu", "stanje"]);
-const rpc = (ime, arg) => rest("rpc/" + ime, {method: "POST", body: arg || {}, citanje: RPC_CITANJE.has(ime)});
+/* Radnja se ne knjiži dvaput (korak 65): uz ove radnje ide ključ od otvorenog lista, imena radnje i onoga što se šalje.
+   Isti obrazac poslan ponovno (npr. nakon izgubljenog odgovora) ima isti ključ, pa ga baza ne knjiži drugi put. */
+const RPC_JEDNOM = new Set(["blagajna_upis", "izdaj_robu", "primi_robu", "prijavi_dogadaj", "upisi_servis"]);
+let LIST_KLJUC = "";
+async function kljucRadnje(ime, arg){
+  const t = new TextEncoder().encode((LIST_KLJUC || "pogled") + "|" + ime + "|" + JSON.stringify(arg || {}));
+  try{ return [...new Uint8Array(await crypto.subtle.digest("SHA-256", t))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+  catch(e){ return null; }   // bez crypto.subtle (stari preglednik): radnja ide bez ključa, kao prije
+}
+const rpc = async (ime, arg) => {
+  if(RPC_JEDNOM.has(ime) && !(arg && arg.p_kljuc)){ const k = await kljucRadnje(ime, arg); if(k) arg = Object.assign({}, arg, {p_kljuc: k}); }
+  return rest("rpc/" + ime, {method: "POST", body: arg || {}, citanje: RPC_CITANJE.has(ime)});
+};
 /* Poziv Edge Functiona (supabase/functions), s prijavom korisnika. */
 async function funkcija(ime, tijelo, ponovi){
   const tk = await token();

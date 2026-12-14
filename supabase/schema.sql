@@ -1169,10 +1169,12 @@ end $$;
 -- Prijava oštećenja: komad odmah ide u karantenu (ne koristi se dok ga oružar ne pregleda). Ako je zadužen, zaduženje
 -- ostaje otvoreno dok ga oružar stvarno ne zaprimi, pa se do tada zna kod koga je (korak 34 plana; prije se zatvaralo
 -- kao da ga je vratio onaj tko je prijavio). Ako je prijavio netko drugi, član koji ga ima dobiva obavijest da ga vrati.
-create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p_opis text)
+drop function if exists public.prijavi_dogadaj(text, date, text);
+create or replace function public.prijavi_dogadaj(p_oprema text, p_datum date, p_opis text, p_kljuc text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema; z public.zaduzenja; v_datum date := coalesce(p_datum, public.danas());
 begin
+  if privatno.radnja_bila(p_kljuc) is not null then return; end if;   -- korak 65: već knjiženo
   if public.ja() is null then raise exception 'Nemaš pristup oružarstvu.'; end if;
   -- datum (korak 39): prijava iz budućnosti (krivi datum na mobitelu) zaključala bi sigurnosnu opremu zauvijek
   if v_datum > public.danas() then raise exception 'Datum prijave ne može biti u budućnosti. Provjeri datum na uređaju.'; end if;
@@ -1210,6 +1212,7 @@ begin
            razlog = 'Oprema je u karanteni.'
      where oprema_id = o.id and status = 'ZAHTJEV';
   end if;
+  perform privatno.radnja_zapisi(p_kljuc);
 end $$;
 
 -- Oružar odbacuje neosnovanu prijavu (korak 39): prijava ostaje u povijesti s razlogom i imenom, a komad koji je u
@@ -1777,10 +1780,12 @@ begin
 end $$;
 
 -- Izdavanje skida komade sa zalihe. Ako je izdano po zahtjevu, zahtjev se zatvara.
+drop function if exists public.izdaj_robu(uuid, int, text, int, text, bigint);
 create or replace function public.izdaj_robu(p_clan uuid, p_artikl int, p_velicina text, p_kolicina int,
-                                             p_napomena text, p_zahtjev bigint)
+                                             p_napomena text, p_zahtjev bigint, p_kljuc text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if privatno.radnja_bila(p_kljuc) is not null then return; end if;   -- korak 65: već knjiženo
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if coalesce(p_kolicina, 0) < 1 then raise exception 'Količina mora biti barem 1.'; end if;
   if not exists (select 1 from public.clanovi where id = p_clan and aktivan) then raise exception 'Član nije aktivan.'; end if;
@@ -1796,6 +1801,7 @@ begin
   if not found then raise exception 'Na skladištu nema dovoljno veličine %.', p_velicina; end if;
   insert into public.roba_izdano(clan, artikl, velicina, kolicina, izdao, napomena)
   values (p_clan, p_artikl, p_velicina, p_kolicina, coalesce(public.moje_ime(), ''), coalesce(trim(p_napomena), ''));
+  perform privatno.radnja_zapisi(p_kljuc);
 end $$;
 
 -- Povrat robe (npr. kad član odlazi). Ispravna roba vraća se na zalihu.
@@ -1813,10 +1819,12 @@ begin
 end $$;
 
 -- Primka i ispravak zalihe: pozitivan broj dodaje, negativan oduzima.
-create or replace function public.primi_robu(p_artikl int, p_velicina text, p_kolicina int)
+drop function if exists public.primi_robu(int, text, int);
+create or replace function public.primi_robu(p_artikl int, p_velicina text, p_kolicina int, p_kljuc text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_vel text := trim(coalesce(p_velicina, ''));
 begin
+  if privatno.radnja_bila(p_kljuc) is not null then return; end if;   -- korak 65: već knjiženo
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   if coalesce(p_kolicina, 0) = 0 then raise exception 'Upiši koliko je komada.'; end if;
   if v_vel = '' then raise exception 'Odaberi veličinu.'; end if;
@@ -1829,6 +1837,7 @@ begin
      where artikl = p_artikl and velicina = v_vel and kolicina + p_kolicina >= 0;
     if not found then raise exception 'Na skladištu nema toliko komada te veličine.'; end if;
   end if;
+  perform privatno.radnja_zapisi(p_kljuc);
 end $$;
 
 -- ---------- unos i uvoz opreme ----------
@@ -1929,13 +1938,16 @@ $$;
 -- Upis u blagajnu: početno stanje, uplata, trošak, predujam članu te povrat, nadoknada, obračun i zaključenje predujma.
 -- Stanje gotovine nikad ne pada ispod nule. Predujam kojemu se poklope gotovina i potrošeno zaključuje se sam.
 drop function if exists public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint);
+drop function if exists public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint, text);
 create or replace function public.blagajna_upis(p_vrsta text, p_iznos bigint, p_datum date default null, p_opis text default '',
-    p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null, p_racun text default null)
+    p_clan uuid default null, p_predujam bigint default null, p_potroseno bigint default null, p_racun text default null,
+    p_kljuc text default null)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare v_opis text := coalesce(trim(p_opis), ''); v_datum date := coalesce(p_datum, public.danas());
         v_promjena bigint; v_id bigint; p public.blagajna; st record; v_clan uuid := p_clan; v_potr bigint;
         v_ime text := coalesce(public.moje_ime(), '');
 begin
+  if privatno.radnja_bila(p_kljuc) is not null then return (select nullif(privatno.radnja_bila(p_kljuc), '')::bigint); end if;   -- korak 65: već knjiženo
   if not public.smije_blagajnu() then raise exception 'Blagajnu vode admin i član s pravom na blagajnu.'; end if;
   perform pg_advisory_xact_lock(hashtext('oruzarna.blagajna'));
   if p_vrsta is null or p_vrsta not in ('POCETNO','UPLATA','TROSAK','PREDUJAM','POVRAT','NADOKNADA','OBRACUN','ZAKLJUCENJE') then
@@ -2004,6 +2016,7 @@ begin
       values ('ZAKLJUCENJE', 0, 0, v_clan, p.id, st.potroseno, 'Zaključen sam: gotovina i računi se poklapaju.', v_datum, v_ime);
     end if;
   end if;
+  perform privatno.radnja_zapisi(p_kljuc, v_id::text);
   return v_id;
 end $$;
 
@@ -2375,6 +2388,35 @@ end $$;
 -- Adresa funkcije i tajna su u shemi privatno, koja nije dostupna preko API-ja; upisuju se lokalno.
 create extension if not exists pg_net with schema extensions;
 create schema if not exists privatno;
+-- Radnja se ne knjiži dvaput (korak 65): aplikacija uz radnju šalje ključ (isti za ponovno slanje istog obrasca).
+-- Ako je radnja s tim ključem istog člana već prošla, ne knjiži se ponovno, a vraća se njezin prvi rezultat.
+create table if not exists privatno.radnje (
+  tko       uuid not null,
+  kljuc     text not null,
+  rezultat  text not null default '',
+  kad       timestamptz not null default now(),
+  primary key (tko, kljuc)
+);
+create index if not exists radnje_kad on privatno.radnje(kad);
+-- null: radnja s tim ključem još nije prošla; inače njezin rezultat ('' kad ga nema). Čeka istodobno slanje istog ključa.
+create or replace function privatno.radnja_bila(p_kljuc text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  if nullif(p_kljuc, '') is null or auth.uid() is null then return null; end if;
+  perform pg_advisory_xact_lock(hashtext('radnja:' || auth.uid() || ':' || p_kljuc));
+  select rezultat into v from privatno.radnje where tko = auth.uid() and kljuc = p_kljuc;
+  return v;
+end $$;
+create or replace function privatno.radnja_zapisi(p_kljuc text, p_rezultat text default '') returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if nullif(p_kljuc, '') is null or auth.uid() is null then return; end if;
+  insert into privatno.radnje (tko, kljuc, rezultat) values (auth.uid(), left(p_kljuc, 200), coalesce(p_rezultat, ''))
+  on conflict do nothing;
+  delete from privatno.radnje where kad < now() - interval '7 days';
+end $$;
+revoke all on function privatno.radnja_bila(text), privatno.radnja_zapisi(text, text) from public, anon, authenticated;
 revoke all on schema privatno from public, anon, authenticated;
 create table if not exists privatno.tajne (kljuc text primary key, vrijednost text not null);
 
@@ -2687,11 +2729,13 @@ grant select, insert, update, delete on public.dezurstva to authenticated;
 -- Komad koji je bio na servisu vraća se na mjesto, a sigurnosna oprema prvo na pregled.
 -- Upis starijeg servisa (dopuna povijesti) ne mijenja noviji rok.
 drop function if exists public.upisi_servis(text, date, date, text);
+drop function if exists public.upisi_servis(text, date, date, text, text);
 create or replace function public.upisi_servis(p_oprema text, p_datum date, p_servis_do date, p_napomena text default '',
-    p_dokument text default null)
+    p_dokument text default null, p_kljuc text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare o public.oprema;
 begin
+  if privatno.radnja_bila(p_kljuc) is not null then return; end if;   -- korak 65: već knjiženo
   if not public.je_oruzar() then raise exception 'Ovo smije samo oružar.'; end if;
   select * into o from public.oprema where id = p_oprema for no key update;
   if not found then raise exception 'Oprema % ne postoji.', p_oprema; end if;
@@ -2714,6 +2758,7 @@ begin
     update public.oprema set status = case when o.psa or public.nepregledani_sadrzaj(o) is not null then 'NA PREGLEDU' else 'NA STANJU' end
      where id = o.id;
   end if;
+  perform privatno.radnja_zapisi(p_kljuc);
 end $$;
 
 -- ---------- tablet u stanici: PIN člana (korak 30 plana) ----------
@@ -2899,21 +2944,21 @@ grant execute on function
   public.upisi_pregled(text, date, text, text, text, date, int, text), public.upisi_preglede(text[], date, text, text, text),
   public.pregled_od(public.oprema), public.nepregledani_sadrzaj(public.oprema),
   public.pregled_vrijedi_do(date), public.rok_uporabe(public.oprema), public.psa_razlog(public.oprema), public.zapreka(public.oprema, boolean),
-  public.prijavi_dogadaj(text, date, text), public.odbaci_prijavu(bigint, text), public.odbaci_prijave_clana(uuid, timestamptz, text),
-  public.postavi_status(text, text), public.upisi_servis(text, date, date, text, text),
+  public.prijavi_dogadaj(text, date, text, text), public.odbaci_prijavu(bigint, text), public.odbaci_prijave_clana(uuid, timestamptz, text),
+  public.postavi_status(text, text), public.upisi_servis(text, date, date, text, text, text),
   public.potrosno_promjena(text, int),
   public.zatrazi_vise(text[], date, text), public.otkazi_zaduznicu(uuid),
   public.odluci_zaduznicu(uuid, boolean, text, date, bigint[]),
   public.zaduzi_vise(text[], uuid, date, text, boolean), public.razduzi_vise(bigint[], text), public.zaprimi_povrat(jsonb), public.ponisti_povrat(bigint[]),
   public.potvrdi_komplet(text, text), public.postavi_sliku_proizvoda(text, text, text, text), public.kljuc_proizvoda(text, text, text), public.provjeri_komplet(text, text[], text, text[]), public.vani(), public.obrisi_probne_podatke(), public.slika_zaduznice(uuid),
   public.postavi_velicine(jsonb, uuid), public.zatrazi_robu(int, text, text), public.otkazi_robu(bigint),
-  public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint),
-  public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int),
+  public.odluci_robu(bigint, text, text), public.izdaj_robu(uuid, int, text, int, text, bigint, text),
+  public.vrati_robu(bigint, boolean), public.primi_robu(int, text, int, text),
   public.javi_povrat(bigint[], text),
   public.unesi_opremu(jsonb, jsonb, bigint),
   public.spremi_pretplatu(text, text, text, text), public.makni_pretplatu(text), public.probna_obavijest(), public.podsjeti(uuid),
   public.smije_blagajnu(), public.sesija_ziva(), public.blagajna_stanje(), public.predujam_stanje(bigint), public.clanovi_za_blagajnu(),
-  public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint, text), public.blagajna_korekcija(bigint, text),
+  public.blagajna_upis(text, bigint, date, text, uuid, bigint, bigint, text, text), public.blagajna_korekcija(bigint, text),
   public.blagajna_storno(bigint, text), public.blagajna_popis(bigint, boolean, text),
   public.prijavljen(), public.je_stanica(), public.tablet_istekla(), public.postavi_pin(text), public.ima_pin(), public.makni_pin(), public.tablet_sesija(),
   public.preslagivanje_korak(int, boolean),
@@ -3059,7 +3104,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261254'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261255'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
