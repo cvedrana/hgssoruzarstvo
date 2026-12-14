@@ -136,7 +136,7 @@ function izdajRobuForm(clanId, artId, vel, zahId){
   const a0 = artOd(artId) || arts[0], clanovi = CL.filter(c => c.aktivan && c.uloga !== "stanica");
   list(`${glava("Roba", "Izdaj robu")}
     <div class="sheet-b"><div class="frm">
-      <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog();robaGumb()">
+      <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog();robaGumb()" ${zahId ? "disabled" : ""}>
         <option value="">Odaberi člana…</option>
         ${clanovi.map(c => `<option value="${esc(c.id)}" ${c.id === clanId ? "selected" : ""}>${esc(c.ime)}</option>`).join("")}</select></div>
       <div class="f full"><label for="r_art">Artikl</label><select id="r_art" onchange="robaVelPrijedlog()">
@@ -145,6 +145,7 @@ function izdajRobuForm(clanId, artId, vel, zahId){
       <div class="f"><label for="r_kol">Količina</label><input type="number" id="r_kol" value="1" min="1" max="20" inputmode="numeric" oninput="robaGumb()"></div>
       <div class="f full"><label for="r_nap">Napomena</label><input type="text" id="r_nap" placeholder="npr. zamjena za poderanu"></div>
     </div>
+    ${zahId ? `<p class="hint">Izdaje se po zahtjevu ovog člana. Artikl i veličinu smiješ zamijeniti, npr. ženskim krojem.</p>` : ""}
     <div class="acts"><button class="btn" id="r_izdaj" onclick="spremiIzdavanje(${zahId ? Number(zahId) : "null"})">Izdaj</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
   robaVelPrijedlog(vel); robaGumb();

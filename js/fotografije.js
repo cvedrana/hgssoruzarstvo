@@ -24,19 +24,24 @@ async function uzmiSliku(inp, cilj){
   try{ const b = await smanjiSliku(f); cilj.push({blob: b, url: URL.createObjectURL(b)}); }
   catch(e){ toast(e.message, "bad"); }
 }
+// Spremljena fotografija izlazi iz popisa (korak 73): kad prijenos napola uspije, u popisu ostaju samo nespremljene,
+// pa ponovni pokušaj ne šalje iste fotografije dvaput. e.spremljeno kaže koliko ih je ipak spremljeno.
 async function posaljiSlike(z, vrsta, slike){
-  for(let n = 0; n < slike.length; n++){
-    const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";
-    // fotografija na slabom signalu smije putovati dulje, ali ne beskonačno (inače gumb ostaje zaključan)
-    const {r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
-      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slike[n].blob}, true, CEKANJE.slanje);
-    if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
-    try{ await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}}); }
-    catch(e){   // zapis nije upisan: datoteka se briše, da ne ostane bez zapisa (bez veze zapis je možda ipak upisan)
-      if(!e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "DELETE",
-        headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
-      throw e;
-    }
+  let spremljeno = 0;
+  try{ while(slike.length){ await posaljiSliku(z, vrsta, slike[0], spremljeno); slike.shift(); spremljeno++; } }
+  catch(e){ e.spremljeno = spremljeno; throw e; }
+}
+async function posaljiSliku(z, vrsta, slika, n){
+  const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";
+  // fotografija na slabom signalu smije putovati dulje, ali ne beskonačno (inače gumb ostaje zaključan)
+  const {r} = await dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "POST",
+    headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: slika.blob}, true, CEKANJE.slanje);
+  if(!r.ok) throw new Error("Fotografija nije spremljena. Pokušaj ponovno.");
+  try{ await rest("zaduznice_slike", {method: "POST", headers: {"Prefer": "return=minimal"}, body: {zaduznica: z, vrsta, put}}); }
+  catch(e){   // zapis nije upisan: datoteka se briše, da ne ostane bez zapisa (bez veze zapis je možda ipak upisan)
+    if(!e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/zaduznice/" + put, {method: "DELETE",
+      headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+    throw e;
   }
 }
 const slikeIzbor = (a, dodaj, makni) => `<div class="slizb">${a.map((x, n) => `<span class="slizb-i"><img src="${x.url}" alt="Fotografija ${n + 1}">
@@ -227,7 +232,8 @@ async function posaljiPovrat(){
   const ok = await radnja(async () => {
     await rpc("javi_povrat", {p_ids: ids, p_napomena: nap});
     POV_SL = []; POV_F = {};
-    if(sl.length && z){ try{ await posaljiSlike(z, "VRACENO", sl); }catch(e){ pr = "Povrat je javljen, ali fotografija nije spremljena."; } }
+    if(sl.length && z){ try{ await posaljiSlike(z, "VRACENO", sl); }
+      catch(e){ pr = e.spremljeno ? "Povrat je javljen, ali dio fotografija nije spremljen. Dodaj ih na kartici zadužnice." : "Povrat je javljen, ali fotografija nije spremljena."; } }
   });
   if(ok) toast(pr, pr.includes("nije") ? "warn" : "ok");
 }
@@ -242,6 +248,8 @@ function dodajSlikuForm(z, nastavi){
 async function dodSlika(inp){ await uzmiSliku(inp, DOD_SL); dodajSlikuForm(DOD_Z, 1); }
 function dodMakni(n){ DOD_SL.splice(n, 1); dodajSlikuForm(DOD_Z, 1); }
 async function spremiSlikeZad(){
-  const vr = S.loans.some(l => l.z === DOD_Z && l.javljen) ? "VRACENO" : "UZETO", sl = DOD_SL.slice();
-  if(await radnja(() => posaljiSlike(DOD_Z, vr, sl), "Fotografija je spremljena.")) DOD_SL = [];
+  const vr = S.loans.some(l => l.z === DOD_Z && l.javljen) ? "VRACENO" : "UZETO", n = DOD_SL.length;
+  // spremljene izlaze iz DOD_SL (posaljiSlike), pa list nakon greške pokazuje samo one koje treba poslati ponovno
+  if(await radnja(() => posaljiSlike(DOD_Z, vr, DOD_SL), "Fotografija je spremljena.")) DOD_SL = [];
+  else if(DOD_SL.length < n && DOD_SL.length) dodajSlikuForm(DOD_Z, 1);
 }
