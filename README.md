@@ -24,7 +24,12 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 - **Obavijesti na mobitel**, rad bez signala i ikona na početnom zaslonu.
 - **Tamni izgled**, a za jako sunce svijetli, s jačim kontrastom. Bira se u izborniku.
 - **Vrijednost opreme i dnevnik** svih promjena, za oružara i admina. Inventar, vrijednost i dnevnik izvoze se u Excel (.xlsx), s pravim datumima i iznosima. Uz svaki komad dobavljač, broj računa i narudžbe i otpis kroz zadani broj godina, a otpis se računa za bilo koje razdoblje.
-- **Izvještaji za ispis i PDF:** zaduženja u razdoblju, inventar i vrijednost opreme, na A4.
+- **Izvještaji za ispis i PDF:** zaduženja u razdoblju, inventar i vrijednost opreme (s rashodovanim u razdoblju), na A4.
+- **Blagajna:** gotovina stanice, uplate i troškovi s fotografijom računa, predujmovi članovima s obračunom, popis gotovine, pregled po mjesecima. Ništa se ne briše: pogrešan upis poništava se stornom. Vode je admin i član kojemu admin da pravo.
+- **Dežurstva:** popis dežurstava s troškom i plaćanjem, izvoz i ispis.
+- **Tablet u stanici:** zajednički tablet na kojem član odabere sebe i upiše PIN, pa radi sa svojim pravima najviše 30 minuta (bez blagajne). Ploča pokazuje spremnost Zone 0 i tko što ima vani.
+- **Uz opremu:** fotografija proizvoda (jedna za sve komade istog modela), dokument uz pregled i servis (zapisnik, certifikat), provjera kompleta komad po komad i upozorenje članu kojemu ističe pregled osobne opreme.
+- **Noćna kopija i nadzor:** baza se svake noći kopira šifrirano u privatni repozitorij, a dnevna provjera javlja kad stranica, baza ili kopija stanu.
 
 ## Tko što smije
 
@@ -40,8 +45,9 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 | Odobravanje, povrat, pregled, rashod | da | ne |
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
 | Zahtjev za nabavu opreme | oružar šalje, admin odobrava | ne |
+| Blagajna i dežurstva | admin; oružar samo uz pravo koje mu da admin | samo uz to pravo |
 
-Admin ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
+Admin ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tablet u stanici sam ne mijenja ništa: član na njemu odabere sebe i upiše PIN, pa radi sa svojim pravima, ali bez blagajne i odluke o nabavi. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
 
 ## Glavni pojmovi
 
@@ -126,8 +132,10 @@ Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio 
 | `supabase/functions/obavijesti/` | Edge Function koja šalje obavijesti (Web Push, bez vanjskih biblioteka). |
 | `supabase/functions/clanovi/` | Edge Function kojom oružar dodaje članove i postavlja lozinke. |
 | `supabase/schema.sql` | Tablice, prava pristupa i poslovna pravila. Pokreće se u Supabase SQL Editoru, smije i ponovno. |
-| `testovi/` | Testovi baze i testovi u pregledniku. Pokreću se na svakom pull requestu. |
-| `.github/` | GitHub Actions (testovi i objava), predlošci za prijavu greške i pull request, Dependabot i CODEOWNERS. |
+| `supabase/kopija.sh`, `supabase/obnova.sh` | Noćna kopija baze (šifrirana) i vraćanje u novi projekt. |
+| `supabase/config.toml` | Postavke za objavu Edge Functions iz CI-ja. |
+| `testovi/` | Testovi baze, testovi u pregledniku, brzina osvježavanja i stara aplikacija na novoj bazi. Pokreću se na svakom pull requestu. |
+| `.github/` | GitHub Actions (testovi, objava stranice i Edge Functions, dnevni nadzor), predlošci za prijavu greške i pull request, Dependabot i CODEOWNERS. |
 | `POSTAVLJANJE.md` | Postavljanje korak po korak. |
 | `CONTRIBUTING.md` | Kako raditi na kodu: lokalno pokretanje, testovi, pravila za izmjene. |
 | `CHANGELOG.md` | Popis promjena. |
@@ -140,4 +148,4 @@ Tlocrt stanice, mjesta na karti, prijedlog preslagivanja i fotografije stanice n
 - Obavijesti e-poštom. Obavijesti zasad stižu na mobitel, a zadužnice se vide i na Početnoj.
 - Izmjene bez mreže. Bez signala aplikacija samo prikazuje zadnje učitane podatke.
 - Uređivanje karte iz aplikacije. Mjesta i tlocrt mijenjaju se u Supabase Table Editoru (tablice `mjesta` i `postavke`).
-- Inventura po zoni i fotografije opreme.
+- Inventura po zoni.
