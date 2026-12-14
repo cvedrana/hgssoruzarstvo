@@ -301,13 +301,13 @@ test('kao rad na tabletu računa se samo skeniranje koje doda komad, a ne ista n
 });
 
 test('prijava člana na tabletu traje najviše 30 minuta, i dok član radi', async ({ page }) => {
-  await page.addInitScript(() => { window.CEKANJE = { stanica: 60000, stanicaNajdulje: 2500 }; });
+  await page.clock.install();   // lažni sat (korak 71): pravih 30 minuta ne čeka se
   await prijavi(page, 'stanica@test.hr');
   await tkoSi(page, 'Ana Članica', '2468');
   await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
-  for (let i = 0; i < 8 && await page.locator('#probni .na-stanici').count(); i++) {
+  for (let i = 0; i < 40 && await page.locator('#probni .na-stanici').count(); i++) {
     await page.keyboard.press('Shift');   // član radi: tablet ne miruje
-    await page.waitForTimeout(500);
+    await page.clock.fastForward(60000);
   }
   await expect(page.locator('#probni .na-stanici')).toHaveCount(0);
   await expect(poruka(page)).toContainText('najviše 30 minuta');
@@ -329,6 +329,7 @@ test('tablet koji je spavao: prvi dodir nakon roka mirovanja završava rad član
 });
 
 test('dok član snima fotografiju za zadužnicu, tablet ga ne odjavljuje', async ({ page }) => {
+  await page.clock.install();   // lažni sat (korak 71)
   await page.addInitScript(() => { window.CEKANJE = { stanica: 1500, stanicaFoto: 6000 }; });
   await prijavi(page, 'stanica@test.hr');
   await tkoSi(page, 'Ana Članica', '2468');
@@ -338,7 +339,7 @@ test('dok član snima fotografiju za zadužnicu, tablet ga ne odjavljuje', async
     const izbor = page.waitForEvent('filechooser');
     await page.locator('#sheet').getByRole('button', { name: 'Dodaj fotografiju' }).click();
     await izbor;                               // otvorena je kamera; stranicu nitko ne dodiruje
-    await page.waitForTimeout(3000);           // dvostruko dulje od roka mirovanja
+    await page.clock.fastForward(3000);        // dvostruko dulje od roka mirovanja
     await expect(page.locator('#probni .na-stanici')).toContainText('Ana Članica');
   } finally {
     await page.evaluate(() => { KOS = []; kosSpremi(); zavrsiNaStanici(); });

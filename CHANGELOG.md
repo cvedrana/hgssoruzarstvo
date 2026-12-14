@@ -2,6 +2,7 @@
 
 ## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI (koraci 61 do 71)
 
+- Čišćenje koda (korak 71, drugi dio): maknut je mrtav kod (`trebaRijesiti`, `vaniPoClanu` i staro učitavanje dio po dio, koje je trebalo samo bazi bez `stanje()`; takva baza sad dobiva poruku da treba ažuriranje). Statički test pazi da nijedna funkcija ne ostane neiskorištena. Dva testa tableta koriste lažni sat umjesto čekanja.
 - CI i objava (korak 71, prvi dio): sve akcije u GitHub Actions prikvačene su na točan commit (Dependabot ih ažurira), objava ima dopuštenja po poslu (samo posao objava piše na Pages), ručna objava radi samo za commit kojemu su testovi prošli, a PostgREST se u CI-ju uzima iz predmemorije. Pokretanje CI-ja za pull request iz tuđeg repozitorija traži odobrenje vlasnice. Statički test pazi na prikvačene akcije i dopuštenja.
 - Dokumentacija (korak 70): README, POSTAVLJANJE, CONTRIBUTING i SECURITY opisuju blagajnu, dežurstva, tablet u stanici, šifriranu kopiju, nadzor i objavu funkcija. CHANGELOG je podijeljen po danima.
 - Privatnost i čuvanje (korak 69, rokove je potvrdila vlasnica):

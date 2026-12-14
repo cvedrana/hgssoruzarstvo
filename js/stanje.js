@@ -117,16 +117,14 @@ function zaboraviUcitavanja(){ UCITAJ_OK = ++UCITAJ_BR; PODACI_OD = 0; BEZ_VEZE 
 /* Spremanje je uspjelo: učitavanja koja su krenula prije njega nose stanje od prije spremanja, pa se ne primjenjuju
    (ni kad osvježavanje nakon spremanja ne uspije: tada ostaju podaci na zaslonu i traka "Nema veze"). */
 function nakonSpremanja(){ UCITAJ_OK = ++UCITAJ_BR; }
-/* Cijelo stanje jednim pozivom (korak 32 plana): umjesto 18 do 22 zahtjeva jedan, a svi podaci su iz istog trenutka.
-   Baza koja još nema funkciju stanje() (aplikacija je objavljena prije baze) učitava se kao prije, dio po dio; to se
-   pamti do ponovnog otvaranja aplikacije, da svako učitavanje ne čeka prvo odbijeni poziv. */
-let BEZ_STANJA = false;
+/* Cijelo stanje jednim pozivom (korak 32 plana): jedan zahtjev, a svi podaci su iz istog trenutka. Bazi bez funkcije
+   stanje() (starija od aplikacije) aplikacija ionako javlja da treba ažuriranje (korak 71: staro učitavanje dio po dio
+   je maknuto). */
 async function dohvatiPodatke(){
-  if(BEZ_STANJA) return dohvatiPodatkePoDijelovima();
   const za = JA;   // za koga se učitava: dok odgovor putuje, na tabletu se član može promijeniti (Gotovo, „Tko si?“)
   let s;
   try{ s = await rpc("stanje"); }
-  catch(e){ if(e && e.status === 404){ BEZ_STANJA = true; return dohvatiPodatkePoDijelovima(); } throw e; }
+  catch(e){ if(e && e.status === 404) throw new Error("Baza treba ažuriranje: pokreni supabase/schema.sql."); throw e; }
   // podaci o sebi (pravo na blagajnu, početna lozinka) vrijede samo za onoga za koga je odgovor stigao
   const ja = JA === za ? s.ja || null : null;
   // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
@@ -144,52 +142,6 @@ async function dohvatiPodatke(){
   return {zone: s.zone, mj: s.mj, kat: s.kat, oprema: s.oprema, otvorena: s.otvorena, povijest: s.povijest, pot: s.pot, rok: s.rok,
     post: s.post, vani: s.vani, vrste: s.vrste, rArt: s.rArt, rZal: s.rZal, rIzd: s.rIzd, rZah: s.rZah, plan: s.plan, slz: s.slz, slp: s.slp || [],
     cl: pravaOruzara() ? (s.cl || []) : [], bl, vel: (ja && ja.velicine) || {}};
-}
-async function dohvatiPodatkePoDijelovima(){
-  const za = JA;
-  // tablice koje starija baza možda još nema; kad zahtjev padne zbog veze, pada cijelo osvježavanje, pa spremljena kopija
-  // ostaje kakva je bila umjesto da se prepiše praznim popisima
-  const neobavezno = p => p.catch(e => { if(e && e.mreza) throw e; return []; });
-  const [zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slzNove, slp] = await Promise.all([
-    sve("zone", "select=*&order=redoslijed,id"),
-    sve("mjesta", "select=*&order=redoslijed,id"),
-    sve("kategorije", "select=*&order=kod"),
-    sve("oprema_stanje", "select=*&order=id"),
-    sve("zaduzenja", "select=*&status=in.(ZAHTJEV,AKTIVNO)&order=id"),
-    rest("zaduzenja?select=*&status=in.(VRACENO,ODBIJENO,OTKAZANO)&order=id.desc&limit=300"),
-    sve("potrosno", "select=*&order=id"),
-    sve("rokovi", "select=*&order=rok,id"),
-    rest("postavke?select=*"),
-    rpc("vani"),
-    neobavezno(sve("vrste", "select=*&order=redoslijed,id")),
-    neobavezno(sve("roba_artikli", "select=*&order=redoslijed,id")),
-    neobavezno(sve("roba_zaliha", "select=*")),
-    neobavezno(sve("roba_izdano", "select=*&vraceno=is.null&order=datum.desc,id.desc")),
-    neobavezno(rest("roba_zahtjevi?select=*&order=id.desc&limit=300")),
-    neobavezno(rest("nabava_plan?select=*&order=id.desc&limit=300")),
-    neobavezno(sve("zaduznice_slike", "select=*&order=id&dodano=gte." + new Date(Date.now() - 30 * 864e5).toISOString())),
-    neobavezno(rest("proizvodi_slike?select=kljuc,put&order=kljuc"))]);
-  // fotografije kao u stanje() (korak 64): zadnjih 30 dana i one uz otvorene zadužnice
-  const zOtv = [...new Set((otvorena || []).map(z => z.zaduznica).filter(Boolean))];
-  const slzOtv = zOtv.length ? await neobavezno(rest("zaduznice_slike?select=*&order=id&zaduznica=in.(" + zOtv.join(",") + ")")) : [];
-  const slz = [...new Map([...(slzNove || []), ...(slzOtv || [])].map(x => [x.id, x])).values()].sort((a, b) => a.id - b.id);
-  const cl = pravaOruzara() ? await sve("clanovi", "select=*&order=ime") : [];
-  if(!za || JA !== za) return null;   // odjava ili drugi član usred učitavanja: ovi podaci ionako ne vrijede
-  const nadji = pravaOruzara() ? cl.find(c => c.id === za.id) : ((await neobavezno(rest("clanovi?select=velicine,mora_promijeniti_lozinku,blagajna&id=eq." + encodeURIComponent(za.id)))) || [])[0];
-  const ja = JA === za ? nadji : null;   // isto kao gore: samo za onoga za koga se učitavalo
-  // pravo na blagajnu može se promijeniti dok je aplikacija otvorena (daje ga i oduzima admin)
-  if(ja && typeof ja.blagajna === "boolean") JA.blagajna = ja.blagajna;
-  // oznaka početne lozinke: ako je u bazi obrisana (npr. na drugom uređaju), briše se i ovdje; postavlja se samo pri prijavi
-  if(ja && ja.mora_promijeniti_lozinku === false) JA.mora_promijeniti_lozinku = false;
-  // za blagajnu vrijedi stanje iz baze i kad se oznaka postavi tijekom rada (npr. admin postavi novu početnu lozinku)
-  if(ja && typeof ja.mora_promijeniti_lozinku === "boolean") JA.pocetnaLozinka = ja.mora_promijeniti_lozinku;
-  // blagajna i dežurstva samo za admina i člana s pravom blagajne
-  // ako se knjiga ne učita, vrijednost je null (ne prazan popis): aplikacija tada ne nudi upis početnog stanja
-  const ili = p => p.catch(e => { if(e && e.mreza) throw e; return null; });
-  const bl = smijeBlagajnu() ? await Promise.all([ili(sve("blagajna", "select=*&order=id")),
-    ili(rest("blagajna_popisi?select=*&order=id.desc&limit=30")), ili(sve("dezurstva", "select=*&order=datum.desc,id.desc")),
-    pravaOruzara() ? Promise.resolve(null) : neobavezno(rpc("clanovi_za_blagajnu"))]) : null;
-  return {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp: slp || [], cl, bl, vel: (ja && ja.velicine) || {}};
 }
 function primijeniPodatke(d){
   const {zone, mj, kat, oprema, otvorena, povijest, pot, rok, post, vani, vrste, rArt, rZal, rIzd, rZah, plan, slz, slp, bl} = d;

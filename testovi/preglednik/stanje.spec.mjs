@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { prijavi, pratiGreske } from './pomoc.mjs';
 
 // Jedan poziv za cijelo stanje (korak 32 plana): nakon radnje aplikacija sve podatke dobiva jednim zahtjevom
-// (rpc/stanje) umjesto devetnaest. Starija baza bez te funkcije i dalje radi: podaci se tada učitaju dio po dio.
+// (rpc/stanje) umjesto devetnaest. Starija baza bez te funkcije dobiva poruku da treba ažuriranje.
 // Service worker bi zahtjeve uzeo prije page.route, pa je isključen.
 test.use({ serviceWorkers: 'block' });
 const STANJE = /\/rest\/v1\/rpc\/stanje/;
@@ -27,52 +27,18 @@ test('osvježavanje je jedan zahtjev za cijelo stanje', async ({ page }) => {
   expect(greske).toEqual([]);
 });
 
-for (const email of ['oruzar@test.hr', 'procelnik@test.hr', 'clan@test.hr']) {
-  test(`jedan poziv daje iste podatke kao učitavanje dio po dio (${email})`, async ({ page }) => {
-    await prijavi(page, email);
-    await mirno(page);
-    const [jednim, poDijelovima] = await page.evaluate(async () => [await dohvatiPodatke(), await dohvatiPodatkePoDijelovima()]);
-    expect(jednim.oprema.length).toBeGreaterThan(0);
-    expect(jednim).toEqual(poDijelovima);
-  });
-}
-
-test('starija baza bez stanje(): podaci se učitaju dio po dio, a pad jednog dijela ne prepisuje spremljene', async ({ page }) => {
-  const greske = pratiGreske(page);
+// korak 71: staro učitavanje dio po dio je maknuto; baza bez stanje() dobiva jasnu poruku, a spremljeni podaci ostaju
+test('starija baza bez stanje(): jasna poruka, a spremljeni podaci se ne prepisuju', async ({ page }) => {
   await prijavi(page, 'oruzar@test.hr');
   await mirno(page);
+  const prije = (await spremljeno(page)).d.oprema.length;
   await page.route(STANJE, (r) => r.fulfill(NEMA_FUNKCIJE));
   try {
-    const z = zahtjeviBaze(page);
-    await page.evaluate(() => osvjezi());
-    expect(z).toContain('/rest/v1/oprema_stanje');
-    await expect(page.locator('#probni .bezveze')).toHaveCount(0);
-    await expect(page.locator('#probni')).not.toContainText('Podaci nisu osvježeni');
-    // jedan dio padne zbog veze: spremljena kopija ostaje cijela, a ne prepisuje se praznim popisom
-    const prije = (await spremljeno(page)).d.rArt.length;
-    expect(prije).toBeGreaterThan(0);
-    await page.route(/\/rest\/v1\/roba_artikli/, (r) => r.abort('internetdisconnected'));
-    await page.evaluate(() => osvjezi().catch(() => {}));
-    expect((await spremljeno(page)).d.rArt.length).toBe(prije);
-    await expect(page.locator('#probni .bezveze')).toBeVisible();
+    await page.evaluate(() => osvjezi().catch((e) => toast(e.message, 'bad')));
+    await expect(page.locator('.toast').last()).toContainText('Baza treba ažuriranje');
+    expect((await spremljeno(page)).d.oprema.length).toBe(prije);
   } finally {
-    await page.unroute(/\/rest\/v1\/roba_artikli/);
     await page.unroute(STANJE);
   }
-  expect(greske).toEqual([]);
 });
 
-test('starija baza: odbijeni poziv stanje() pamti se, pa sljedeće učitavanje ne čeka prvo njega (pregled PR-a #64)', async ({ page }) => {
-  await prijavi(page, 'oruzar@test.hr');
-  await mirno(page);
-  let poziva = 0;
-  await page.route(STANJE, (r) => { poziva++; return r.fulfill(NEMA_FUNKCIJE); });
-  try {
-    await page.evaluate(() => osvjezi());
-    await page.evaluate(() => osvjezi());
-    expect(poziva).toBe(1);
-    await expect(page.locator('#probni')).not.toContainText('Podaci nisu osvježeni');
-  } finally {
-    await page.unroute(STANJE);
-  }
-});
