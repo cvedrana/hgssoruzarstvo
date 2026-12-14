@@ -133,6 +133,28 @@ else
   if OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=${BAZA}_obnova" "$RADNA_T/kopija.sql.gz" >/dev/null 2>&1; then
     echo "✗ obnova je krenula u bazu koja nije prazna"; PALO_PRIJE=$((PALO_PRIJE + 1))
   fi
+  # šifrirana kopija (korak 44): bez ključa se ne čita, krivim ključem se ne vraća, a pravim vraća iste podatke
+  if command -v age-keygen >/dev/null; then
+    # klasični ključ: age od 1.3 sam radi postkvantni (treba -pq=false), a stariji (npr. 1.2 na Ubuntuu) tu opciju ne zna
+    kljuc() { age-keygen -pq=false -o "$1" 2>/dev/null || age-keygen -o "$1" 2>/dev/null; }
+    kljuc "$RADNA_T/kljuc.txt"; kljuc "$RADNA_T/krivi.txt"
+    if KOPIJA_PRIMATELJ="" supabase/kopija.sh "dbname=$I" "$RADNA_T/prazan.sql.gz.age" >/dev/null 2>&1 || [ -e "$RADNA_T/prazan.sql.gz.age" ]; then
+      echo "✗ kopija s imenom .age i praznim ključem nije odbijena"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    fi
+    if ! KOPIJA_PRIMATELJ="$(age-keygen -y "$RADNA_T/kljuc.txt")" supabase/kopija.sh "dbname=$I" "$RADNA_T/kopija.sql.gz.age" >/dev/null 2>&1; then
+      echo "✗ šifrirana kopija se ne može napraviti"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    elif gzip -t "$RADNA_T/kopija.sql.gz.age" 2>/dev/null || grep -aq 'COPY public' "$RADNA_T/kopija.sql.gz.age"; then
+      echo "✗ šifrirana kopija nije šifrirana"; PALO_PRIJE=$((PALO_PRIJE + 1))
+    else
+      "${PSQL[@]}" -d postgres -c "drop database if exists ${BAZA}_obnova" -c "create database ${BAZA}_obnova" >/dev/null 2>&1
+      if KOPIJA_KLJUC="$RADNA_T/krivi.txt" OBNOVA_BEZ_PROSIRENJA=1 supabase/obnova.sh "dbname=${BAZA}_obnova" "$RADNA_T/kopija.sql.gz.age" >/dev/null 2>&1; then
+        echo "✗ šifrirana kopija se vraća krivim ključem"; PALO_PRIJE=$((PALO_PRIJE + 1))
+      fi
+      KOPIJA_KLJUC="$RADNA_T/kljuc.txt" obnova "$RADNA_T/kopija.sql.gz.age" "$I" "šifrirana kopija" || PALO_PRIJE=$((PALO_PRIJE + 1))
+    fi
+  else
+    echo "✗ za test šifrirane kopije treba alat age"; PALO_PRIJE=$((PALO_PRIJE + 1))
+  fi
 fi
 "${PSQL[@]}" -d postgres -c "drop database if exists $I" -c "drop database if exists ${BAZA}_obnova" >/dev/null 2>&1
 

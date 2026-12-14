@@ -2,6 +2,7 @@
 # Vraća kopiju baze (supabase/kopija.sh) u NOVI Supabase projekt: sve ili ništa.
 #
 #   supabase/obnova.sh "postgresql://postgres.<ref>:<lozinka>@<host>:5432/postgres" ~/Downloads/GGGG-MM-DD.sql.gz
+#   KOPIJA_KLJUC=~/privatni-kljuc.txt supabase/obnova.sh … ~/Downloads/GGGG-MM-DD.sql.gz.age   (šifrirana kopija)
 #
 # Prije: novi projekt bez ijednog računa (Authentication, Users je prazan). Kopiju drži IZVAN mape ovog repozitorija:
 # repozitorij je javan, a kopija ima osobne podatke. Treba psql 17.6, 16.10 ili 15.14 ili noviji (kopija sadrži
@@ -29,6 +30,13 @@ RADNA="$(mktemp -d)"; trap 'rm -rf "${RADNA:?}"' EXIT
 shema() { if [ "${OBNOVA_BEZ_PROSIRENJA:-}" = 1 ]; then sed -E '/^create extension if not exists (pg_net|pg_cron)/d'; else cat; fi; }
 verzija() { grep -o "'verzija_sheme', '[0-9]*'" | grep -o '[0-9][0-9]*' | head -1; }
 
+# šifrirana kopija (korak 44): privatni ključ age iz KOPIJA_KLJUC; dešifrirana kopija je samo u privremenoj mapi
+case "$(tr '[:upper:]' '[:lower:]' <<<"$KOPIJA")" in *.age)
+  [ -n "${KOPIJA_KLJUC:-}" ] && [ -f "$KOPIJA_KLJUC" ] || { echo "Kopija je šifrirana. Postavi KOPIJA_KLJUC na datoteku s privatnim ključem." >&2; exit 1; }
+  command -v age >/dev/null || { echo "Za šifriranu kopiju treba alat age." >&2; exit 1; }
+  age -d -i "$KOPIJA_KLJUC" -o "$RADNA/kopija.sql.gz" "$KOPIJA" || { echo "Kopija se ne može dešifrirati tim ključem." >&2; exit 1; }
+  KOPIJA="$RADNA/kopija.sql.gz";;
+esac
 gzip -t "$KOPIJA" || { echo "Kopija $KOPIJA nije ispravna gzip datoteka." >&2; exit 1; }
 V=$(gzip -dc "$KOPIJA" | sed -n 2p | grep -o '[0-9][0-9]*' | head -1 || true)
 R=$(verzija < supabase/schema.sql)
