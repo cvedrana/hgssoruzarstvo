@@ -1,0 +1,8 @@
+# Postavke za Supabase CLI: samo objava Edge Functions (korak 67). Baza se postavlja sa supabase/schema.sql.
+# clanovi: s provjerom JWT-a (zove je prijavljeni korisnik). obavijesti: bez provjere JWT-a (zove je baza, a funkcija
+# odbija svaki poziv bez tajne x-tajna).
+[functions.clanovi]
+verify_jwt = true
+
+[functions.obavijesti]
+verify_jwt = false

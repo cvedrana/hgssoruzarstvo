@@ -33,3 +33,13 @@ test('objava ima dva posla: slaganje pa objava (paket je spremljen prije objave)
   assert.match(yml, /^  slaganje:\n/m);
   assert.match(yml, /^  objava:\n    needs: slaganje\n/m);
 });
+
+// Korak 67: Edge Functions se objavljuju iz CI-ja, pod istim uvjetom kao stranica, s ispravnom provjerom JWT-a.
+test('funkcije se objavljuju nakon slaganja, obje, s provjerom JWT-a iz config.toml', () => {
+  assert.match(yml, /^  funkcije:\n    needs: slaganje\n/m);
+  assert.match(yml, /supabase functions deploy clanovi --project-ref "\$REF"/);
+  assert.match(yml, /supabase functions deploy obavijesti --project-ref "\$REF"/);
+  const toml = citaj('../../supabase/config.toml');
+  assert.match(toml, /\[functions\.clanovi\]\nverify_jwt = true/);
+  assert.match(toml, /\[functions\.obavijesti\]\nverify_jwt = false/);
+});
