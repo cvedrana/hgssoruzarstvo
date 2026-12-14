@@ -33,7 +33,7 @@ jobs:
       POSTGREST_VERZIJA: v16.7
       PG_DUMP: /usr/lib/postgresql/17/bin/pg_dump   # test obnove iz kopije: pg_dump mora biti verzije baze
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # testovi/baza.sh provjerava nadogradnju sa sheme na main
 
@@ -49,10 +49,21 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq postgresql-client-17 age
           "$PG_DUMP" --version
 
+      # PostgREST iz predmemorije (korak 71): preuzima se samo kad se promijeni verzija
+      - name: PostgREST iz predmemorije
+        id: postgrest
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.postgrest
+          key: postgrest-${{ env.POSTGREST_VERZIJA }}-linux-static-x86-64
       - name: PostgREST
         run: |
-          curl -sSfL "https://github.com/PostgREST/postgrest/releases/download/${POSTGREST_VERZIJA}/postgrest-${POSTGREST_VERZIJA}-linux-static-x86-64.tar.xz" \
-            | tar -xJ -C /usr/local/bin postgrest
+          if [ ! -x ~/.postgrest/postgrest ]; then
+            mkdir -p ~/.postgrest
+            curl -sSfL "https://github.com/PostgREST/postgrest/releases/download/${POSTGREST_VERZIJA}/postgrest-${POSTGREST_VERZIJA}-linux-static-x86-64.tar.xz" \
+            | tar -xJ -C ~/.postgrest postgrest
+          fi
+          sudo install -m 755 ~/.postgrest/postgrest /usr/local/bin/postgrest
           postgrest --version
 
       - name: Testovi baze
@@ -60,7 +71,7 @@ jobs:
       - name: Brzina osvježavanja (1000 komada, 5000 zaduženja)
         run: testovi/brzina.sh
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -82,7 +93,7 @@ jobs:
 
       - name: Izvještaj ako test padne
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-izvjestaj
           path: |
