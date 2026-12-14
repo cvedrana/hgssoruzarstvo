@@ -3111,10 +3111,6 @@ end $$;
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
 insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261257'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
--- zapis primjene: kada, koja verzija i tko (korak 67)
-create table if not exists privatno.primjene (id bigint generated always as identity primary key, verzija int not null,
-  kad timestamptz not null default now(), tko text not null default current_user);
-insert into privatno.primjene (verzija) select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme';
 
 -- ---------- nadzor (korak 66) ----------
 -- Noćna kopija nakon uspjeha upiše vrijeme (uloga „kopija“ smije samo to). Baza svako jutro provjeri je li kopija
@@ -3165,3 +3161,8 @@ select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_oba
 select cron.schedule('obavijesti-ponovi', '*/5 * * * *', 'select public.obavijesti_ponovi()');
 select cron.schedule('tablet-sesije', '*/10 * * * *', 'select public.ocisti_tablet_sesije()');
 select cron.schedule('nadzor-dnevno', '30 6 * * *', 'select public.dnevni_nadzor()');   -- prije jutarnjih obavijesti
+
+-- Zapis primjene (korak 67): kada, koja verzija i tko. Zadnja naredba, pa se zapiše samo primjena koja je prošla do kraja.
+create table if not exists privatno.primjene (id bigint generated always as identity primary key, verzija int not null,
+  kad timestamptz not null default now(), tko text not null default current_user);
+insert into privatno.primjene (verzija) select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme';

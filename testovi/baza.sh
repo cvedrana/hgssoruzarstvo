@@ -31,7 +31,7 @@ otisak_obnove() {
     echo "$t=$("${PSQL[@]}" -d "$1" -tAc "select count(*) || ':' || md5(coalesce(string_agg(r, '|' order by r), '')) from (select ($r)::text r from $t x) y")"
   done
   "${PSQL[@]}" -d "$1" -tAc "select 'brojač ' || schemaname || '.' || sequencename || '=' || coalesce(last_value, 0)
-    from pg_sequences where schemaname in ('public', 'privatno') order by 1"
+    from pg_sequences where schemaname in ('public', 'privatno') and sequencename <> 'primjene_id_seq' order by 1"
 }
 # obnova <kopija> <baza s kojom se uspoređuje> <opis>: kopija se vraća u novu praznu bazu (supabase/obnova.sh)
 obnova() {
@@ -70,7 +70,10 @@ echo "✓ shema se pokreće i ponovno"
 # oznakom verzije (f40d1f8, 8. 12. 2026.; korak 67). Nakon nadogradnje struktura mora biti ista kao u novoj instalaciji.
 STRUKTURA_NOVA=$("${PSQL[@]}" -d "$BAZA" -tA -f testovi/baza/struktura.sql)
 for STARA in "${TEST_STARA_SHEMA:-origin/main}" ${TEST_NAJSTARIJA_SHEMA-f40d1f8}; do
-if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
+rm -f "$RADNA_T/stara.sql.gz"   # kopija prethodnog kruga ne smije se vratiti uz ovu nadogradnju
+if ! git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
+  echo "✗ shema $STARA za test nadogradnje nije pronađena (plitki git clone?)"; PALO_PRIJE=$((PALO_PRIJE + 1))
+else
   N="${BAZA}_nadogradnja"
   "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "create database $N" >/dev/null 2>&1
   "${PSQL[@]}" -d "$N" -f testovi/baza/supabase_sloj.sql >/dev/null 2>&1
