@@ -6,6 +6,7 @@
 // SUPABASE_URL i ključ za bazu Supabase daje sam.
 import { sifriraj, vapid } from "./sifra.js";
 import { ocistiSlike } from "./ciscenje.js";
+import { posaljiRed } from "./slanje.js";
 
 const BAZA = Deno.env.get("SUPABASE_URL") ?? "";
 const TAJNA = Deno.env.get("OBAVIJESTI_TAJNA") ?? "";
@@ -33,9 +34,7 @@ async function rest(put: string, opc: RequestInit = {}) {
   return t ? JSON.parse(t) : null;
 }
 
-type Obavijest = { id: number; clan_id: string; naslov: string; tekst: string; url: string; oznaka: string; hitno: boolean; pokusaja: number };
 type Pretplata = { id: number; clan_id: string; endpoint: string; p256dh: string; auth: string };
-const enc = new TextEncoder();
 
 Deno.serve(async (req) => {
   if (!TAJNA || req.headers.get("x-tajna") !== TAJNA) return new Response("Zabranjeno.", { status: 403 });
@@ -47,38 +46,13 @@ Deno.serve(async (req) => {
     catch (e) { return Response.json({ greska: String(e) }, { status: 500 }); }
   }
   if (!KLJUC || !VAPID_JAVNI || !VAPID_PRIVATNI) return Response.json({ greska: "Nedostaju tajne funkcije." }, { status: 500 });
-  const red: Obavijest[] = await rest("rpc/uzmi_obavijesti", { method: "POST", body: "{}" }) ?? [];
-  if (!red.length) return Response.json({ redova: 0, poslano: 0 });
-  const clanovi = [...new Set(red.map((o) => o.clan_id))];
-  const pretplate: Pretplata[] = await rest("obavijesti_pretplate?select=id,clan_id,endpoint,p256dh,auth&clan_id=in.(" + clanovi.join(",") + ")") ?? [];
-  let poslano = 0;
-  for (const o of red) {
-    let ok = 0, prolazna = false;
-    const greske: string[] = [];
-    const poruka = enc.encode(JSON.stringify({ naslov: o.naslov, tekst: o.tekst, url: o.url, oznaka: o.oznaka }));
-    for (const p of pretplate.filter((x) => x.clan_id === o.clan_id)) {
-      try {
-        const r = await fetch(p.endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400",
-            "Urgency": o.hitno ? "high" : "normal", "Authorization": await vapid(p.endpoint, VAPID_JAVNI, VAPID_PRIVATNI, SUB),
-          },
-          body: await sifriraj(poruka, p.p256dh, p.auth),
-        });
-        if (r.status === 404 || r.status === 410) await rest("obavijesti_pretplate?id=eq." + p.id, { method: "DELETE" });
-        else if (r.ok) ok++;
-        else {
-          if (r.status === 429 || r.status >= 500) prolazna = true;
-          greske.push(r.status + " " + (await r.text()).slice(0, 120));
-        }
-      } catch (e) { prolazna = true; greske.push(String(e).slice(0, 120)); }
-    }
-    poslano += ok;
-    const greska = greske.join(" | ").slice(0, 500);
-    // Nijedan uređaj nije primio, a greška je privremena: baza je vraća u red za kasnije (najviše 5 pokušaja).
-    if (ok === 0 && prolazna) await rest("rpc/vrati_u_red", { method: "POST", body: JSON.stringify({ p_id: o.id, p_greska: greska }) });
-    else await rest("obavijesti_red?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ uredaja: ok, greska }) });
-  }
-  return Response.json({ redova: red.length, poslano });
+  // slanje je u slanje.js (korak 72), da ga testovi mogu pokrenuti protiv lažnog push servisa
+  const pripremi = async (poruka: Uint8Array, p: Pretplata, hitno: boolean) => ({
+    zaglavlja: {
+      "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400",
+      "Urgency": hitno ? "high" : "normal", "Authorization": await vapid(p.endpoint, VAPID_JAVNI, VAPID_PRIVATNI, SUB),
+    },
+    tijelo: await sifriraj(poruka, p.p256dh, p.auth),
+  });
+  return Response.json(await posaljiRed({ rest, fetch, pripremi }));
 });

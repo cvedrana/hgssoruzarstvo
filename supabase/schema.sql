@@ -2523,6 +2523,29 @@ end $$;
 create or replace function public.obavijesti_ponovi() returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  -- korak 72: obavijest preuzeta za slanje, a nikad završena (funkcija je pala usred slanja), vraća se u red.
+  -- Samo nedavno zapele (10 minuta do sat vremena), da se stare ne šalju iznenada. Kad s istom oznakom već čeka
+  -- novija obavijest ili ih je zapelo više, ide samo najnovija (jedinstveni indeks obavijesti_red_ceka).
+  -- Ako se red u međuvremenu promijeni (istodobno slanje), ovaj krug se preskače, a slanje se ipak poziva.
+  begin
+    with zapelo as (
+      select id, clan_id, oznaka,
+             row_number() over (partition by clan_id, nullif(oznaka, '') order by id desc) as rb
+        from public.obavijesti_red
+       where poslano is not null and uredaja is null and pokusaja < 5
+         and poslano < now() - interval '10 minutes' and poslano > now() - interval '1 hour'
+    ), zamijenjeno as (
+      update public.obavijesti_red r set uredaja = 0, greska = 'Slanje je prekinuto, a novija obavijest ga zamjenjuje.'
+        from zapelo z
+       where r.id = z.id and z.oznaka <> '' and (z.rb > 1 or exists (select 1 from public.obavijesti_red b
+             where b.clan_id = z.clan_id and b.oznaka = z.oznaka and b.poslano is null))
+      returning r.id
+    )
+    update public.obavijesti_red r set poslano = null, ponovi_nakon = now(), greska = 'Slanje je prekinuto, šalje se ponovno.'
+      from zapelo z
+     where r.id = z.id and r.id not in (select id from zamijenjeno);
+  exception when unique_violation then null;
+  end;
   if exists (select 1 from public.obavijesti_red where poslano is null and ponovi_nakon <= now()) then
     perform public.pozovi_slanje();
   end if;
@@ -2552,6 +2575,7 @@ begin
   update public.obavijesti_red set greska = left(coalesce(p_greska, ''), 500) where id = p_id;
   if o.pokusaja >= 5 or (o.oznaka <> '' and exists (select 1 from public.obavijesti_red
       where clan_id = o.clan_id and oznaka = o.oznaka and poslano is null and id <> o.id)) then
+    update public.obavijesti_red set uredaja = 0 where id = p_id;   -- završeno (ne šalje se više), nije zapelo
     return false;
   end if;
   update public.obavijesti_red set poslano = null, ponovi_nakon = now() + make_interval(mins => power(2, o.pokusaja)::int)
@@ -3114,7 +3138,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261258'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261259'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- ---------- nadzor (korak 66) ----------
