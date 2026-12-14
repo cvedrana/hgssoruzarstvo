@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Izvoz inventara i vijek od prve uporabe (korak 62):
+  - Sigurnosna oprema ima i „vijek od prve uporabe“ (godina). Rok uporabe je raniji od dva datuma: proizvodnja + vijek ili prva uporaba + vijek od prve uporabe. Upisuje se u obrascu i u uvozu iz tablice (stupac „vijek od prve uporabe“).
+  - Izvoz inventara ima i stupce „Vijek od prve uporabe“, „Sljedeći pregled“, „Kraj vijeka“ i „Ne izdaje se jer“.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Blagajna: fotografija računa (korak 61, drugi dio):
   - Uz trošak i uz obračun predujma može se priložiti fotografija računa. U prometu je uz takav upis gumb „Račun“.
   - Račune vide samo oni koji vode blagajnu. Račun uz upis ne može se obrisati, kao ni sam upis.
