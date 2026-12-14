@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { prijavi, otvori, pratiGreske, LOZINKA } from './pomoc.mjs';
+
+const sql = (n) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', n], { encoding: 'utf8' }).trim();
 
 // Blagajna (korak 15 plana): početno stanje, uplata, trošak, predujam s obračunom i povratom, storno, popis gotovine
 // i izvoz. Vodi je admin ili član kojemu admin da pravo; oružar i član bez prava je ne vide.
@@ -209,4 +212,45 @@ test('blagajna: po mjesecima i predujmovi po članu', async ({ page }) => {
   await expect(page.locator('table.bl-mj tbody tr')).toHaveCount(1);
   await expect(red(0).nth(0)).toHaveText('Prosinac');
   await expect(red(0).nth(4)).toHaveText('100,00 €');
+});
+
+// Korak 61: fotografija računa uz trošak i uz obračun predujma; u prometu je gumb Račun.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+test('blagajna: trošak i obračun s fotografijom računa', async ({ page }) => {
+  const greske = pratiGreske(page);
+  try {
+    await prijavi(page, 'procelnik@test.hr');
+    await otvori(page, 'Blagajna');
+    if (await page.locator('#bl_iznos').count()) {   // prazna knjiga: početno stanje
+      await page.locator('#bl_iznos').fill('200,00');
+      await page.getByRole('button', { name: 'Upiši početno stanje' }).click();
+      await expect(stanje(page)).toHaveText('200,00 €');
+    }
+    await page.locator('#view').getByRole('button', { name: 'Trošak' }).click();
+    await list(page).locator('#bl_iznos').fill('12');
+    await list(page).locator('#bl_opis').fill('Baterije');
+    await list(page).locator('#bl_racun').setInputFiles({ name: 'racun.png', mimeType: 'image/png', buffer: PNG });
+    await list(page).locator('#bl_spremi').click();
+    await expect(page.locator('.toast', { hasText: 'Trošak je upisan' })).toBeVisible();
+    expect(sql(`select racun from public.blagajna where vrsta = 'TROSAK' and opis = 'Baterije'`)).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    await page.locator('table.bl-promet tr', { hasText: 'Baterije' }).getByRole('button', { name: 'Račun' }).click();
+    await expect(list(page).locator('img[data-kanta="racuni"]')).toHaveAttribute('src', /object\/public\/racuni\//);
+    await page.evaluate(() => closeSheet());
+
+    await page.locator('#view').getByRole('button', { name: 'Predujam članu' }).click();
+    await list(page).locator('#bl_iznos').fill('20');
+    await list(page).locator('#bl_clan_f').selectOption({ label: 'Ana Članica' });
+    await list(page).locator('#bl_spremi').click();
+    const pred = page.locator('.bl-pred').filter({ hasText: 'Ana Članica' }).last();
+    await pred.getByRole('button', { name: 'Obračun' }).click();
+    await list(page).locator('#bl_iznos').fill('20');
+    await list(page).locator('#bl_racun').setInputFiles({ name: 'racun2.png', mimeType: 'image/png', buffer: PNG });
+    await list(page).locator('#bl_spremi').click();
+    await expect(page.locator('.toast', { hasText: 'Obračun je upisan' })).toBeVisible();
+    expect(sql(`select count(*) from public.blagajna where vrsta = 'OBRACUN' and racun is not null`)).toBe('1');
+    expect(greske).toEqual([]);
+  } finally {
+    sql(`alter table public.blagajna disable trigger blagajna_zakljucana; delete from public.blagajna_popisi; delete from public.blagajna;
+      alter table public.blagajna enable trigger blagajna_zakljucana; delete from storage.objects where bucket_id = 'racuni'`);
+  }
 });

@@ -136,7 +136,7 @@ async function storage(req, res, put) {
     SLIKE.set(kljuc, await tijelo(req));
     // dokument uz pregled ili servis (korak 58): baza provjerava da je spremljen, pa ga upiši i u storage.objects
     const kanta = kljuc.split('/')[0];   // i fotografija proizvoda (korak 60)
-    if (['dokumenti', 'proizvodi'].includes(kanta) && process.env.TEST_BAZA) {
+    if (['dokumenti', 'proizvodi', 'racuni'].includes(kanta) && process.env.TEST_BAZA) {
       execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-v', `ime=${kljuc.slice(kanta.length + 1)}`,
         '-v', `kanta=${kanta}`], { input: "insert into storage.objects (bucket_id, name) values (:'kanta', :'ime');" });   // -c ne zamjenjuje :'ime'
     }

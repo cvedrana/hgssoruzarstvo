@@ -6,7 +6,7 @@
 #   KOPIJA_PRIMATELJ=age1… supabase/kopija.sh … kopije/GGGG-MM-DD.sql.gz.age   (šifrirano, korak 44)
 #
 # Nije u kopiji: tajne (privatno.tajne), PIN-ovi za tablet (privatno.pinovi; nakon obnove članovi ih postavljaju
-# iznova), sesije tableta te datoteke iz Supabase Storagea: fotografije zadužnica i proizvoda i dokumenti uz preglede i servise. Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
+# iznova), sesije tableta te datoteke iz Supabase Storagea: fotografije zadužnica i proizvoda, računi uz blagajnu i dokumenti uz preglede i servise. Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
 # glavne verzije od baze.
 set -euo pipefail
 BAZA="${1:?Upotreba: supabase/kopija.sh <adresa baze> <datoteka.sql.gz>}"
