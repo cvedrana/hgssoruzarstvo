@@ -499,7 +499,8 @@ language plpgsql stable security invoker set search_path = public as $$
 declare zp date;
 begin
   if not o.psa then return null; end if;
-  if o.vijek > 0 and o.dat_proiz is null then return 'Nema datuma proizvodnje'; end if;
+  -- bez datuma proizvodnje komad se ne izdaje, osim kad rok daje prva uporaba (korak 62)
+  if o.vijek > 0 and o.dat_proiz is null and public.rok_uporabe(o) is null then return 'Nema datuma proizvodnje'; end if;
   if public.rok_uporabe(o) <= public.danas() then return 'Istekao rok uporabe'; end if;
   -- vrijedi samo pregled s ispravnim nalazom; "za servis" i "za rashod" nisu potvrda ispravnosti
   select max(datum) into zp from public.pregledi

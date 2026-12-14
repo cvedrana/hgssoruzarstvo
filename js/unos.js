@@ -89,7 +89,7 @@ function premaNazivu(n){
   if(!val("f_dob")) el("f_dob").value = uzor.dobavljac || "";
   if(!val("f_otpis") && uzor.otpisGod) el("f_otpis").value = uzor.otpisGod;
   el("f_psa").value = uzor.psa ? "da" : "ne"; el("psafields").style.display = uzor.psa ? "grid" : "none";
-  if(uzor.psa){ el("f_vijek").value = uzor.vijek || 0; if(!val("f_norma")) el("f_norma").value = uzor.norma || ""; }
+  if(uzor.psa){ el("f_vijek").value = uzor.vijek || 0; el("f_vijek_up").value = uzor.vijekUp || 0; if(!val("f_norma")) el("f_norma").value = uzor.norma || ""; }
   if(el("f_vrsta") && !val("f_vrsta")) el("f_vrsta").value = uzor.vrsta || "";
   if(!val("f_mjesto")){
     const v = uzor.mjId ? "m:" + uzor.mjId : "z:" + uzor.zona;
@@ -239,7 +239,7 @@ function izvoz(){
     i.psa ? "DA" : "NE", i.norma || "", i.datProiz || "", i.prvaUp || "", i.vijek || 0, i.vrijednost || 0, i.nabava || "",
     i.zadnjiPregled || "", i.servisDo || "", i.nap || "", i.dobavljac || "", i.racun || "", i.narudzba || "", i.otpisGod || "", STATUS_NAZIV[i.status] || i.status,
     // korak 62: kad je sljedeći pregled, kad istječe vijek i zašto se komad ne izdaje (prema pravilima iz baze)
-    i.psa ? i.vijekUp || 0 : "", i.psa ? i.sljPregl || "" : "", i.rokRashoda || "", i.status === "RASHODOVANO" ? "" : (zapreka(i) || "")]);
+    i.psa ? i.vijekUp || 0 : "", i.psa && i.status !== "RASHODOVANO" ? i.sljPregl || "" : "", i.rokRashoda || "", i.status === "RASHODOVANO" ? "" : (zapreka(i) || "")]);
   preuzmiTablicu("oruzarstvo-" + iso(0), "Inventar", IZVOZ_STUPCI, red);
 }
 function parsirajCsv(t){

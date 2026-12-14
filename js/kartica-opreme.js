@@ -121,8 +121,8 @@ function openItem(id){
         return `<div class="red stat ${n < 0 ? "b" : n <= PRAG.rok_dana ? "w" : ""}"><span class="red-m"><span class="red-t">${esc(x.naziv)}</span><span class="red-s">rok ${fmt(x.rok)}</span></span>
           <span class="red-p"><span class="pill ${n < 0 ? "p-bad" : n <= PRAG.rok_dana ? "p-warn" : "p-ok"}">${n < 0 ? "Isteklo" : n <= PRAG.rok_dana ? "Ističe za " + n + " d" : "U roku"}</span></span></div>`; }).join("")}</div></div>` : ""}
       ${i.psa ? `<div class="blk"><span class="lab">Pregledi</span><div id="zig_${eid}">${zigovi(i, [])}</div>
-        <div class="zigleg"><span>${i.datProiz ? "proizvedeno <b>" + fmt(i.datProiz) + "</b>" : (i.vijek ? "<b style='color:var(--bad-fg)'>nema datuma proizvodnje</b>" : "datum proizvodnje nije upisan")}</span>
-          <span>${r ? "rashod <b>" + fmt(r) + "</b>" : (i.vijek ? "rok rashoda nije određen" : "metal, bez roka rashoda")}</span></div>
+        <div class="zigleg"><span>${i.datProiz ? "proizvedeno <b>" + fmt(i.datProiz) + "</b>" : (i.vijek && !r ? "<b style='color:var(--bad-fg)'>nema datuma proizvodnje</b>" : "datum proizvodnje nije upisan")}</span>
+          <span>${r ? "rashod <b>" + fmt(r) + "</b>" : (i.vijek || i.vijekUp ? "rok rashoda nije određen" + (i.vijekUp && !i.prvaUp ? " (nema datuma prve uporabe)" : "") : "metal, bez roka rashoda")}</span></div>
         <div class="zigleg"><span>zadnji pregled <b>${fmt(i.zadnjiPregled)}</b>${i.pregledao ? ", " + esc(i.pregledao) : ""}</span>
           <span>sljedeći <b>${sp ? fmt(sp) : "-"}</b></span></div></div>` : ""}
       <dl class="kv">

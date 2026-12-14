@@ -282,7 +282,7 @@ async function radnja(posao, poruka, ostaviList, ponisti){
 
 /* ---------- izvedena stanja ---------- */
 /* Sigurnosna oprema (u bazi stupac psa): užad, pojasevi, karabineri, kacige i slično.
-   Rok rashoda teče od DATUMA PROIZVODNJE, ne od prve uporabe.
+   Rok rashoda teče od DATUMA PROIZVODNJE, a kad je upisan i vijek od prve uporabe, vrijedi raniji rok (korak 62, računa ga baza).
    Tekstil i plastika najviše 10 godina od proizvodnje, metal bez ograničenja. */
 const rashod = it => it.rokRashoda || null;
 const sljPregled = it => it.sljPregl || null;
