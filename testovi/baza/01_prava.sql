@@ -5,6 +5,7 @@ select t.anonimno();
 select t.greska($$ select * from public.oprema $$, 'permission denied', 'anonimno: nema pristupa opremi');
 select t.greska($$ select * from public.clanovi $$, 'permission denied', 'anonimno: nema pristupa članovima');
 select t.greska($$ select public.vani() $$, 'permission denied', 'anonimno: ne može zvati funkcije');
+select t.ok((select verzija > 0 from public.zdravlje), 'anonimno: vidi samo zdravlje (verzija sheme) za dnevnu provjeru');
 reset role;
 
 -- prijavljen, ali nije na popisu članova: ne vidi ništa

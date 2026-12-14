@@ -2,6 +2,12 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Nadzor i budnost (korak 66):
+  - Noćna kopija nakon uspjeha upisuje vrijeme u bazu (uloga „kopija“ smije samo to). Baza svako jutro u 6:30 UTC provjeri je li kopija novija od 36 sati i, ako nije, javi adminu obavijest na mobitel. To ne ovisi o GitHubovom rasporedu.
+  - Dnevna provjera na GitHubu („Nadzor“): stranica se otvara, baza odgovara, objavljena aplikacija i baza su na istoj verziji, funkcije odgovaraju, a kopija je svježa. Kad padne, GitHub javi e-poštom. Isti zahtjev drži besplatni Supabase projekt budnim.
+  - Baza svako jutro čisti poslane obavijesti starije od 30 dana, neposlane starije od 7 dana i dnevnik crona stariji od 7 dana.
+  - Pogled `public.zdravlje` (verzija sheme i sati od zadnje kopije) jedino je što se može pročitati bez prijave.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Radnja se ne knjiži dvaput (korak 65):
   - Kad se odgovor izgubi (slab signal), a radnja je ipak stigla u bazu, ponovni pritisak na Spremi u istom obrascu više ne knjiži istu radnju drugi put. Vrijedi za upis u blagajnu, izdavanje i primitak robe, prijavu oštećenja i upis servisa.
   - Kako: aplikacija uz radnju šalje ključ (od otvorenog obrasca i onoga što se šalje). Baza pamti ključ sedam dana i istu radnju istog člana ne knjiži ponovno. Novi obrazac je nova radnja, pa se dvije jednake uplate i dalje mogu upisati namjerno.

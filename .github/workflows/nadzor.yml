@@ -1,0 +1,47 @@
+# Dnevna provjera (korak 66): objavljena stranica, baza, verzija aplikacije prema verziji baze, funkcije i svježina
+# noćne kopije. Kad provjera padne, GitHub javi vlasniku repozitorija e-poštom. Isti zahtjev prema bazi drži besplatni
+# Supabase projekt budnim (uspava se nakon tjedan dana bez prometa).
+# Svježinu kopije provjerava i sama baza svako jutro (dnevni_nadzor) i javi adminu na mobitel, neovisno o ovom rasporedu.
+name: Nadzor
+on:
+  schedule:
+    - cron: "17 5 * * *"   # svaki dan u 5:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nadzor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provjera
+        run: |
+          set -euo pipefail
+          STRANICA="https://cvedrana.github.io/hgssoruzarstvo"
+          BAZA=$(grep -o 'https://[a-z0-9]*\.supabase\.co' config.js | head -1)
+          KLJUC=$(grep -o 'SUPABASE_KEY: *"[^"]*"' config.js | sed 's/.*"\(.*\)"/\1/' || true)
+          [ -n "$KLJUC" ] || KLJUC=$(grep -oE '"(eyJ|sb_publishable_)[^"]+"' config.js | head -1 | tr -d '"')
+          palo=0
+          # 1. objavljena stranica
+          if curl -fsS --max-time 30 "$STRANICA/" | grep -q 'Oružarstvo'; then echo "✓ stranica se otvara"; else echo "✗ stranica se ne otvara"; palo=1; fi
+          # 2. verzija koju objavljena aplikacija traži
+          treba=$(curl -fsS --max-time 30 "$STRANICA/js/jezgra.js" | grep -o 'SHEMA_TREBA = [0-9]*' | grep -o '[0-9]*' || true)
+          # 3. baza (ujedno drži projekt budnim): verzija sheme i sati od zadnje kopije
+          z=$(curl -fsS --max-time 30 "$BAZA/rest/v1/zdravlje?select=verzija,kopija_sati" -H "apikey: $KLJUC" -H "Authorization: Bearer $KLJUC" || true)
+          verzija=$(echo "$z" | grep -o '"verzija":[0-9]*' | grep -o '[0-9]*' || true)
+          sati=$(echo "$z" | grep -o '"kopija_sati":[0-9]*' | grep -o '[0-9]*' || true)
+          if [ -z "$verzija" ]; then echo "✗ baza ne odgovara ($z)"; palo=1
+          else echo "✓ baza odgovara, shema $verzija"; fi
+          if [ -z "$treba" ]; then echo "✗ ne vidi se koju verziju baze aplikacija traži"; palo=1
+          elif [ -n "$verzija" ] && [ "$verzija" -lt "$treba" ]; then echo "✗ aplikacija traži shemu $treba, a baza je na $verzija: pokreni supabase/schema.sql"; palo=1
+          else echo "✓ aplikacija traži shemu $treba"; fi
+          if [ -z "$sati" ]; then echo "✗ noćna kopija nije zapisana"; palo=1
+          elif [ "$sati" -gt 36 ]; then echo "✗ zadnja noćna kopija je stara $sati sati"; palo=1
+          else echo "✓ noćna kopija je stara $sati sati"; fi
+          # 4. funkcije (Edge Functions) odgovaraju (bez prijave odbijaju, ali ne padaju)
+          for f in clanovi obavijesti; do
+            kod=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$BAZA/functions/v1/$f" -H "apikey: $KLJUC" -H "Content-Type: application/json" -d '{}' || true)
+            if [ "${kod:-000}" -ge 500 ] || [ "${kod:-000}" = 000 ]; then echo "✗ funkcija $f ne odgovara (HTTP $kod)"; palo=1; else echo "✓ funkcija $f odgovara (HTTP $kod)"; fi
+          done
+          exit $palo
