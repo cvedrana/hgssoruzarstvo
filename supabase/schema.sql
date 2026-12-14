@@ -2372,6 +2372,11 @@ create policy "zaduznice unos" on storage.objects for insert to authenticated
 drop policy if exists "zaduznice brisanje" on storage.objects;
 create policy "zaduznice brisanje" on storage.objects for delete to authenticated
   using (bucket_id = 'zaduznice' and public.je_oruzar());
+-- član briše svoju fotografiju koja nije dobila zapis (prijenos je uspio, a zapis nije; korak 69), da ne ostane zauvijek
+drop policy if exists "zaduznice brisanje bez zapisa" on storage.objects;
+create policy "zaduznice brisanje bez zapisa" on storage.objects for delete to authenticated
+  using (bucket_id = 'zaduznice' and (storage.foldername(objects.name))[1] = public.ja()::text
+         and not exists (select 1 from public.zaduznice_slike s where s.put = objects.name));
 
 create or replace function public.javi_povrat(p_ids bigint[], p_napomena text default '')
 returns int language plpgsql security definer set search_path = public as $$
@@ -3151,7 +3156,7 @@ begin
   delete from public.obavijesti_red where poslano is null and stvoreno < now() - interval '7 days';   -- nikad poslane
   -- dnevnik (korak 69): unosi stariji od 2 godine brišu se, a prijašnje vrijednosti starije od godinu dana prazne se
   delete from public.dnevnik where kad < now() - interval '2 years';
-  update public.dnevnik set staro = null where staro is not null and kad < now() - interval '1 year';
+  update public.dnevnik set staro = null where radnja = 'UPDATE' and staro is not null and kad < now() - interval '1 year';   -- kod brisanja je staro jedini trag
   perform public.pozovi_ciscenje();   -- fotografije zadužnica starije od roka (funkcija obavijesti)
   if to_regclass('cron.job_run_details') is not null then
     execute 'delete from cron.job_run_details where end_time < now() - interval ''7 days''';

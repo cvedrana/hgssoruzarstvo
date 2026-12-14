@@ -100,7 +100,7 @@ const DN_VRSTE = {oprema: "oprema", zaduzenja: "zaduženje", pregledi: "pregled"
   rokovi: "rok", clanovi: "član", zone: "zona", kategorije: "kategorija", mjesta: "mjesto", vrste: "vrsta spašavanja",
   roba_artikli: "artikl robe", roba_zaliha: "zaliha robe", roba_izdano: "izdana roba", roba_zahtjevi: "zahtjev za robu",
   nabava_plan: "nabava", postavke: "postavka", zaduznice_slike: "fotografija uz zadužnicu",
-  blagajna: "blagajna", blagajna_popisi: "popis gotovine", dezurstva: "dežurstvo"};
+  blagajna: "blagajna", blagajna_popisi: "popis gotovine", dezurstva: "dežurstvo", pinovi: "PIN za tablet"};
 const DN_RADNJE = {INSERT: "novo", UPDATE: "izmjena", DELETE: "brisanje"};
 const DN_KORAK = 100;
 /* Stanje prikaza ostaje i kad se kartica ponovno nacrta (npr. nakon povratka u aplikaciju). */
@@ -124,6 +124,7 @@ function dnStavka(x){
   const o = x.novo || x.staro || {};
   if(x.tablica === "zaduzenja") return [o.oprema_id, o.clan_ime, String(o.status || "").toLowerCase()].filter(Boolean).join(" · ");
   if(x.tablica === "clanovi") return o.ime;
+  if(x.tablica === "pinovi"){ const c = clanPo(x.redak); return c ? c.ime : "član"; }   // korak 69: bez PIN-a, samo čiji
   if(x.tablica === "pregledi" || x.tablica === "dogadaji") return o.oprema_id;
   if(/^roba_(zaliha|izdano|zahtjevi)$/.test(x.tablica)){ const a = artOd(o.artikl);
     return [a ? a.n : "artikl " + o.artikl, o.velicina ? velNaziv(o.velicina) : ""].filter(Boolean).join(", "); }

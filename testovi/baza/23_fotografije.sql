@@ -49,11 +49,23 @@ select t.greska(format('insert into storage.objects (bucket_id, name) values (%L
 reset role; select set_config('request.jwt.claims', '{}', true);
 
 insert into storage.objects (bucket_id, name) select 'zaduznice', marko || '/' || z_marko || '/uzeto-1-0.jpg' from nazivi;
+-- Anina fotografija ima zapis (prava fotografija uz zadužnicu)
+insert into public.zaduznice_slike (zaduznica, clan_id, vrsta, put)
+select z_ana::uuid, ana::uuid, 'UZETO', o.name from nazivi, storage.objects o where o.bucket_id = 'zaduznice' and o.name like ana || '/%'
+on conflict (put) do nothing;
 select t.kao('clan@test.hr');
 select t.ok(t.broj($q$ select 1 from storage.objects where bucket_id = 'zaduznice' $q$) = 1, 'član vidi samo svoju fotografiju');
 delete from storage.objects where bucket_id = 'zaduznice';
 reset role; select set_config('request.jwt.claims', '{}', true);
-select t.ok((select count(*) from storage.objects where bucket_id = 'zaduznice') = 2, 'član ne briše fotografije, ni svoje');
+select t.ok((select count(*) from storage.objects where bucket_id = 'zaduznice') = 2, 'član ne briše fotografije sa zapisom, ni svoje');
+-- korak 69: svoju fotografiju bez zapisa (prijenos uspio, zapis nije) član smije obrisati, tuđu ne
+delete from public.zaduznice_slike where put like (select ana from nazivi) || '/%';
+select t.kao('clan@test.hr');
+delete from storage.objects where bucket_id = 'zaduznice';
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.ok((select count(*) from storage.objects where bucket_id = 'zaduznice') = 1
+  and not exists (select 1 from storage.objects o, nazivi where o.name like ana || '/%'), 'član briše svoju fotografiju bez zapisa, a tuđu ne');
+insert into storage.objects (bucket_id, name) select 'zaduznice', ana || '/' || z_ana || '/uzeto-1-0.jpg' from nazivi;   -- Anina fotografija se vraća za provjere ispod
 
 select t.kao('oruzar@test.hr');
 select t.ok(t.broj($q$ select 1 from storage.objects where bucket_id = 'zaduznice' $q$) = 2, 'oružar vidi sve fotografije');
