@@ -97,6 +97,6 @@ jobs:
           REF="$(grep -o -E 'https://[a-z0-9]+\.supabase\.co' config.js | head -1 | sed -E 's#https://([a-z0-9]+)\.supabase\.co#\1#')"
           test -n "$REF" || { echo "U config.js nema adrese Supabase projekta."; exit 1; }
           # provjera JWT-a po funkciji je u supabase/config.toml
-          supabase functions deploy clanovi --project-ref "$REF"
-          supabase functions deploy obavijesti --project-ref "$REF"
+          supabase functions deploy clanovi --project-ref "$REF" --yes   # CI nema koga pitati za potvrdu
+          supabase functions deploy obavijesti --project-ref "$REF" --yes
           echo "Objavljene su funkcije clanovi i obavijesti ($(git rev-parse --short HEAD))."
