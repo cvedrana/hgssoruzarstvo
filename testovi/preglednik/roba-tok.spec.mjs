@@ -5,6 +5,10 @@ import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
 // Korak 73: roba od zahtjeva člana preko narudžbe i izdavanja do povrata na zalihu, kroz sučelje oba korisnika.
 const sql = (n) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', n], { encoding: 'utf8' }).trim();
 const zaliha = () => Number(sql(`select kolicina from public.roba_zaliha where artikl = 1 and velicina = 'M'`));
+// i kad test padne, Markovi zahtjevi i zaliha se vraćaju, da ne smetaju drugim testovima
+test.afterEach(() => sql(`delete from public.roba_zahtjevi where clan in (select id from public.clanovi where email in ('clan2@test.hr', 'bivsi@test.hr'));
+  delete from public.roba_izdano where clan = (select id from public.clanovi where email = 'clan2@test.hr');
+  update public.roba_zaliha set kolicina = 2 where artikl = 1 and velicina = 'M'`));
 const novi = (browser) => browser.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR', timezoneId: 'Europe/Zagreb' });
 
 test('zahtjev za robu: član traži, oružar naruči pa izda, član vidi, povrat ide na skladište', async ({ page, browser }) => {
@@ -84,4 +88,13 @@ test('član otkaže zahtjev, a oružar odbije drugi s obrazloženjem', async ({ 
   await page.reload();
   await otvori(page, 'Roba');
   await expect(page.locator('#view')).toContainText('Oružar: Majica je izdana prošli mjesec');
+});
+
+test('zahtjev člana koji više nije aktivan: obrazac kaže da ga treba odbiti, izdavanje je zaključano', async ({ page }) => {
+  sql(`insert into public.roba_zahtjevi (clan, artikl, velicina, razlog) select id, 1, 'M', '' from public.clanovi where email = 'bivsi@test.hr'`);
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Roba');
+  await page.locator('#view .zad').filter({ hasText: 'Bivši Član' }).getByRole('button', { name: 'Izdaj' }).click();
+  await expect(page.locator('#sheet')).toContainText('više nije aktivan, pa mu se roba ne izdaje');
+  await expect(page.locator('#r_izdaj')).toBeDisabled();
 });

@@ -26,10 +26,21 @@ async function uzmiSliku(inp, cilj){
 }
 // Spremljena fotografija izlazi iz popisa (korak 73): kad prijenos napola uspije, u popisu ostaju samo nespremljene,
 // pa ponovni pokušaj ne šalje iste fotografije dvaput. e.spremljeno kaže koliko ih je ipak spremljeno.
+// Izlazi baš ta fotografija (ne prva u popisu): član je za vrijeme slanja možda maknuo neku drugu.
 async function posaljiSlike(z, vrsta, slike){
   let spremljeno = 0;
-  try{ while(slike.length){ await posaljiSliku(z, vrsta, slike[0], spremljeno); slike.shift(); spremljeno++; } }
-  catch(e){ e.spremljeno = spremljeno; throw e; }
+  try{
+    while(slike.length){
+      const s = slike[0];
+      await posaljiSliku(z, vrsta, s, spremljeno);
+      const i = slike.indexOf(s); if(i >= 0) slike.splice(i, 1);
+      spremljeno++;
+    }
+  }catch(e){
+    e.spremljeno = spremljeno;
+    if(spremljeno && !e.mreza) e.message = "Dio fotografija je spremljen, a ostale nisu. Pošalji ih ponovno.";
+    throw e;
+  }
 }
 async function posaljiSliku(z, vrsta, slika, n){
   const put = JA.id + "/" + z + "/" + vrsta.toLowerCase() + "-" + Date.now() + "-" + n + ".jpg";

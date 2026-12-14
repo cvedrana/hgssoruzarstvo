@@ -134,6 +134,7 @@ function izdajRobuForm(clanId, artId, vel, zahId){
   const arts = ROBA.art.filter(a => a.aktivan || a.id === Number(artId));
   if(!arts.length){ toast("Prvo dodaj artikl robe.", "warn"); artiklForm(); return; }
   const a0 = artOd(artId) || arts[0], clanovi = CL.filter(c => c.aktivan && c.uloga !== "stanica");
+  const bezClana = zahId && !clanovi.some(c => c.id === clanId);   // član iz zahtjeva više nije aktivan
   list(`${glava("Roba", "Izdaj robu")}
     <div class="sheet-b"><div class="frm">
       <div class="f full"><label for="r_clan">Član</label><select id="r_clan" onchange="robaVelPrijedlog();robaGumb()" ${zahId ? "disabled" : ""}>
@@ -145,8 +146,9 @@ function izdajRobuForm(clanId, artId, vel, zahId){
       <div class="f"><label for="r_kol">Količina</label><input type="number" id="r_kol" value="1" min="1" max="20" inputmode="numeric" oninput="robaGumb()"></div>
       <div class="f full"><label for="r_nap">Napomena</label><input type="text" id="r_nap" placeholder="npr. zamjena za poderanu"></div>
     </div>
-    ${zahId ? `<p class="hint">Izdaje se po zahtjevu ovog člana. Artikl i veličinu smiješ zamijeniti, npr. ženskim krojem.</p>` : ""}
-    <div class="acts"><button class="btn" id="r_izdaj" onclick="spremiIzdavanje(${zahId ? Number(zahId) : "null"})">Izdaj</button>
+    ${bezClana ? `<div class="note d">Član koji je poslao zahtjev više nije aktivan, pa mu se roba ne izdaje. Zahtjev odbij.</div>`
+      : zahId ? `<p class="hint">Izdaje se po zahtjevu ovog člana. Artikl i veličinu smiješ zamijeniti, npr. ženskim krojem.</p>` : ""}
+    <div class="acts"><button class="btn" id="r_izdaj" onclick="spremiIzdavanje(${zahId ? Number(zahId) : "null"})" ${bezClana ? "disabled" : ""}>Izdaj</button>
       <button class="btn alt" onclick="closeSheet()">Odustani</button></div></div>`);
   robaVelPrijedlog(vel); robaGumb();
 }

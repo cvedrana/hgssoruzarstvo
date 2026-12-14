@@ -3,8 +3,8 @@
 ## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI, obavijesti, roba (koraci 61 do 73)
 
 - Roba i fotografije zadužnice (korak 73):
-  - Ispravak: izdavanje po zahtjevu zatvara zahtjev samo kad se izdaje tom članu. Prije je oružar u obrascu mogao promijeniti člana, pa bi se zatvorio tuđi zahtjev. Zamjenski artikl i veličina i dalje smiju.
-  - Ispravak: kad se od više fotografija zadužnice spremi samo dio, ponovni pokušaj šalje samo nespremljene (prije su nastajali duplikati), a poruka kaže da nije spremljen samo dio.
+  - Ispravak: izdavanje po zahtjevu zatvara zahtjev samo kad se izdaje tom članu. Prije je oružar u obrascu mogao promijeniti člana, pa bi se zatvorio tuđi zahtjev. Zamjenski artikl i veličina i dalje smiju. Za zahtjev člana koji više nije aktivan obrazac kaže da zahtjev treba odbiti.
+  - Ispravak: kad se od više fotografija zadužnice spremi samo dio, ponovni pokušaj šalje samo nespremljene (prije su nastajali duplikati), a poruka kaže da nije spremljen samo dio. Kad pukne veza baš pri upisu zapisa, fotografija ostaje za ponovno slanje, jer se ne zna je li upisana.
   - Testovi: roba od zahtjeva preko narudžbe i izdavanja do povrata na zalihu, odbijanje i otkazivanje (u bazi i u pregledniku); fotografije zadužnice: prijenos koji napola uspije, ponovni pokušaj i pregled kod oružara.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Obavijesti od kraja do kraja (korak 72):
