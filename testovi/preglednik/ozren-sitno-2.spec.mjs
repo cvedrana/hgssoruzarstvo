@@ -30,7 +30,6 @@ test('Pregledi: pretraga i kategorija suze popis', async ({ page }) => {
   const redovi = page.locator('#view table tbody tr');
   const sve = await redovi.count();
   await page.locator('#preg_q').fill('Edelrid');
-  await expect(page.locator('#preg_q')).toBeFocused();
   await expect(redovi).toHaveCount(2);
   await expect(page.locator('#view table tbody')).not.toContainText('Beal');
   await page.locator('#preg_q').fill('');
@@ -51,4 +50,32 @@ test('Oprema: poredak „Dostupno prvo“ stavlja dostupne komade na vrh', async
   expect(d).toContain(true);
   expect(d).toContain(false);
   expect(d.slice(d.indexOf(false)).every((x) => !x)).toBe(true);   // nakon prvog nedostupnog nema dostupnih
+});
+
+// Pregled PR-a #108: Natrag također pita; prvi je „Nastavi uređivati“, a Esc uz otvoreno pitanje znači nastavi;
+// pretraga na Pregledima ne crta polje iznova; prazna pretraga ima svoju poruku.
+test('Natrag i Esc uz otvoreno pitanje ne bacaju izmjene', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await page.evaluate(() => urediForm('ZB-UZE-001'));
+  const sheet = page.locator('#sheet');
+  await sheet.locator('#f_nap').fill('Napomena za Natrag');
+  await page.goBack();
+  await expect(sheet.locator('#odbaci_izmjene')).toBeVisible();
+  await expect(page.locator('#ov')).toHaveClass(/\bon\b/);
+  await expect(sheet.locator('#odbaci_izmjene button').first()).toBeFocused();
+  await expect(sheet.locator('#odbaci_izmjene button').first()).toHaveText('Nastavi uređivati');
+  await page.keyboard.press('Escape');
+  await expect(sheet.locator('#odbaci_izmjene')).toHaveCount(0);
+  await expect(sheet.locator('#f_nap')).toHaveValue('Napomena za Natrag');
+});
+
+test('Pregledi: pretraga ne crta polje iznova, a prazna pretraga to kaže', async ({ page }) => {
+  await prijavi(page, 'oruzar@test.hr');
+  await otvori(page, 'Pregledi');
+  await page.locator('#preg_q').evaluate((e) => { e.dataset.isto = '1'; });
+  await page.locator('#preg_q').pressSequentially('nepostojeci-komad-xyz');
+  await expect(page.locator('#preg_popis .empty')).toContainText('Ništa ne odgovara pretrazi.');
+  await expect(page.locator('#preg_q')).toHaveAttribute('data-isto', '1');   // isto polje, nije nacrtano iznova
+  await page.getByRole('button', { name: 'Poništi pretragu' }).click();
+  await expect(page.locator('#preg_q')).toHaveValue('');
 });

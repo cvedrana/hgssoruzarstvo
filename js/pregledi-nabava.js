@@ -21,7 +21,18 @@ function pregFilt(f){
 /* Pri odjavi ili isteku prijave: označeno i filtar ne prelaze na sljedećeg korisnika. */
 function ocistiOdabir(){ PREG_SEL.clear(); PREG_FILT = "red"; PREG_Q = ""; PREG_KAT = ""; }
 /* Pretraga zadržava fokus i mjesto pisanja; označeno se briše, kao i kod promjene filtra. */
-function pregTrazi(v){ PREG_Q = v; PREG_SEL.clear(); render(); const e = el("preg_q"); if(e){ e.focus(); try{ e.setSelectionRange(v.length, v.length); }catch(err){} } }
+/* Kao pretraga opreme (korak 36): polje se ne crta iznova (tipkovnica na mobitelu i predviđanje riječi rade normalno),
+   nego se nakon kratke stanke osvježi samo popis ispod njega. */
+let PREG_SAT = 0;
+function pregTrazi(v){
+  PREG_Q = v; clearTimeout(PREG_SAT);
+  PREG_SAT = setTimeout(() => {
+    PREG_SEL.clear();
+    const t = document.createElement("div"); t.innerHTML = vPregledi();
+    const n = t.querySelector("#preg_popis"), o = el("preg_popis");
+    if(n && o) o.replaceWith(n); else render();
+  }, 150);
+}
 function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); render(); vratiFokus(`input[data-id="${CSS.escape(id)}"]`); }
 function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i) && uOruzarstvu(x.i)) PREG_SEL.add(x.i.id); }); render(); vratiFokus("#preg_upisi"); }
 function pregOdznaci(){ PREG_SEL.clear(); render(); vratiFokus("#preg_oznaci"); }
@@ -93,6 +104,7 @@ function vPregledi(){
       <select id="preg_kat" aria-label="Kategorija" onchange="PREG_KAT=this.value;PREG_SEL.clear();render()"><option value="">Sve kategorije</option>
         ${[...new Set(sve.map(x => x.i.kat))].sort((a, b) => String(KAT[a] || a).localeCompare(String(KAT[b] || b), "hr")).map(k => `<option value="${esc(k)}" ${PREG_KAT === k ? "selected" : ""}>${esc(KAT[k] || k)}</option>`).join("")}</select>
     </div>
+    <div id="preg_popis">
     ${or && moze.length ? `<div class="bar pregsel">
       <button class="btn sm" id="preg_upisi" ${PREG_SEL.size ? "" : "disabled"} onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>
       <button class="btn alt sm" onclick="scanPrompt('pregled')">Skeniraj komade</button>
@@ -113,7 +125,10 @@ function vPregledi(){
       <td>${fmt(i.zadnjiPregled)}</td>
       <td>${sp ? fmt(sp) : "-"}</td>
       <td>${psaPill(s)}</td></tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty"><b>${esc(prazno[0])}</b>${esc(prazno[1])}</div>`}
+    }).join("")}</tbody></table>` : PREG_Q || PREG_KAT ? `<div class="empty"><b>Ništa ne odgovara pretrazi.</b>Promijeni upit ili kategoriju.
+      <div class="acts" style="justify-content:center"><button class="btn alt sm" onclick="PREG_Q='';PREG_KAT='';render()">Poništi pretragu</button></div></div>`
+      : `<div class="empty"><b>${esc(prazno[0])}</b>${esc(prazno[1])}</div>`}
+    </div>
   </div>
   ${vServis()}`;
 }
@@ -179,6 +194,7 @@ async function spremiSkupniPregled(){
     const upisano = {sp_dat: dat, sp_tko: val("sp_tko"), sp_nalaz: val("sp_nalaz"), sp_nap: val("sp_nap")};
     skupniPregledForm(ok, nazad);
     for(const [k, v] of Object.entries(upisano)) if(el(k)) el(k).value = v;   // upisano ostaje, i nalaz (npr. za rashod)
+    LIST_STANJE = "\u0000";   // i dalje su to izmjene: zatvaranje pita
     spNalaz(upisano.sp_nalaz);
     return;
   }

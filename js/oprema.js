@@ -231,6 +231,7 @@ function spremiPregledGrupe(gid){
     if(!(g && a.length)) return closeSheet();
     pregledGrupe(gid);
     for(const [k, v] of Object.entries({c_dat: dat, c_tko: tko, c_nap: nap})) if(el(k)) el(k).value = v;   // upisano ostaje
+    LIST_STANJE = "\u0000";   // i dalje su to izmjene: zatvaranje pita
     return;
   }
   return radnja(() => rpc("upisi_preglede", {p_oprema: PG.ids, p_datum: dat, p_pregledao: tko, p_nalaz: "ISPRAVNO", p_napomena: nap}),
