@@ -11,6 +11,8 @@
 - [ ] Testovi prolaze (`npm test` lokalno ili GitHub Actions u ovom PR-u)
 - [ ] Novo pravilo ili ispravak greške ima svoj test
 - [ ] Promjena baze: `supabase/schema.sql` smije se pokrenuti ponovno, a `verzija_sheme` i `SHEMA_TREBA` su povećani
+- [ ] Promjena baze: shema je pokrenuta na produkciji kad je CI prošao, prije spajanja
+- [ ] Promjena u `supabase/functions/`: nakon spajanja provjereno da je posao „funkcije“ u Objavi prošao
 - [ ] Promjena sučelja: provjereno na mobitelu, u tamnom i svijetlom načinu (snimka zaslona ispod)
 - [ ] Tekst u aplikaciji je prirodan hrvatski, a glagoli se slažu sa spolom osobe (uzeo, uzela)
 - [ ] `CHANGELOG.md` je dopunjen

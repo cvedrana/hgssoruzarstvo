@@ -26,7 +26,7 @@ verzija=$("$PSQL_BIN" "$BAZA" -XAtc "select vrijednost from public.postavke wher
 # pg_dump upozorava na kružne strane ključeve (oprema, blagajna): obnova zato učitava s isključenim okidačima
 "$PG_DUMP" "$BAZA" --data-only --no-owner --no-privileges -f "$RADNA/podaci.sql" \
   --table='public.*' --table='privatno.*' --table=auth.users --table=auth.identities \
-  --exclude-table=privatno.tajne --exclude-table=privatno.pinovi --exclude-table=privatno.tablet_sesije --exclude-table=privatno.radnje --exclude-table=privatno.nadzor \
+  --exclude-table=privatno.tajne --exclude-table=privatno.pinovi --exclude-table=privatno.tablet_sesije --exclude-table=privatno.radnje --exclude-table=privatno.nadzor --exclude-table=privatno.primjene \
   2>"$RADNA/upozorenja.txt" || { cat "$RADNA/upozorenja.txt" >&2; exit 1; }
 { echo "-- Kopija baze Oružarstva, $(date -u '+%F %H:%M') UTC. Vraćanje: supabase/obnova.sh u glavnom repozitoriju."
   echo "-- verzija_sheme: $verzija"

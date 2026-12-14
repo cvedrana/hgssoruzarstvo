@@ -75,6 +75,11 @@ jobs:
         env:
           CI: "1"
 
+      - name: Aplikacija s maina na novoj bazi (između primjene sheme i objave)
+        run: testovi/stara-aplikacija.sh
+        env:
+          CI: "1"
+
       - name: Izvještaj ako test padne
         if: failure()
         uses: actions/upload-artifact@v7
