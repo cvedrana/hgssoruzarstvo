@@ -37,9 +37,9 @@ select t.ok(to_regprocedure('public.zaduzi(text, uuid, date, text)') is null and
   'stare funkcije za jedan komad više ne postoje');
 select t.greska($$ select public.provjeri_posudivost('ZB-RAS-001') $$, 'permission denied',
   'unutarnje funkcije nisu dostupne preko API-ja');
-select t.ok(not exists (select 1 from pg_proc where oid in ('public.psa_razlog(public.oprema)'::regprocedure,
-  'public.zapreka(public.oprema, boolean)'::regprocedure, 'public.rok_uporabe(public.oprema)'::regprocedure) and prosecdef),
-  'pravila za opremu rade s pravima korisnika, pa ne otkrivaju ništa što on ne vidi');
+-- korak 64: pravila rade s pravima vlasnika (brzina), ali čitaju samo ono što svaki prijavljeni vidi, a tko nije član ne dobiva ništa
+select t.ok(not exists (select 1 from pg_proc where oid = 'public.rok_uporabe(public.oprema)'::regprocedure and prosecdef),
+  'rok uporabe računa se samo iz komada');
 select t.ok(t.broj($q$ select * from public.clanovi where uloga = 'oruzar' $q$) = 0, 'član ne vidi popis oružara');
 reset role;
 
@@ -81,3 +81,14 @@ select set_config('request.jwt.claims', '{}', true);
 select public.lozinka_promijenjena((select id from public.clanovi where email = 'oruzar@test.hr'));
 select t.ok((select not mora_promijeniti_lozinku from public.clanovi where email = 'oruzar@test.hr'), 'servisna funkcija briše oznaku nakon promjene lozinke');
 update public.clanovi set mora_promijeniti_lozinku = false where email = 'clan@test.hr';
+
+-- prijavljeni koji nije na popisu članova ne dobiva razloge iz pravila za opremu (korak 64)
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.admin_novi('stranac@test.hr', 'lozinka-za-testove');
+select t.kao('stranac@test.hr');
+select t.ok(public.zapreka((select o from public.oprema o where id = 'ZB-RAS-001')) is null
+  and public.psa_razlog((select o from public.oprema o where id = 'ZB-UZE-001')) is null, 'tko nije član ne dobiva razloge iz pravila');
+reset role; select set_config('request.jwt.claims', '{}', true);
+select t.kao('clan@test.hr');
+select t.ok(public.zapreka((select o from public.oprema o where id = 'ZB-KAC-001')) is not null, 'član dobiva razlog');
+reset role; select set_config('request.jwt.claims', '{}', true);
