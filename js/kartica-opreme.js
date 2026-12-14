@@ -372,6 +372,7 @@ function provjeraKompletaForm(id, nastavi){
         <button class="btn" onclick="spremiProvjeruKompleta(${js(id)})">Spremi provjeru</button>
         <button class="btn alt" onclick="openItem(${js(id)})">Odustani</button></div>
     </div>`);
+  if(nastavi && KPL.ok.size) LIST_STANJE = "\u0000";   // kvačice iz skeniranja su izmjene: zatvaranje pita
 }
 const kplBroj = n => `Označeno ${KPL.ok.size} od ${n}.`;
 const kplNap = () => { if(el("kpl_nap")) KPL.nap = val("kpl_nap"); };

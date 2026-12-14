@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Sitnice od Ozrena (korak 63, drugi dio):
+  - Obrazac s izmjenama ne zatvara se bez pitanja na ×, dodir izvan lista ili Esc: aplikacija pita treba li odbaciti izmjene. Bez izmjena zatvara se odmah.
+  - Pregledi imaju pretragu (naziv, oznaka, proizvođač) i izbor kategorije.
+  - Popis opreme ima poredak „Dostupno prvo“.
 - Sitnice od Ozrena (korak 63, prvi dio):
   - Zadužnica u pripremi ostaje na uređaju i kad se aplikacija zatvori. Odjava je briše, a drugi član na istom uređaju je ne nasljeđuje.
   - Isključen član pri prijavi dobiva poruku „Tvoj račun je isključen.“, a ne da mu adresa nije na popisu.
