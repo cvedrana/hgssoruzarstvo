@@ -97,6 +97,7 @@ function list(html){
     LIST_FOKUS = a && a !== document.body && !el("sheet").contains(a) ? a : null;
   }
   ugasiKameru(); el("sheet").innerHTML = html; el("ov").classList.add("on");
+  LIST_KLJUC = Date.now() + "-" + Math.random().toString(36).slice(2);   // novi list, nova radnja (korak 65)
   const b = el("sheet").querySelector(".sheet-b"); if(b) b.scrollTop = 0;
   popuniSlikeZad();
   datumiHr(el("sheet"));
@@ -135,6 +136,7 @@ function nastaviUredivati(){
   LIST_POLJE = null; if(f) try{ f.focus(); }catch(e){}
 }
 function closeSheet(){
+  LIST_KLJUC = "";   // radnja izvan obrasca nije nastavak zadnjeg obrasca (korak 65)
   const bio = el("ov").classList.contains("on");
   ugasiKameru(); el("ov").classList.remove("on");
   try{ CEKA_OBRAZAC = null; }catch(e){}   // tko odustane od „Tko si?“, obrazac ne čeka sljedećeg člana

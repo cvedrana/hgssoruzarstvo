@@ -113,8 +113,12 @@ const dokumentPolje = idp => `<div class="f full"><label for="${idp}">Dokument <
   <input type="file" id="${idp}" accept="application/pdf,image/*"><div class="hint">Zapisnik, servisni izvještaj ili certifikat: PDF ili fotografija.</div></div>`;
 const noviUuid = () => crypto.randomUUID ? crypto.randomUUID()
   : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+/* Prilog već prenesen za ovaj obrazac (korak 65): ponovno slanje istog obrasca koristi istu datoteku, ne prenosi novu. */
+const PRILOZI = new Map();
+const prilogKljuc = (kanta, f) => [LIST_KLJUC, kanta, f.name, f.size, f.lastModified].join("|");
 async function posaljiDokument(oprema, f){
   if(!f) return null;
+  if(PRILOZI.has(prilogKljuc("dokumenti", f))) return PRILOZI.get(prilogKljuc("dokumenti", f));
   const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
   if(pdf && f.size > 10485760) throw new Error("PDF je veći od 10 MB. Smanji ga ili ga fotografiraj.");
   const tijelo = pdf ? f : await smanjiSliku(f, 2000, 0.8), ime = noviUuid() + (pdf ? ".pdf" : ".jpg"), put = oprema + "/" + ime;
@@ -125,6 +129,7 @@ async function posaljiDokument(oprema, f){
       true, CEKANJE.slanje));
   }catch(e){ r = null; }   // pregled ili servis još nije upisan, pa „možda je spremljeno“ ne vrijedi
   if(!r || !r.ok) throw new Error("Dokument nije spremljen. Pregled ili servis nije upisan. Pokušaj ponovno.");
+  PRILOZI.set(prilogKljuc("dokumenti", f), put);
   return put;
 }
 /* Upis s dokumentom: prvo dokument, pa upis. Ako upis ne prođe (a nije pitanje veze, kad je možda ipak upisan),
@@ -133,6 +138,7 @@ async function sDokumentom(oprema, f, upis){
   const put = await posaljiDokument(oprema, f);
   try{ return await upis(put); }
   catch(e){
+    if(put && !e.mreza){ for(const [k, v] of PRILOZI) if(v === put) PRILOZI.delete(k); }
     if(put && !e.mreza) dohvatiNaVrijeme(BAZA + "/storage/v1/object/dokumenti/" + put.split("/").map(encodeURIComponent).join("/"), {method: "DELETE",
       headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
     throw e;
@@ -157,14 +163,20 @@ const racunPolje = idp => `<div class="f full"><label for="${idp}">Fotografija r
   <input type="file" id="${idp}" accept="image/*"></div>`;
 async function sRacunom(f, upis){
   if(!f) return upis(null);
-  const b = await smanjiSliku(f, 1600, 0.8), put = noviUuid() + ".jpg", url = BAZA + "/storage/v1/object/racuni/" + put;
-  let r;
-  try{ ({r} = await dohvatiNaVrijeme(url, {method: "POST", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: b}, true, CEKANJE.slanje)); }
-  catch(e){ r = null; }
-  if(!r || !r.ok) throw new Error("Fotografija računa nije spremljena. Upis u blagajnu nije napravljen. Pokušaj ponovno.");
+  const pk = prilogKljuc("racuni", f);
+  let put = PRILOZI.get(pk);
+  const url = () => BAZA + "/storage/v1/object/racuni/" + put;
+  if(!put){
+    const b = await smanjiSliku(f, 1600, 0.8); put = noviUuid() + ".jpg";
+    let r;
+    try{ ({r} = await dohvatiNaVrijeme(url(), {method: "POST", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token(), "Content-Type": "image/jpeg"}, body: b}, true, CEKANJE.slanje)); }
+    catch(e){ r = null; }
+    if(!r || !r.ok) throw new Error("Fotografija računa nije spremljena. Upis u blagajnu nije napravljen. Pokušaj ponovno.");
+    PRILOZI.set(pk, put);
+  }
   try{ return await upis(put); }
   catch(e){   // upis nije prošao: račun bez upisa se briše (bez veze je upis možda ipak prošao, pa ostaje)
-    if(!e.mreza) dohvatiNaVrijeme(url, {method: "DELETE", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {});
+    if(!e.mreza){ PRILOZI.delete(pk); dohvatiNaVrijeme(url(), {method: "DELETE", headers: {"apikey": KLJUC, "Authorization": "Bearer " + await token()}}, true).catch(() => {}); }
     throw e;
   }
 }

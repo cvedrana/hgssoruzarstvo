@@ -2,6 +2,11 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Radnja se ne knjiži dvaput (korak 65):
+  - Kad se odgovor izgubi (slab signal), a radnja je ipak stigla u bazu, ponovni pritisak na Spremi u istom obrascu više ne knjiži istu radnju drugi put. Vrijedi za upis u blagajnu, izdavanje i primitak robe, prijavu oštećenja i upis servisa.
+  - Kako: aplikacija uz radnju šalje ključ (od otvorenog obrasca i onoga što se šalje). Baza pamti ključ sedam dana i istu radnju istog člana ne knjiži ponovno. Novi obrazac je nova radnja, pa se dvije jednake uplate i dalje mogu upisati namjerno.
+  - Zahtjev za robu, odluke i povrati već sami odbijaju ponovljeni pokušaj, a potrošno nakon greške učita stvarno stanje.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Brže osvježavanje (korak 64):
   - Osvježavanje s 1000 komada i 5000 zaduženja gotovo dvostruko brže: oko 80 ms umjesto oko 150 ms. Pravila za opremu (`zapreka`, `psa_razlog`) više ne prolaze pravila pristupa za svaki unutarnji upit, a pravila pristupa svoje provjere (prijavljen, oružar, član) računaju jednom po upitu, ne za svaki redak.
   - Novi test brzine (`testovi/brzina.sh`, i u CI-ju): `stanje()` s tim podacima, s pravima oružara i člana, mora biti brže od 300 ms i manje od 2 MB.
