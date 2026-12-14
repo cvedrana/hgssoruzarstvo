@@ -49,3 +49,31 @@ test('dežurstva se ispisuju na listu izvještaja', async ({ page }) => {
     sql(`delete from public.dezurstva where naziv = 'Probno dežurstvo za ispis'`);
   }
 });
+
+// Pregled PR-a #107: dvije kartice istog člana imaju istu zadužnicu u pripremi; ispis dežurstava ne ostaje star.
+test('zadužnica u pripremi usklađuje se između dviju kartica', async ({ page, context }) => {
+  await prijavi(page, 'clan@test.hr');
+  const druga = await context.newPage();
+  await druga.goto('/');
+  await expect(druga.locator('#app')).toBeVisible();
+  await page.evaluate(() => kosDodaj(['ZB-RAS-002']));
+  await expect.poll(() => druga.evaluate(() => KOS)).toEqual(['ZB-RAS-002']);
+  await druga.evaluate(() => kosDodaj(['ZB-UZE-003']));
+  await expect.poll(() => page.evaluate(() => KOS.slice().sort())).toEqual(['ZB-RAS-002', 'ZB-UZE-003']);
+  await page.evaluate(() => odjavaSad());
+});
+
+test('promjena godine briše ispisani list dežurstava', async ({ page }) => {
+  sql(`insert into public.dezurstva (datum, naziv, trosak) values (public.danas(), 'Probno dežurstvo 2', 10)`);
+  try {
+    await prijavi(page, 'procelnik@test.hr');
+    await page.evaluate(() => { window.print = () => {}; });
+    await otvori(page, 'Dežurstva');
+    await page.locator('#view').getByRole('button', { name: 'Ispiši' }).click();
+    await expect(page.locator('#dz_izv .izvjestaj')).toBeVisible();
+    await page.locator('#dz_st').selectOption('placeno');
+    await expect(page.locator('#dz_izv .izvjestaj')).toHaveCount(0);
+  } finally {
+    sql(`delete from public.dezurstva where naziv = 'Probno dežurstvo 2'`);
+  }
+});

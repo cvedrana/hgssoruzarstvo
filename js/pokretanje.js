@@ -22,6 +22,11 @@ document.addEventListener("visibilitychange", () => {
 // prijava je zajednička svim karticama: kad je druga kartica osvježi, ova preuzme novu, a kad se u drugoj kartici
 // odjavi ili prijavi netko drugi, ova se učita ispočetka (ne ostaje na podacima prethodnog člana)
 window.addEventListener("storage", e => {
+  // zadužnica u pripremi iz druge kartice istog člana (korak 63): obje kartice imaju isti popis
+  if(e.key === KOS_K){
+    try{ const s = JSON.parse(e.newValue || "null"); if(JA && s && s.za === JA.id && Array.isArray(s.a)){ KOS = s.a; render(); } }catch(err){}
+    return;
+  }
   if(!SES || (e.key !== SES_K && e.key !== null)) return;
   const s = procitajSes();
   if(s && korisnikIz(s) === korisnikIzSesije()){ SES = novijaSes(SES, s); return; }

@@ -270,7 +270,9 @@ async function potvrdiKod(ev){
 async function prikaziBezPristupa(){
   // korak 63: isključen račun dobiva svoju poruku (baza to kaže samo za vlastiti račun)
   let iskljucen = false;
+  const prijava = PRIJAVA_BR;
   try{ iskljucen = !!(await rpc("moj_racun_iskljucen")); }catch(e){}
+  if(prijava !== PRIJAVA_BR) return;   // u međuvremenu odjava ili prijava drugog člana
   zaslon(`<div class="prijava-box">
     ${iskljucen ? `<div class="prijava-err">Tvoj račun je isključen.</div>
     <p>Ako misliš da je to pogreška, javi se oružaru ili adminu stanice.</p>` : `<div class="prijava-err">Ova adresa e-pošte nije na popisu članova.</div>

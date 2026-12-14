@@ -29,9 +29,9 @@ function vDezurstva(){
         <button class="btn alt sm" onclick="dzIzvoz()">Izvoz u tablicu</button>
         <button class="btn alt sm" onclick="dzIspis()" ${red.length ? "" : "disabled"}>Ispiši</button></div></div>
     <div class="frm">
-      <div class="f"><label for="dz_god">Godina</label><select id="dz_god" onchange="DZ.godina=this.value;render()">
+      <div class="f"><label for="dz_god">Godina</label><select id="dz_god" onchange="DZ.godina=this.value;DZ.html='';render()">
         ${dzGodine().map(x => `<option value="${x}" ${String(x) === g ? "selected" : ""}>${x}.</option>`).join("")}</select></div>
-      <div class="f"><label for="dz_st">Plaćanje</label><select id="dz_st" onchange="DZ.status=this.value;render()">
+      <div class="f"><label for="dz_st">Plaćanje</label><select id="dz_st" onchange="DZ.status=this.value;DZ.html='';render()">
         <option value="" ${!DZ.status ? "selected" : ""}>Sva</option>
         <option value="neplaceno" ${DZ.status === "neplaceno" ? "selected" : ""}>Čekaju plaćanje</option>
         <option value="placeno" ${DZ.status === "placeno" ? "selected" : ""}>Plaćena</option></select></div>
@@ -85,6 +85,7 @@ function dzForm(id){
     </div>`);
 }
 function dzSpremi(id){
+  DZ.html = "";   // ispisani list više ne odgovara popisu
   // isti upis iznosa kao u blagajni: "0.500" i "12,5,3" se odbijaju; prazno je 0 €
   const c = val("dz_tr") ? iznosUCentima(val("dz_tr"), true) : 0, tr = isNaN(c) ? NaN : c / 100, pl = !!(el("dz_pl") && el("dz_pl").checked);
   const p = {datum: val("dz_dat"), naziv: val("dz_naz"), sudionici: val("dz_sud"), napomena: val("dz_nap"), placeno: pl,
@@ -97,6 +98,7 @@ function dzSpremi(id){
     id ? "Dežurstvo je spremljeno." : "Dežurstvo je dodano.");
 }
 function dzPlaceno(id){
+  DZ.html = "";
   // greškom označeno plaćeno vraća se jednim dodirom (datum plaćanja briše baza)
   const vrati = () => radnja(() => izmijeni("dezurstva", "id", id, {placeno: false}), "Plaćanje je poništeno.", true);
   return radnja(() => izmijeni("dezurstva", "id", id, {placeno: true}), "Označeno kao plaćeno.", false, vrati);
