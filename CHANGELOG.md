@@ -1,7 +1,12 @@
 # Promjene
 
-## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI (koraci 61 do 71)
+## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI, obavijesti (koraci 61 do 72)
 
+- Obavijesti od kraja do kraja (korak 72):
+  - Ispravak: obavijest koju je funkcija preuzela, a pala je usred slanja, više se ne gubi. Ponovno slanje svakih 5 minuta vraća je u red nakon 10 minuta (najviše 5 pokušaja).
+  - Slanje je izdvojeno u `supabase/functions/obavijesti/slanje.js` i testirano protiv lažnog push servisa: isporuka, istekla pretplata (410), privremena greška (429, 5xx, nema veze) i trajna greška.
+  - Test u pregledniku: uključivanje, probna obavijest i isključivanje na uređaju, te poruka kad su obavijesti zabranjene.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Funkciju `obavijesti` objavljuje CI.
 - Čišćenje koda (korak 71, drugi dio): maknut je mrtav kod (`trebaRijesiti`, `vaniPoClanu` i staro učitavanje dio po dio, koje je trebalo samo bazi bez `stanje()`; takva baza sad dobiva poruku da treba ažuriranje). Statički test pazi da nijedna funkcija ne ostane neiskorištena. Dva testa tableta koriste lažni sat umjesto čekanja.
 - CI i objava (korak 71, prvi dio): sve akcije u GitHub Actions prikvačene su na točan commit (Dependabot ih ažurira), objava ima dopuštenja po poslu (samo posao objava piše na Pages), ručna objava radi samo za commit kojemu su testovi prošli, a PostgREST se u CI-ju uzima iz predmemorije. Pokretanje CI-ja za pull request iz tuđeg repozitorija traži odobrenje vlasnice. Statički test pazi na prikvačene akcije i dopuštenja.
 - Dokumentacija (korak 70): README, POSTAVLJANJE, CONTRIBUTING i SECURITY opisuju blagajnu, dežurstva, tablet u stanici, šifriranu kopiju, nadzor i objavu funkcija. CHANGELOG je podijeljen po danima.

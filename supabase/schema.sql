@@ -2523,6 +2523,9 @@ end $$;
 create or replace function public.obavijesti_ponovi() returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  -- korak 72: obavijest preuzeta za slanje, a nikad završena (funkcija je pala usred slanja), vraća se u red
+  update public.obavijesti_red set poslano = null, ponovi_nakon = now(), greska = 'Slanje je prekinuto, šalje se ponovno.'
+   where poslano is not null and uredaja is null and poslano < now() - interval '10 minutes' and pokusaja < 5;
   if exists (select 1 from public.obavijesti_red where poslano is null and ponovi_nakon <= now()) then
     perform public.pozovi_slanje();
   end if;
@@ -2552,6 +2555,7 @@ begin
   update public.obavijesti_red set greska = left(coalesce(p_greska, ''), 500) where id = p_id;
   if o.pokusaja >= 5 or (o.oznaka <> '' and exists (select 1 from public.obavijesti_red
       where clan_id = o.clan_id and oznaka = o.oznaka and poslano is null and id <> o.id)) then
+    update public.obavijesti_red set uredaja = 0 where id = p_id;   -- završeno (ne šalje se više), nije zapelo
     return false;
   end if;
   update public.obavijesti_red set poslano = null, ponovi_nakon = now() + make_interval(mins => power(2, o.pokusaja)::int)
@@ -3114,7 +3118,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261258'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261259'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- ---------- nadzor (korak 66) ----------

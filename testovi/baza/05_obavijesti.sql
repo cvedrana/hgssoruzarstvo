@@ -52,6 +52,23 @@ update public.obavijesti_red set pokusaja = 5, poslano = now() where oznaka = 'p
 select t.servis();
 select t.ok(not public.vrati_u_red((select id from public.obavijesti_red where oznaka = 'proba-ponovno'), 'opet 503'), 'nakon petog pokušaja nema novog');
 reset role;
+select t.ok((select uredaja = 0 from public.obavijesti_red where oznaka = 'proba-ponovno'), 'odustala obavijest je završena, ne izgleda kao zapela');
+-- korak 72: funkcija je pala usred slanja (obavijest preuzeta, a nikad završena): ponovno slanje je vraća u red
+update public.obavijesti_red set pokusaja = 1, uredaja = null, poslano = now() - interval '11 minutes', ponovi_nakon = now() where oznaka = 'proba-ponovno';
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Upravo preuzeta', '', 'proba-tek');
+update public.obavijesti_red set poslano = now() - interval '2 minutes', pokusaja = 1 where oznaka = 'proba-tek';
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Isporučena', '', 'proba-gotova');
+update public.obavijesti_red set poslano = now() - interval '1 hour', pokusaja = 1, uredaja = 1 where oznaka = 'proba-gotova';
+delete from net.pozivi;
+select public.obavijesti_ponovi();
+select t.ok((select poslano is null and greska like 'Slanje je prekinuto%' from public.obavijesti_red where oznaka = 'proba-ponovno'),
+  'obavijest zapela više od 10 minuta vraća se u red');
+select t.ok((select count(*) from net.pozivi) = 1, 'i odmah se šalje ponovno');
+select t.ok((select poslano is not null from public.obavijesti_red where oznaka = 'proba-tek'), 'obavijest koja se upravo šalje ostaje');
+select t.ok((select poslano is not null from public.obavijesti_red where oznaka = 'proba-gotova'), 'isporučena obavijest se ne šalje ponovno');
+update public.obavijesti_red set poslano = now() - interval '11 minutes', pokusaja = 5, uredaja = null where oznaka = 'proba-ponovno';
+select public.obavijesti_ponovi();
+select t.ok((select poslano is not null from public.obavijesti_red where oznaka = 'proba-ponovno'), 'nakon pet pokušaja zapela obavijest se ne vraća');
 select t.ok((select count(*) from cron.job where jobname = 'obavijesti-ponovi') = 1, 'ponovno slanje je u rasporedu');
 select t.kao('oruzar@test.hr');
 select t.greska($$ select public.vrati_u_red(1, 'x') $$, 'permission denied', 'član ne dira red obavijesti');
