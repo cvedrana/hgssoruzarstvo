@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pages: read     # configure-pages čita postavke Pagesa
       actions: read   # ručna objava provjerava da su testovi za ovaj commit prošli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
