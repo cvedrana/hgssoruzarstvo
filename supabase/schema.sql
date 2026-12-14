@@ -10,6 +10,10 @@
 -- Tko nije upisan u tablicu clanovi, ne vidi ništa, čak i ako se prijavi.
 -- =====================================================================
 
+-- Primjena ne čeka zaključavanje dulje od 10 sekundi (korak 67): ako aplikacija upravo drži tablicu, primjena pada
+-- i ponavlja se, umjesto da sve radnje u aplikaciji stoje dok čeka. Svaka primjena se zapisuje (privatno.primjene, na kraju).
+set lock_timeout = '10s';
+
 -- ---------- tablice ----------
 create table if not exists public.clanovi (
   id         uuid primary key default gen_random_uuid(),
@@ -3105,8 +3109,12 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261256'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261257'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
+-- zapis primjene: kada, koja verzija i tko (korak 67)
+create table if not exists privatno.primjene (id bigint generated always as identity primary key, verzija int not null,
+  kad timestamptz not null default now(), tko text not null default current_user);
+insert into privatno.primjene (verzija) select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme';
 
 -- ---------- nadzor (korak 66) ----------
 -- Noćna kopija nakon uspjeha upiše vrijeme (uloga „kopija“ smije samo to). Baza svako jutro provjeri je li kopija

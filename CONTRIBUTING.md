@@ -42,6 +42,13 @@ Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi 
 - **Kad aplikacija počne trebati nešto novo iz baze**, povećaj `verzija_sheme` na kraju `schema.sql` i istu vrijednost upiši u `SHEMA_TREBA` u `js/jezgra.js`. Oružar tada vidi upozorenje dok se shema ne pokrene na Supabaseu.
 - Promjena baze ide na Supabase ručno (SQL Editor), **prije** nego što se spoji PR koji je treba.
 
+### Primjena sheme i objava funkcija
+
+- **Redoslijed:** shema se na produkciji pokreće kad CI prođe, a prije spajanja PR-a. Aplikacija s maina zato kratko radi na novoj bazi, što provjerava `testovi/stara-aplikacija.sh` (i CI). Obrnuto (nova aplikacija na staroj bazi) javlja upozorenje „baza treba ažuriranje“, jer `SHEMA_TREBA` je veći od `verzija_sheme`.
+- Shema ne čeka zaključavanje dulje od 10 sekundi (`set lock_timeout` na vrhu). Ako primjena padne zbog toga, pokreni je ponovno. Svaka primjena je zapisana u `privatno.primjene`.
+- `testovi/baza.sh` nadograđuje i s maina i s najstarije sheme s oznakom verzije (f40d1f8) te uspoređuje strukturu s novom instalacijom (`testovi/baza/struktura.sql`).
+- **Edge Functions** (`supabase/functions/clanovi`, `supabase/functions/obavijesti`) ne objavljuju se same. Kad PR mijenja datoteku u toj mapi, nakon spajanja je objavi: `supabase functions deploy clanovi` (ili `obavijesti`) u mapi repozitorija, prijavljen u Supabase CLI. U PR-u to označi u popisu za provjeru.
+
 ## Sigurnost u kodu
 
 - Sve što dolazi od korisnika ili iz baze ide u HTML kroz `esc()`. Bez iznimke.

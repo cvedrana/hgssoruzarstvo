@@ -22,7 +22,7 @@ PALO_PRIJE=0   # pale provjere prije numeriranih testova (obnova iz kopije); ne 
 # tablica nastala; dnevnik bez vremena, jer svako pokretanje sheme upisuje svoje retke) i brojača.
 TABLICE_KOPIJE="select format('%I.%I', n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where c.relkind = 'r' and ((n.nspname in ('public', 'privatno')
-    and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije'), ('privatno', 'radnje'), ('privatno', 'nadzor')))
+    and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije'), ('privatno', 'radnje'), ('privatno', 'nadzor'), ('privatno', 'primjene')))
   or (n.nspname, c.relname) in (('auth', 'users'), ('auth', 'identities'))) order by 1"
 otisak_obnove() {
   local t r
@@ -66,8 +66,10 @@ nove=$(comm -13 <(echo "$prije") <(echo "$poslije") | cut -d' ' -f2- | paste -sd
 if [ -n "$nove" ]; then echo "✗ funkcije koje se pri ponovnom pokretanju sheme brišu i stvaraju iznova: $nove"; exit 1; fi
 echo "✓ shema se pokreće i ponovno"
 
-# Nadogradnja: nova shema mora proći preko one s main (s podacima), kao u pravom Supabaseu.
-STARA="${TEST_STARA_SHEMA:-origin/main}"
+# Nadogradnja: nova shema mora proći preko one s main (s podacima), kao u pravom Supabaseu, i preko najstarije sheme s
+# oznakom verzije (f40d1f8, 8. 12. 2026.; korak 67). Nakon nadogradnje struktura mora biti ista kao u novoj instalaciji.
+STRUKTURA_NOVA=$("${PSQL[@]}" -d "$BAZA" -tA -f testovi/baza/struktura.sql)
+for STARA in "${TEST_STARA_SHEMA:-origin/main}" ${TEST_NAJSTARIJA_SHEMA-f40d1f8}; do
 if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
   N="${BAZA}_nadogradnja"
   "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "create database $N" >/dev/null 2>&1
@@ -101,6 +103,10 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
       echo "✗ nadogradnja s $STARA mijenja podatke u: $(diff <(echo "$prije") <(echo "$poslije") | grep '^>' | cut -c3- | cut -d= -f1 | paste -sd, -)"; exit 1
     fi
     echo "✓ nadogradnja s $STARA (podaci ostaju u $(wc -l <"$STUPCI_DAT" | tr -d ' ') tablica, $("${PSQL[@]}" -d "$N" -tAc 'select count(*) from public.oprema') komada opreme)"
+    razlika=$(diff <(echo "$STRUKTURA_NOVA") <("${PSQL[@]}" -d "$N" -tA -f testovi/baza/struktura.sql) || true)
+    if [ -n "$razlika" ]; then
+      echo "✗ nadogradnja s $STARA daje drukčiju strukturu nego nova instalacija:"; head -12 <<<"$razlika" | sed 's/^/    /'; PALO_PRIJE=$((PALO_PRIJE + 1))
+    else echo "✓ nadogradnja s $STARA daje istu strukturu kao nova instalacija"; fi
   else
     echo "✗ nadogradnja s $STARA:"; grep -E 'ERROR' <<<"$izlaz" | head -5; exit 1
   fi
@@ -108,6 +114,7 @@ if git rev-parse -q --verify "$STARA:supabase/schema.sql" >/dev/null 2>&1; then
   if [ -s "$RADNA_T/stara.sql.gz" ]; then obnova "$RADNA_T/stara.sql.gz" "$N" "kopija sa sheme $STARA" || PALO_PRIJE=$((PALO_PRIJE + 1)); fi
   "${PSQL[@]}" -d postgres -c "drop database if exists $N" -c "drop database if exists ${BAZA}_obnova" >/dev/null 2>&1
 fi
+done
 "${PSQL[@]}" -d "$BAZA" -f testovi/baza/pomoc.sql -f testovi/baza/podaci.sql >/dev/null
 # testovi u pregledniku trebaju samo pripremljenu bazu
 if [ "${TEST_SAMO_PRIPREMA:-}" = 1 ]; then exit 0; fi

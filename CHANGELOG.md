@@ -2,6 +2,12 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Sigurnija primjena sheme (korak 67):
+  - Shema ne čeka zaključavanje dulje od 10 sekundi, pa primjena ne može zaustaviti aplikaciju. Svaka primjena se zapisuje (`privatno.primjene`).
+  - Testovi baze nadograđuju i s najstarije sheme s oznakom verzije, ne samo s maina, i provjeravaju da je struktura nakon nadogradnje ista kao u novoj instalaciji.
+  - Novi test: aplikacija s maina na novoj bazi (`testovi/stara-aplikacija.sh`, i u CI-ju), jer produkcija tako radi između primjene sheme i objave.
+  - CONTRIBUTING i predložak PR-a: redoslijed primjene sheme i objava Edge Functions.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Nadzor i budnost (korak 66):
   - Noćna kopija nakon uspjeha upisuje vrijeme u bazu (uloga „kopija“ smije samo to). Baza svako jutro u 6:30 UTC provjeri je li kopija novija od 36 sati i, ako nije, javi adminu obavijest na mobitel. To ne ovisi o GitHubovom rasporedu.
   - Dnevna provjera na GitHubu („Nadzor“): stranica se otvara, baza odgovara, objavljena aplikacija i baza su na istoj verziji, funkcije odgovaraju, a kopija je svježa. Kad padne, GitHub javi e-poštom. Isti zahtjev drži besplatni Supabase projekt budnim.
