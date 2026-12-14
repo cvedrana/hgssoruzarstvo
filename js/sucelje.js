@@ -99,10 +99,29 @@ function list(html){
   popuniSlikeZad();
   datumiHr(el("sheet"));
   povSkladi();
+  LIST_STANJE = stanjeObrasca();   // korak 63: s čime je obrazac otvoren, da se pri zatvaranju vidi je li išta mijenjano
   const h = el("sheet").querySelector(".sheet-h h3");
   if(h && !h.id) h.id = "sheet-naslov";
   if(h) el("sheet").setAttribute("aria-labelledby", h.id); else el("sheet").removeAttribute("aria-labelledby");
   if(h){ h.tabIndex = -1; try{ h.focus({preventScroll: true}); }catch(e){} }
+}
+/* Pitanje prije zatvaranja obrasca s izmjenama (korak 63): ×, dodir izvan lista i Esc ne bacaju upisano bez pitanja.
+   Gumbi Odustani i Spremi zatvaraju bez pitanja (to je odluka korisnika). */
+let LIST_STANJE = null;
+const stanjeObrasca = () => [...el("sheet").querySelectorAll("input, select, textarea")].filter(x => x.type !== "hidden")
+  .map(x => x.type === "checkbox" || x.type === "radio" ? x.checked : x.type === "file" ? x.files.length : x.value).join("\u0001");
+function zatvoriList(){
+  if(el("ov").classList.contains("on") && LIST_STANJE !== null && stanjeObrasca() !== LIST_STANJE && !el("odbaci_izmjene")){
+    const b = el("sheet").querySelector(".sheet-b");
+    if(b){
+      b.insertAdjacentHTML("afterbegin", `<div class="note w" id="odbaci_izmjene" role="alert"><b>Izmjene nisu spremljene.</b> Želiš li ih odbaciti?
+        <div class="acts" style="margin-top:8px"><button type="button" class="btn sm dgr" onclick="closeSheet()">Odbaci izmjene</button>
+        <button type="button" class="btn sm alt" onclick="el('odbaci_izmjene').remove()">Nastavi uređivati</button></div></div>`);
+      b.scrollTop = 0; el("odbaci_izmjene").querySelector("button").focus();
+      return;
+    }
+  }
+  closeSheet();
 }
 function closeSheet(){
   const bio = el("ov").classList.contains("on");
@@ -127,7 +146,7 @@ function datumiHr(korijen){
   });
 }
 const glava = (kod, naslov) => `<div class="sheet-h"><div>${kod ? `<div class="code">${esc(kod)}</div>` : ""}<h3 id="sheet-naslov">${esc(naslov)}</h3></div>
-  <button class="x" onclick="closeSheet()" aria-label="Zatvori">&times;</button></div>`;
+  <button class="x" onclick="zatvoriList()" aria-label="Zatvori">&times;</button></div>`;
 /* bezMreze: radnja radi i bez veze (npr. odjava), pa gumb ne kaže da čeka vezu */
 function potvrdi(naslov, tekst, oznakaDa, naDa, opasno, bezMreze){
   list(`${glava("", naslov)}

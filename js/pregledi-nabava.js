@@ -3,12 +3,14 @@
 
 /* ---------- pregledi sigurnosne opreme ---------- */
 /* Filtar popisa: "red" (hitno i uskoro), "hitno", "uskoro" ili "sve". Pločice na vrhu su filtri. */
-let PREG_FILT = "red";
+let PREG_FILT = "red", PREG_Q = "", PREG_KAT = "";   // pretraga i kategorija na Pregledima (korak 63)
 const PREG_SEL = new Set();   // komadi označeni za skupni pregled
 const PREG_UVJET = {sve: () => true, hitno: x => x.s.k === "bad", uskoro: x => x.s.k === "warn", red: x => x.s.k !== "ok"};
 function pregPopis(){
   const sve = S.items.filter(i => i.psa && i.status !== "RASHODOVANO").map(i => ({i, s: psaStanje(i)})).sort((a, b) => a.s.n - b.s.n);
-  return {sve, list: sve.filter(PREG_UVJET[PREG_FILT] || PREG_UVJET.red)};
+  const rijeci = rijeciUpita(PREG_Q.trim().toLowerCase());   // isto podudaranje kao na popisu opreme
+  const trazi = x => (!PREG_KAT || x.i.kat === PREG_KAT) && (!rijeci.length || odgovaraUpitu(x.i, rijeci));
+  return {sve, list: sve.filter(PREG_UVJET[PREG_FILT] || PREG_UVJET.red).filter(trazi)};
 }
 /* Promjena filtra briše označeno, da se ne upiše pregled komadima koji se ne vide. Fokus ostaje na istom gumbu ili kvačici. */
 const vratiFokus = sel => { const e = document.querySelector(sel); if(e) e.focus(); };
@@ -17,7 +19,9 @@ function pregFilt(f){
   vratiFokus(document.querySelector(`.kpis [data-filt="${f}"]`) ? `.kpis [data-filt="${f}"]` : "#preg_filtar");
 }
 /* Pri odjavi ili isteku prijave: označeno i filtar ne prelaze na sljedećeg korisnika. */
-function ocistiOdabir(){ PREG_SEL.clear(); PREG_FILT = "red"; }
+function ocistiOdabir(){ PREG_SEL.clear(); PREG_FILT = "red"; PREG_Q = ""; PREG_KAT = ""; }
+/* Pretraga zadržava fokus i mjesto pisanja; označeno se briše, kao i kod promjene filtra. */
+function pregTrazi(v){ PREG_Q = v; PREG_SEL.clear(); render(); const e = el("preg_q"); if(e){ e.focus(); try{ e.setSelectionRange(v.length, v.length); }catch(err){} } }
 function pregSel(id, da){ if(da) PREG_SEL.add(id); else PREG_SEL.delete(id); render(); vratiFokus(`input[data-id="${CSS.escape(id)}"]`); }
 function pregOznaci(){ pregPopis().list.forEach(x => { if(zaSkupniPregled(x.i) && uOruzarstvu(x.i)) PREG_SEL.add(x.i.id); }); render(); vratiFokus("#preg_upisi"); }
 function pregOdznaci(){ PREG_SEL.clear(); render(); vratiFokus("#preg_oznaci"); }
@@ -84,6 +88,11 @@ function vPregledi(){
     <div class="ch"><div><h2>${{sve: "Sva sigurnosna oprema", hitno: "Hitno na pregled", uskoro: "Uskoro na pregled"}[PREG_FILT] || "Na redu za pregled"}</h2>
       <p class="sub">Poredano po hitnosti. Dodir na redak otvara karticu.${or ? " Za skupni pregled označi komade kvačicom." : ""}</p></div>
       ${PREG_FILT !== "red" ? `<button class="btn alt sm" id="preg_filtar" onclick="pregFilt('red')">Poništi filtar</button>` : `<button class="btn alt sm" id="preg_filtar" onclick="pregFilt('sve')">Prikaži sve (${sve.length})</button>`}</div>
+    <div class="bar">
+      <input class="search" type="search" id="preg_q" placeholder="Traži po nazivu, oznaci ili proizvođaču" value="${esc(PREG_Q)}" oninput="pregTrazi(this.value)" aria-label="Traži na Pregledima">
+      <select id="preg_kat" aria-label="Kategorija" onchange="PREG_KAT=this.value;PREG_SEL.clear();render()"><option value="">Sve kategorije</option>
+        ${[...new Set(sve.map(x => x.i.kat))].sort((a, b) => String(KAT[a] || a).localeCompare(String(KAT[b] || b), "hr")).map(k => `<option value="${esc(k)}" ${PREG_KAT === k ? "selected" : ""}>${esc(KAT[k] || k)}</option>`).join("")}</select>
+    </div>
     ${or && moze.length ? `<div class="bar pregsel">
       <button class="btn sm" id="preg_upisi" ${PREG_SEL.size ? "" : "disabled"} onclick="skupniPregledForm()">Upiši pregled za označene (${PREG_SEL.size})</button>
       <button class="btn alt sm" onclick="scanPrompt('pregled')">Skeniraj komade</button>

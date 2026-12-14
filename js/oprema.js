@@ -3,7 +3,7 @@
 
 /* ---------- oprema: popis ---------- */
 /* Oprema se gleda po vrsti spašavanja (pločice), kao popis ili na karti. */
-let OPR_POGLED = "vrste";
+let OPR_POGLED = "vrste", OPR_POREDAK = "naziv";   // poredak popisa: po nazivu ili dostupno prvo (korak 63)
 const poVrsti = () => VRSTE.length > 0;
 const segOprema = () => `<div class="seg" role="group" aria-label="Prikaz opreme">
   ${poVrsti() ? `<button class="${TAB === "oprema" && OPR_POGLED === "vrste" ? "on" : ""}" onclick="pogledVrste()">Po vrsti</button>` : ""}
@@ -102,7 +102,7 @@ function redGrupe(g, opc){
   const gdje = opc && opc.bezMjesta ? (i.mjesto || "") : gdjeTekst(i, 1);
   const pod = [g.n === 1 ? i.id : "", dj ? "komplet, " + komada(dj) : "", pm, gdje, g.n === 1 ? kodKoga(i) : ""].filter(Boolean).join(" · ");
   const bezPlusa = opc && opc.bezPlusa;
-  return `<div class="red gr" role="button" tabindex="0" onclick="otvoriGrupu(${js(gid)})" onkeydown="if(event.key==='Enter')otvoriGrupu(${js(gid)})">
+  return `<div class="red gr" data-dost="${g.dost || 0}" role="button" tabindex="0" onclick="otvoriGrupu(${js(gid)})" onkeydown="if(event.key==='Enter')otvoriGrupu(${js(gid)})">
     <span class="kat">${esc(i.kat)}</span>
     ${slikaProizvoda(i) ? `<img class="red-sl" data-kanta="proizvodi" data-put="${esc(slikaProizvoda(i))}" alt="">` : ""}
     <span class="red-m"><span class="red-t">${esc(i.naziv)}${g.n > 1 ? `<span class="x">× ${g.n}</span>` : ""}</span>
@@ -131,7 +131,7 @@ function vOpremaPopis(){
   const or = jeOruzar();
   const sve = filtrirana(true), list = filt.kat ? sve.filter(i => i.kat === filt.kat) : sve;
   const poKat = {}; sve.forEach(i => { poKat[i.kat] = (poKat[i.kat] || 0) + 1; });
-  const gr = grupiraj(list).sort(poNazivu);
+  const gr = grupiraj(list).sort(OPR_POREDAK === "dostupno" ? (a, b) => (b.dost > 0) - (a.dost > 0) || b.dost - a.dost || poNazivu(a, b) : poNazivu);
   const imaFiltar = filt.q || filt.zona || filt.kat || filt.status || filt.dost || filt.vrsta;
   return `${filt.vrsta ? `<div class="vrsta-f"><span>Vrsta spašavanja</span><button class="chip on" onclick="filt.vrsta='';${poVrsti() ? "OPR_POGLED='vrste';" : ""}render()" aria-label="Makni filtar vrste">${esc(vrstaNaziv(filt.vrsta) || filt.vrsta)} <b aria-hidden="true">&times;</b></button></div>` : ""}
     <div class="chips"><button class="chip ${filt.kat ? "" : "on"}" onclick="filt.kat='';render()">Sve<b>${sve.length}</b></button>
@@ -139,6 +139,8 @@ function vOpremaPopis(){
     <div class="bar">
       <label class="sw"><input type="checkbox" ${filt.dost ? "checked" : ""} onchange="filt.dost=this.checked;render()">Samo dostupno</label>
       <select onchange="filt.zona=this.value;render()" aria-label="Zona">${zoneOpcije(filt.zona, "Sve zone")}</select>
+      <select id="opr_poredak" onchange="OPR_POREDAK=this.value;render()" aria-label="Poredak"><option value="naziv" ${OPR_POREDAK === "naziv" ? "selected" : ""}>Po nazivu</option>
+        <option value="dostupno" ${OPR_POREDAK === "dostupno" ? "selected" : ""}>Dostupno prvo</option></select>
       ${or ? `<select onchange="filt.status=this.value;render()" aria-label="Status"><option value="">Bez rashodovanog</option>
         ${STATUSI.map(s => `<option value="${s}" ${filt.status === s ? "selected" : ""}>${STATUS_NAZIV[s]}</option>`).join("")}</select>` : ""}
       ${imaFiltar ? `<button class="btn alt sm" onclick="filt={q:'',zona:'',kat:'',status:'',dost:false,vrsta:''};render()">Poništi filtre</button>` : ""}

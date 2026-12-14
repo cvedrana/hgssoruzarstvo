@@ -35,6 +35,7 @@ test('greška stoji uz polje: polje je označeno i u fokusu, a poruka nestaje ka
 
   // obrazac člana: prazno ime i neispravna adresa svaka ima svoju poruku
   await page.locator('#sheet button.x').first().click();
+  await page.locator('#sheet').getByRole('button', { name: 'Odbaci izmjene' }).click();   // korak 63: upisano se ne baca bez pitanja
   await otvori(page, 'Članovi');
   await page.getByRole('button', { name: 'Dodaj člana' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Spremi' }).click();

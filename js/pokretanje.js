@@ -3,7 +3,7 @@
 
 /* ---------- pokretanje ---------- */
 document.addEventListener("keydown", e => {
-  if(e.key === "Escape") closeSheet();
+  if(e.key === "Escape") zatvoriList();
   // Tab kruži unutar otvorenog lista, ne odlazi na stranicu iza njega
   if(e.key === "Tab" && el("ov").classList.contains("on")){
     const f = [...el("sheet").querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
