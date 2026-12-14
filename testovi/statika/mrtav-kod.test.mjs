@@ -21,7 +21,7 @@ test('svako globalno ime u js/ negdje se koristi', () => {
       }
     }
     for (const ime of imena) {
-      const n = (sve.match(new RegExp('(?<![\\w$.])' + ime.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
+      const n = (sve.match(new RegExp('(?<![\\w$.])' + ime.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w$])', 'g')) || []).length;
       if (n <= 1) mrtvo.push(f + ': ' + ime);
     }
   }
