@@ -267,10 +267,16 @@ async function potvrdiKod(ev){
     await start();
   }catch(e){ prikaziKod(PRIJAVA_EMAIL, e.message); }
 }
-function prikaziBezPristupa(){
+async function prikaziBezPristupa(){
+  // korak 63: isključen račun dobiva svoju poruku (baza to kaže samo za vlastiti račun)
+  let iskljucen = false;
+  const prijava = PRIJAVA_BR;
+  try{ iskljucen = !!(await rpc("moj_racun_iskljucen")); }catch(e){}
+  if(prijava !== PRIJAVA_BR) return;   // u međuvremenu odjava ili prijava drugog člana
   zaslon(`<div class="prijava-box">
-    <div class="prijava-err">Ova adresa e-pošte nije na popisu članova.</div>
-    <p>Javi oružaru adresu s kojom se prijavljuješ, pa pokušaj ponovno kad te doda.</p>
+    ${iskljucen ? `<div class="prijava-err">Tvoj račun je isključen.</div>
+    <p>Ako misliš da je to pogreška, javi se oružaru ili adminu stanice.</p>` : `<div class="prijava-err">Ova adresa e-pošte nije na popisu članova.</div>
+    <p>Javi oružaru adresu s kojom se prijavljuješ, pa pokušaj ponovno kad te doda.</p>`}
     <button class="btn" onclick="start()">Pokušaj ponovno</button>
     <div class="prijava-alt"><a href="#" onclick="odjavaSad();return false">Odjava</a></div></div>`);
 }
@@ -295,9 +301,10 @@ async function odjavaSad(){
   if(tk) authPoziv("logout?scope=local", {}, tk).catch(() => {});
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; JA = null; CL = []; KAO_CLAN = false;
   TAB = "ploca"; TABS = []; closeSheet();   // sljedeći korisnik počinje na Početnoj, a koraci u povijesti se vraćaju
-  BL = {od: "", do: "", vrsta: "", clan: "", html: "", godina: ""}; DZ = {godina: "", status: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
+  BL = {od: "", do: "", vrsta: "", clan: "", html: "", godina: ""}; DZ = {godina: "", status: "", html: ""};   // filtri blagajne i dežurstava ne prelaze na sljedećeg
   zaboraviPodatke(); zaboraviUcitavanja();
-  KOS = []; kosSpremi();
+  KOS = []; KOS_ZA = "";
+  try{ localStorage.removeItem(KOS_K); sessionStorage.removeItem(KOS_K); }catch(e){}   // zadužnica u pripremi ne ostaje na uređaju
   ocistiOdabir();
   prikaziPrijavu();
 }

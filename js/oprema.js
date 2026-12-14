@@ -238,11 +238,12 @@ function spremiPregledGrupe(gid){
 /* ---------- zadužnica u pripremi ---------- */
 const KOS_K = "oruzarstvo_zaduznica_v1";
 let KOS_F = {};
-/* Zadužnica u pripremi čuva se na kartici preglednika, uz to čija je: drugi korisnik na istom uređaju je ne nasljeđuje. */
+/* Zadužnica u pripremi čuva se na uređaju i nakon zatvaranja aplikacije (korak 63), uz to čija je: drugi korisnik na
+   istom uređaju je ne nasljeđuje, a odjava je briše. */
 let KOS_ZA = "";
-function kosSpremi(){ try{ sessionStorage.setItem(KOS_K, JSON.stringify({za: JA ? JA.id : KOS_ZA, a: KOS})); }catch(e){} }
+function kosSpremi(){ try{ localStorage.setItem(KOS_K, JSON.stringify({za: JA ? JA.id : KOS_ZA, a: KOS})); }catch(e){} }
 function kosUcitaj(){
-  try{ const s = JSON.parse(sessionStorage.getItem(KOS_K) || "[]");
+  try{ const s = JSON.parse(localStorage.getItem(KOS_K) || sessionStorage.getItem(KOS_K) || "[]");   // sessionStorage: prije koraka 63
     KOS = Array.isArray(s) ? s : Array.isArray(s.a) ? s.a : []; KOS_ZA = Array.isArray(s) ? "" : String(s.za || ""); }
   catch(e){ KOS = []; KOS_ZA = ""; }
 }

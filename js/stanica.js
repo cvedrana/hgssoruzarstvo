@@ -132,6 +132,7 @@ async function zavrsiNaStanici(poruka){
   if(kao) authPoziv("logout?scope=local", {}, kao.access_token).catch(() => {});
   JA = NA_STANICI.stanica; NA_STANICI.stanica = null;
   TAB = "ploca"; KAO_CLAN = false; closeSheet(); ocistiOdabir();
+  BL = {od: "", do: "", vrsta: "", clan: "", html: "", godina: ""}; DZ = {godina: "", status: "", html: ""};   // ispis i filtri ne ostaju sljedećem članu
   // podaci člana odmah nestaju sa zaslona (na slabom signalu tablet se osvježava i dulje)
   S = {items: [], loans: [], cons: [], rokovi: [], vani: {}}; IDX = new Map(); DJECA = {}; CL = [];
   BLAG = {stavke: [], popisi: [], dez: [], clanovi: null, greskaBl: false, greskaDz: false};

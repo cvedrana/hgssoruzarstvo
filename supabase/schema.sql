@@ -472,6 +472,14 @@ begin
   return;
 end $$;
 
+-- Je li račun prijavljenog člana isključen (korak 63): aplikacija tada kaže da je račun isključen, a ne da adresa nije
+-- na popisu. Odgovara samo za vlastiti račun.
+create or replace function public.moj_racun_iskljucen() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.clanovi c where not c.aktivan and (c.user_id = auth.uid()
+    or c.email = (select lower(u.email) from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null)))
+$$;
+
 -- ---------- pravila za sigurnosnu opremu i posudbu (korak 33 plana) ----------
 -- Pravila su samo ovdje. Pogled oprema_stanje daje aplikaciji datum sljedećeg pregleda, rok uporabe, razlog zbog kojeg
 -- sigurnosna oprema nije za uporabu i razlog zbog kojeg se komad ne može posuditi; aplikacija ih samo prikazuje.
@@ -2862,7 +2870,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 
 grant execute on function
   public.odjavi_racun_clana(uuid),
-  public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(),
+  public.danas(), public.ja(), public.je_oruzar(), public.je_procelnik(), public.moje_ime(), public.moj_profil(), public.moj_racun_iskljucen(),
   public.otkazi_zahtjev(bigint),
   public.odluci_zahtjev(bigint, boolean, text, date),
   public.upisi_pregled(text, date, text, text, text, date, int, text), public.upisi_preglede(text[], date, text, text, text),
@@ -3028,7 +3036,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261252'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261253'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
