@@ -2,6 +2,10 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Sigurnost, sitno (korak 68):
+  - Poveznica s prijavom drugog računa (npr. podmetnuta ili na QR naljepnici) više ne prebacuje uređaj bez pitanja: aplikacija kaže koji je račun u poveznici i pita.
+  - Funkcija `clanovi`: za adresu koja već ima račun za prijavu novi član ne preuzima taj račun s lozinkom koju oružar ne zna. Treba zadati početnu lozinku, a član je mijenja pri prvoj prijavi.
+  - Kad prijava istekne ili je Supabase opozove, s uređaja se brišu spremljeni podaci (kod oružara i adrese članova).
 - Sigurnija primjena sheme (korak 67):
   - Shema ne čeka zaključavanje dulje od 10 sekundi, pa primjena ne može zaustaviti aplikaciju. Svaka primjena se zapisuje (`privatno.primjene`).
   - Testovi baze nadograđuju i s najstarije sheme s oznakom verzije, ne samo s maina, i provjeravaju da je struktura nakon nadogradnje ista kao u novoj instalaciji.

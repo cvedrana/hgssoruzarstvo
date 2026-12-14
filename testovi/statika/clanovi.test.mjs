@@ -220,3 +220,18 @@ test('s prijave s tableta članovi se ne dodaju ni uređuju', async () => {
   await assert.rejects(obradi(mojRed('nova@test.hr', true), o.env), (e) => /svom mobitelu/.test(e.message) && e.status === 403);
   assert.ok(!o.pozivi.some((p) => p.includes('/auth/v1/admin/') || p.startsWith('PATCH')), 'ni račun ni red člana nisu dirani');
 });
+
+// Korak 68: za adresu koja već ima račun (npr. sam se registrirao) novi član ne preuzima taj račun bez početne lozinke.
+const noviClan = (lozinka) => ({ metoda: 'POST', zaglavlja: new Headers({ authorization: 'Bearer zeton', apikey: 'javni' }),
+  tijelo: { clan: { ime: 'Novi Član', email: 'postoji@test.hr', uloga: 'clan', spol: 'M' }, ...(lozinka ? { lozinka } : {}) } });
+test('postojeći račun se ne preuzima bez početne lozinke, a s njom dobiva novu lozinku', async () => {
+  const bez = okolinaClana('u9');
+  await assert.rejects(obradi(noviClan(), bez.env), (e) => e.status === 409 && /već postoji račun/.test(e.message));
+  assert.ok(!bez.pozivi.some((p) => p.startsWith('POST /rest/v1/clanovi')), 'član se ne upisuje');
+  const sa = okolinaClana('u9');
+  const odg = (status, tijelo) => ({ ok: status < 300, status, text: async () => JSON.stringify(tijelo) });
+  const f0 = sa.env.fetch;
+  sa.env.fetch = async (url, opc) => (new URL(url).pathname === '/rest/v1/clanovi' && opc.method === 'POST') ? (sa.pozivi.push('POST /rest/v1/clanovi'), odg(201, [{ id: 'c9' }])) : f0(url, opc);
+  assert.deepEqual(await obradi(noviClan('pocetna-lozinka-123'), sa.env), { id: 'c9' });
+  assert.ok(sa.pozivi.includes('PUT /auth/v1/admin/users/u9'), 'postojećem računu postavlja se početna lozinka');
+});

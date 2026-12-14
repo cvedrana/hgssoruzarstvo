@@ -186,6 +186,10 @@ export async function obradi(zahtjev, okolina) {
       korisnik = u && (u.id || (u.user && u.user.id));
       if (!korisnik) throw new Greska('Račun za prijavu nije otvoren.', 502);
       novi = true;
+    } else if (!lozinka) {
+      // korak 68: postojeći račun (npr. sam se netko registrirao tom adresom) ne preuzima se s lozinkom koju oružar ne zna;
+      // uz početnu lozinku račun dobiva novu lozinku, a član je mijenja pri prvoj prijavi
+      throw new Greska('Za adresu ' + email + ' već postoji račun za prijavu. Zadaj početnu lozinku: član je mijenja pri prvoj prijavi.', 409);
     }
   }
 

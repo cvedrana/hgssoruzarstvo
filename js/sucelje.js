@@ -418,14 +418,27 @@ function odbaciCekano(){
 
 /* Poveznica iz e-pošte vraća korisnika na stranicu sa žetonima iza znaka #.
    QR naljepnice vode na #o=OZNAKA (komad) ili #m=MJESTO (polica, kuka), a #t=KARTICA otvara karticu. */
+let PRIJAVA_IZ_POVEZNICE = null;
+function ponudiPrijavuIzPoveznice(){
+  const nova = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null;
+  if(!nova) return;
+  let email = ""; try{ email = JSON.parse(atob(nova.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""; }catch(e){}
+  potvrdi("Prijava na drugi račun", "Poveznica prijavljuje " + (email ? "račun " + email : "drugi račun") + ", a na ovom uređaju je " + (JA && JA.spol === "Z" ? "prijavljena " : "prijavljen ")
+    + (JA && JA.ime ? JA.ime : "drugi član") + ". Prijavi se tim računom samo ako je poveznica tvoja.",
+    "Prijavi drugi račun", () => { spremiSes(nova); location.reload(); }, true);
+}
 function procitajAdresu(){
   const h = location.hash.replace(/^#/, "");
   if(!h) return null;
   const p = new URLSearchParams(h);
   let ishod = null;
   if(p.get("access_token") && p.get("refresh_token")){
-    spremiSes(izOdgovora({access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
-      expires_at: Number(p.get("expires_at")) || 0, expires_in: p.get("expires_in")}));
+    const nova = izOdgovora({access_token: p.get("access_token"), refresh_token: p.get("refresh_token"),
+      expires_at: Number(p.get("expires_at")) || 0, expires_in: p.get("expires_in")});
+    // korak 68: poveznica s prijavom drugog računa (npr. podmetnuta ili na QR naljepnici) ne prebacuje uređaj bez pitanja
+    const sad = procitajSes();
+    if(sad && korisnikIz(sad) && korisnikIz(sad) !== korisnikIz(nova)) PRIJAVA_IZ_POVEZNICE = nova;
+    else spremiSes(nova);
   }else if(p.get("error") || p.get("error_code")){
     ishod = porukaPrijave({error_code: p.get("error_code"), message: (p.get("error_description") || "").replace(/\+/g, " ")}, 400);
   }else if(p.get("o")){
@@ -472,25 +485,30 @@ async function start(){
     const profil = await rpc("moj_profil");
     if(nevazece()) return;
     JA = profil && profil[0] ? profil[0] : null;
+    // prijavljeni račun nema pristup, a poveznica nosi drugi: vrijedi poveznica (korak 68)
+    if(!JA && PRIJAVA_IZ_POVEZNICE){ const n = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null; spremiSes(n); return start(); }
     if(!JA){ zaboraviPodatke(); zaboraviUcitavanja(); closeSheet(); prikaziBezPristupa(); return; }
     kosZaKorisnika();
     await ucitaj();
     if(nevazece()) return;
   }catch(e){
     if(nevazece() || e.zastarjelo) return;
+    // stara prijava na uređaju više ne vrijedi: poveznica se ne gubi, nego vrijedi ona (korak 68)
+    if(e.odjava && PRIJAVA_IZ_POVEZNICE){ const n = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null; spremiSes(n); return start(); }
     if(e.odjava){ greska(e); return; }   // kao istek prijave usred rada: list se zatvara, podaci se ne učitavaju dalje
     if(e.mreza){
       // bez signala: što je na zaslonu, ostaje; ako nema ničega, zadnji podaci s ovog uređaja
       if(!PODACI_OD){ const s = procitajPodatke(korisnikIzSesije()); if(s){ JA = s.ja; if(!prikaziSpremljene(s)) JA = null; } }
-      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); return; }
+      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); ponudiPrijavuIzPoveznice(); return; }
     }
     // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a traka kaže da podaci nisu svježi
-    if(odmah){ STARI_PODACI = PODACI_OD || Date.now(); render(); toast(e.message, "bad"); cekano(); return; }
+    if(odmah){ STARI_PODACI = PODACI_OD || Date.now(); render(); toast(e.message, "bad"); cekano(); ponudiPrijavuIzPoveznice(); return; }
     zaslon(`<div class="prijava-box"><div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
   }
   if(odmah){ render(); cekano(); } else pokaziAplikaciju();   // već prikazano iz spremljenih: samo osvježi prikaz
+  ponudiPrijavuIzPoveznice();   // korak 68: poveznica s drugim računom pita prije prebacivanja
 }
 /* bezCekanog: poveznica s naljepnice otvara se poslije, kad stignu svježi podaci */
 function pokaziAplikaciju(bezCekanog){

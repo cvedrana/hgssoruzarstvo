@@ -240,7 +240,9 @@ async function rucnoOsvjezi(){
 }
 function greska(e){
   if(e && e.zastarjelo) return;   // odgovor za člana koji se u međuvremenu odjavio: ništa se ne javlja
-  if(e && e.odjava){ JA = null; TAB = "ploca"; zaboraviUcitavanja(); closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
+  // korak 68: prijava je istekla ili ju je Supabase opozvao: podaci spremljeni na uređaju (kod oružara i adrese članova)
+  // ne ostaju za onoga tko sljedeći uzme uređaj
+  if(e && e.odjava){ JA = null; TAB = "ploca"; zaboraviPodatke(); zaboraviUcitavanja(); closeSheet(); ocistiOdabir(); prikaziPrijavu("Prijava je istekla. Prijavi se ponovno."); return; }
   toast(e && e.message ? e.message : "Nešto je pošlo po zlu.", "bad");
 }
 /* Zajednički omotač za radnje: poziv, zatvaranje lista, osvježenje, poruka.
