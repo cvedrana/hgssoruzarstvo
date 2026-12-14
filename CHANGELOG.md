@@ -2,6 +2,11 @@
 
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
+- Sitnice od Ozrena (korak 63, prvi dio):
+  - Zadužnica u pripremi ostaje na uređaju i kad se aplikacija zatvori. Odjava je briše, a drugi član na istom uređaju je ne nasljeđuje.
+  - Isključen član pri prijavi dobiva poruku „Tvoj račun je isključen.“, a ne da mu adresa nije na popisu.
+  - Dežurstva imaju gumb „Ispiši“: popis za odabranu godinu i plaćanje na listu izvještaja, sa zbrojem.
+  - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Izvoz inventara i vijek od prve uporabe (korak 62):
   - Sigurnosna oprema ima i „vijek od prve uporabe“ (godina). Rok uporabe je raniji od dva datuma: proizvodnja + vijek ili prva uporaba + vijek od prve uporabe. Upisuje se u obrascu i u uvozu iz tablice (stupac „vijek od prve uporabe“).
   - Izvoz inventara ima i stupce „Vijek od prve uporabe“, „Sljedeći pregled“, „Kraj vijeka“ i „Ne izdaje se jer“.

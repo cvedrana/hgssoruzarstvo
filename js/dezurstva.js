@@ -2,7 +2,7 @@
 /* Dežurstva: datum, naziv, sudionici, trošak i je li plaćeno. Vodi ih tko vodi i blagajnu (smijeBlagajnu).
    Trošak je u eurima (dvije decimale). Datum plaćanja upisuje baza kad se dežurstvo označi plaćenim. */
 
-let DZ = {godina: "", status: ""};
+let DZ = {godina: "", status: "", html: ""};
 const dzEur = x => Number(x || 0).toLocaleString("hr-HR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
 const dzGodine = () => [...new Set([TODAY.getFullYear(), ...BLAG.dez.map(d => Number(String(d.datum).slice(0, 4)))])].sort((a, b) => b - a);
 function dzPopis(){
@@ -16,17 +16,18 @@ function vDezurstva(){
   const red = dzPopis(), g = String(DZ.godina || TODAY.getFullYear());
   const ukupno = red.reduce((a, d) => a + Number(d.trosak || 0), 0), placeno = red.filter(d => d.placeno).reduce((a, d) => a + Number(d.trosak || 0), 0);
   const neplacenih = red.filter(d => !d.placeno).length;
-  return `<div class="kpis">
+  return `<div class="kpis noprint">
     <div class="kpi"><div class="lab">Dežurstva ${esc(g)}.</div><div class="val">${red.length}</div><div class="foot">ukupno ${dzEur(ukupno)}</div></div>
     <div class="kpi g"><div class="lab">Plaćeno</div><div class="val">${dzEur(placeno)}</div><div class="foot">${brojRijec(red.length - neplacenih, "dežurstvo", "dežurstva", "dežurstava")}</div></div>
     <div class="kpi ${neplacenih ? "a" : ""}"><div class="lab">Čeka plaćanje</div><div class="val">${dzEur(ukupno - placeno)}</div><div class="foot">${neplacenih ? brojRijec(neplacenih, "dežurstvo", "dežurstva", "dežurstava") : "sve je plaćeno"}</div></div>
   </div>
-  <div class="card tbl">
+  <div class="card tbl noprint">
     <div class="ch"><div><h2>Dežurstva</h2>
       <p class="sub">Dodir na dežurstvo otvara izmjenu. Datum plaćanja upisuje se sam kad se dežurstvo označi plaćenim.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" onclick="dzForm()">Dodaj dežurstvo</button>
-        <button class="btn alt sm" onclick="dzIzvoz()">Izvoz u tablicu</button></div></div>
+        <button class="btn alt sm" onclick="dzIzvoz()">Izvoz u tablicu</button>
+        <button class="btn alt sm" onclick="dzIspis()" ${red.length ? "" : "disabled"}>Ispiši</button></div></div>
     <div class="frm">
       <div class="f"><label for="dz_god">Godina</label><select id="dz_god" onchange="DZ.godina=this.value;render()">
         ${dzGodine().map(x => `<option value="${x}" ${String(x) === g ? "selected" : ""}>${x}.</option>`).join("")}</select></div>
@@ -43,7 +44,22 @@ function vDezurstva(){
         <td style="text-align:right">${d.placeno ? "" : `<button class="btn sm alt" onclick="event.stopPropagation();dzPlaceno(${Number(d.id)})">Plaćeno</button>`}</td></tr>`).join("")}
       </tbody><tfoot><tr><td>Ukupno</td><td></td><td></td><td class="num">${dzEur(ukupno)}</td><td></td><td></td></tr></tfoot></table>`
       : `<p class="hint">${BLAG.dez.length ? "Nema dežurstava za ovaj odabir." : "Još nema upisanih dežurstava."}</p>`}
-  </div>`;
+  </div>
+  <div id="dz_izv">${DZ.html}</div>`;
+}
+/* Ispis dežurstava za odabranu godinu i plaćanje (korak 63), na istom listu kao ostali izvještaji. */
+function dzIspis(){
+  const red = dzPopis(), g = String(DZ.godina || TODAY.getFullYear()), ukupno = red.reduce((a, d) => a + Number(d.trosak || 0), 0);
+  const placeno = red.filter(d => d.placeno).reduce((a, d) => a + Number(d.trosak || 0), 0);
+  const tijelo = `<table class="izv-t"><thead><tr><th>Datum</th><th>Naziv</th><th>Sudionici</th><th class="num">Trošak</th><th>Plaćeno</th></tr></thead><tbody>
+    ${red.map(d => `<tr><td>${fmt(d.datum)}</td><td>${esc(d.naziv)}${d.napomena ? " · " + esc(d.napomena) : ""}</td><td>${esc(d.sudionici || "")}</td>
+      <td class="num">${dzEur(d.trosak)}</td><td>${d.placeno ? (d.placeno_dana ? fmt(d.placeno_dana) : "plaćeno") : "čeka"}</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Ukupno</td><td></td><td></td><td class="num">${dzEur(ukupno)}</td><td></td></tr></tfoot></table>
+    <p class="izv-zbroj">${brojRijec(red.length, "dežurstvo", "dežurstva", "dežurstava")}. Plaćeno ${dzEur(placeno)}, čeka plaćanje ${dzEur(ukupno - placeno)}.</p>`;
+  const podnaslov = g + "." + (DZ.status === "placeno" ? " · plaćena" : DZ.status === "neplaceno" ? " · čekaju plaćanje" : "");
+  DZ.html = izvList("Dežurstva", podnaslov, tijelo);
+  render();
+  setTimeout(() => window.print(), 300);
 }
 function dzForm(id){
   const d = id ? BLAG.dez.find(x => x.id === Number(id)) : null;
