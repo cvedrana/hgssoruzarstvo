@@ -34,3 +34,17 @@ test('istekla ili opozvana prijava briše podatke spremljene na uređaju', async
   await expect(page.locator('#prijava')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('oruzarna_podaci_v1'))).toBeNull();
 });
+
+// Pregled PR-a #114: kad stara prijava na uređaju više ne vrijedi, poveznica se ne gubi, nego vrijedi ona.
+test('poveznica vrijedi kad stara prijava na uređaju više ne vrijedi', async ({ page }) => {
+  await prijavi(page, 'clan@test.hr');
+  const tuda = await page.evaluate(async (l) => authPoziv('token?grant_type=password', { email: 'oruzar@test.hr', password: l }), LOZINKA);
+  await page.evaluate(() => {   // stara prijava je opozvana: žeton istekao, a osvježavanje se odbija
+    const s = JSON.parse(localStorage.getItem(SES_K));
+    s.access_token = s.access_token.split('.').map((d, i) => (i === 2 ? 'x' : d)).join('.'); s.expires_at = 1; s.refresh_token = 'opozvan';
+    localStorage.setItem(SES_K, JSON.stringify(s));
+  });
+  await page.goto('about:blank');
+  await page.goto('/#access_token=' + tuda.access_token + '&refresh_token=' + tuda.refresh_token + '&expires_in=3600&token_type=bearer');
+  await expect.poll(() => page.evaluate(() => (typeof JA !== 'undefined' && JA ? JA.email : null))).toBe('oruzar@test.hr');
+});

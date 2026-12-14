@@ -423,7 +423,7 @@ function ponudiPrijavuIzPoveznice(){
   const nova = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null;
   if(!nova) return;
   let email = ""; try{ email = JSON.parse(atob(nova.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""; }catch(e){}
-  potvrdi("Prijava na drugi račun", "Poveznica prijavljuje " + (email ? "račun " + email : "drugi račun") + ", a na ovom uređaju je prijavljen "
+  potvrdi("Prijava na drugi račun", "Poveznica prijavljuje " + (email ? "račun " + email : "drugi račun") + ", a na ovom uređaju je " + (JA && JA.spol === "Z" ? "prijavljena " : "prijavljen ")
     + (JA && JA.ime ? JA.ime : "drugi član") + ". Prijavi se tim računom samo ako je poveznica tvoja.",
     "Prijavi drugi račun", () => { spremiSes(nova); location.reload(); }, true);
 }
@@ -485,20 +485,24 @@ async function start(){
     const profil = await rpc("moj_profil");
     if(nevazece()) return;
     JA = profil && profil[0] ? profil[0] : null;
+    // prijavljeni račun nema pristup, a poveznica nosi drugi: vrijedi poveznica (korak 68)
+    if(!JA && PRIJAVA_IZ_POVEZNICE){ const n = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null; spremiSes(n); return start(); }
     if(!JA){ zaboraviPodatke(); zaboraviUcitavanja(); closeSheet(); prikaziBezPristupa(); return; }
     kosZaKorisnika();
     await ucitaj();
     if(nevazece()) return;
   }catch(e){
     if(nevazece() || e.zastarjelo) return;
+    // stara prijava na uređaju više ne vrijedi: poveznica se ne gubi, nego vrijedi ona (korak 68)
+    if(e.odjava && PRIJAVA_IZ_POVEZNICE){ const n = PRIJAVA_IZ_POVEZNICE; PRIJAVA_IZ_POVEZNICE = null; spremiSes(n); return start(); }
     if(e.odjava){ greska(e); return; }   // kao istek prijave usred rada: list se zatvara, podaci se ne učitavaju dalje
     if(e.mreza){
       // bez signala: što je na zaslonu, ostaje; ako nema ničega, zadnji podaci s ovog uređaja
       if(!PODACI_OD){ const s = procitajPodatke(korisnikIzSesije()); if(s){ JA = s.ja; if(!prikaziSpremljene(s)) JA = null; } }
-      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); return; }
+      if(PODACI_OD){ BEZ_VEZE = PODACI_OD; if(odmah){ render(); cekano(); } else pokaziAplikaciju(); ponudiPrijavuIzPoveznice(); return; }
     }
     // aplikacija je već otvorena sa spremljenim podacima: greška ide u poruku, a traka kaže da podaci nisu svježi
-    if(odmah){ STARI_PODACI = PODACI_OD || Date.now(); render(); toast(e.message, "bad"); cekano(); return; }
+    if(odmah){ STARI_PODACI = PODACI_OD || Date.now(); render(); toast(e.message, "bad"); cekano(); ponudiPrijavuIzPoveznice(); return; }
     zaslon(`<div class="prijava-box"><div class="prijava-err">${esc(e.message)}</div>
       <button class="btn" onclick="start()">Pokušaj ponovno</button></div>`);
     return;
