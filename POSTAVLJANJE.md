@@ -121,7 +121,7 @@ Adresa aplikacije je i u QR kodu na naljepnicama, pa je dobro prijeći na vlasti
 ## 12. Tablet u stanici i blagajna
 
 - **Tablet:** admin na kartici Članovi doda račun s ulogom „Tablet u stanici“ i prijavi se njime na tabletu. Svaki član na svom mobitelu postavi PIN (Više, PIN za tablet u stanici). Na tabletu član odabere sebe i upiše PIN; rad mu završava kad dodirne Gotovo, kad tablet miruje ili najkasnije nakon 30 minuta. Pet pogrešnih PIN-ova zaključa PIN na 15 minuta, a deset dok član ne postavi novi.
-- **Blagajna i dežurstva:** vodi ih admin, a admin može na kartici Članovi dati pravo na blagajnu i drugom članu. Na tabletu blagajne nema. Prvi upis je početno stanje gotovine.
+- **Blagajna i dežurstva:** vodi ih admin, a admin može na kartici Članovi dati pravo na blagajnu i drugom članu, kad je on već postavio svoju lozinku (PIN za tablet tada postavlja iznova). Na tabletu nema blagajne ni dežurstava. Prvi upis je početno stanje gotovine.
 
 ## 13. Noćna kopija, nadzor i objava funkcija
 

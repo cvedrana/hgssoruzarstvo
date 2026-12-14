@@ -1,6 +1,6 @@
 # Promjene
 
-## 2026-12-14: nadzor, sigurnost, brzina, privatnost (koraci 61 do 69)
+## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija (koraci 61 do 70)
 
 - Dokumentacija (korak 70): README, POSTAVLJANJE, CONTRIBUTING i SECURITY opisuju blagajnu, dežurstva, tablet u stanici, šifriranu kopiju, nadzor i objavu funkcija. CHANGELOG je podijeljen po danima.
 - Privatnost i čuvanje (korak 69, rokove je potvrdila vlasnica):
@@ -55,8 +55,9 @@
   - Račune vide samo oni koji vode blagajnu. Račun uz upis ne može se obrisati, kao ni sam upis.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Spremište „racuni“ stvara se samo.
 
-## 2026-12-13: dokumenti, kompleti, fotografije, blagajna (koraci 58 do 61)
+## 2026-12-13: dokumenti, kompleti, fotografije, blagajna, šifrirana kopija (koraci 44, 58 do 61)
 
+- Šifrirana kopija (korak 44): noćna kopija sprema se šifrirana alatom age (`KOPIJA_PRIMATELJ`), a vraća uz privatni ključ (`KOPIJA_KLJUC`). Privatni ključ čuva admin izvan GitHuba. Testovi vraćaju šifriranu kopiju i provjeravaju da se krivim ključem ne vraća.
 - Blagajna: pregled po mjesecima i predujmovi po članu (korak 61, prvi dio):
   - Kartica „Po mjesecima“: za odabranu godinu stanje gotovine na početku svakog mjeseca, ulaz, izlaz i stanje na kraju. Kraj jednog mjeseca je početak sljedećeg, a početak godine je kraj prethodne.
   - Kartica „Predujmovi po članu“: koliko otvorenih predujmova tko ima, koliko je izdano, koliko treba vratiti ili isplatiti i koliko ih čeka obračun.
@@ -86,7 +87,7 @@
   - Ispravak (verzija 20261246): dan iz dnevnika dobiva samo pravi prijelaz u rashod. Komad koji je već na početku dnevnika bio rashodovan ostaje bez dana, a dan koji mu je prva verzija dala iz neke izmjene briše se. Rashod bez dana ne broji se kao nabavljen, pa se zbroj izvještaja slaže.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 
-## 2026-12-10: dodir, iPhone, pristupačnost (koraci 53 do 55)
+## 2026-12-10: tablet, kartica komada, Početna oružara, dodir, iPhone, pristupačnost (koraci 45 do 55)
 
 - Pristupačnost (korak 55):
   - Čitač zaslona izgovara naslov lista koji se otvori (kartica komada, zadužnica i ostali).
@@ -97,9 +98,6 @@
   - Izvještaj na mobitelu kaže da se tablica može povući vodoravno.
 - Skeniranje na iPhoneu (korak 54): Safari nema ugrađen čitač kodova, pa aplikacija tada učita biblioteku jsQR 1.4.0 (Apache-2.0, `js/vanjsko/`, s licencom) i njome čita naljepnice, i u nizu. Učitava se samo kad zatreba i sprema se za rad bez signala.
 - Veći dodirni ciljevi (korak 53): −/+ na zadužnici, polja za izbor i upis, kvačice na Naljepnicama i poveznice u naslovu kartice imaju barem 44 px. Tablet na dodir s običnim računom dobiva izbornik i gumbe u zaglavlju od 44 px.
-
-## 2026-12-09: drugi krug pregleda (koraci 39 do 52)
-
 - Hrvatski brojevi (korak 52): „3 lista papira“, „4 reda se preskače“, „otpis kroz 3 godine“, „3 stavke“, „kod 2 člana“, „1 komad u uporabi“. Statički test pazi da se broj opet ne lijepi uz uvijek isti oblik riječi.
 - Početna oružara (korak 51): prvo povrati koji kasne, pa tko čeka (zadužnica, javljen povrat), pa ostalo. Znak na Početnoj broji isto što i naslov (poslove). „Zaprimi povrat“ otvara sve komade toga člana u jednom obrascu, označeno ono zbog čega je kartica.
 - Kartica komada vodi na pravu radnju (korak 50): kad je istekao vijek, glavni gumb oružara je „Rashoduj“, a kad je istekao servis, „Upiši servis“. Zaduženje koje kasni označeno je s brojem dana kašnjenja.
@@ -112,6 +110,16 @@
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
 - Prijava oštećenja na tabletu (korak 46): „Prijavi oštećenje“ prvo pita „Tko si?“, a nakon PIN-a otvara obrazac kao taj član. Dosad se upisani opis gubio: „Tko si?“ je pri slanju zamijenio obrazac, a nakon PIN-a otvarala se Početna, pa komad nije išao u karantenu.
 - Tablet položeno (korak 45): prikaz se više ne smanjuje na 720 px, jer je tada ostajalo samo oko 450 px visine. PIN tipke 7 do 0, popis „Vani“, karta i kartica komada nisu stali na zaslon. Položeno je prikaz u punoj širini, s donjom trakom i gumbom za skeniranje kao na mobitelu, a spremnost Zone 0 i „Vani“ stoje jedno uz drugo. Uspravno ostaje kao dosad.
+- Ispravci nakon pregleda PR-ova #83 do #95:
+  - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.
+  - Kad netko na tabletu odustane od „Tko si?“, započeti obrazac više ne čeka sljedećeg člana koji se prijavi.
+  - Na računalu skener ne pali kameru sam. Polje za upis odmah ima fokus, pa radi i USB čitač kodova.
+  - Novi zahtjev za zadužnicu i javljen povrat stoje na vrhu početne oružara, ali nisu označeni kao hitni.
+  - Hrvatski brojevi: „2 kasne“, „2 javljena“, „3 reda se preskaču“.
+  - Stavke „Zona 0“ na tabletu su pravi gumbi unutar popisa. „Još si tu?“ čitač zaslona izgovori jednom, bez odbrojavanja svake sekunde.
+
+## 2026-12-09: drugi krug pregleda (koraci 39 do 43)
+
 - Ograničenja protiv zatrpavanja (korak 43):
   - Tekst koji upisuje član ima najveću duljinu: opis prijave 500 znakova, svrha zadužnice 200, razlog za robu 300, veličina 12. Polja u aplikaciji ne primaju više, a baza odbija i ono što stigne mimo njih. Zadnja prijava u pregledu opreme ima najviše 300 znakova. Dosad je jedan član s nekoliko dugih tekstova mogao svima napuhati svako učitavanje.
   - Fotografije zadužnica: samo naziv kakav daje aplikacija, uz otvorenu zadužnicu toga člana (oružar sprema i uz tuđu), i najviše 12 po zadužnici.
@@ -132,13 +140,6 @@
   - Oružar odbacuje neosnovanu prijavu s kartice komada, uz razlog. Prijava ostaje u povijesti („Odbačeno (ime): razlog“). Komad koji je bio u karanteni samo zbog nje vraća se u stanje prije prijave, zadužen ako je još kod člana.
   - Na Pregledima se sve prijave jednog člana koje drže tri ili više komada u karanteni mogu odbaciti odjednom.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
-- Ispravci nakon pregleda PR-ova #83 do #95:
-  - Tablet sa starim Safarijem (iPadOS 13) opet odjavljuje člana kad tablet miruje. Prije se dio koda za tablet nije ni učitao.
-  - Kad netko na tabletu odustane od „Tko si?“, započeti obrazac više ne čeka sljedećeg člana koji se prijavi.
-  - Na računalu skener ne pali kameru sam. Polje za upis odmah ima fokus, pa radi i USB čitač kodova.
-  - Novi zahtjev za zadužnicu i javljen povrat stoje na vrhu početne oružara, ali nisu označeni kao hitni.
-  - Hrvatski brojevi: „2 kasne“, „2 javljena“, „3 reda se preskaču“.
-  - Stavke „Zona 0“ na tabletu su pravi gumbi unutar popisa. „Još si tu?“ čitač zaslona izgovori jednom, bez odbrojavanja svake sekunde.
 
 ## 2026-12-08: testovi, sigurnost, rad bez signala, kod po datotekama
 

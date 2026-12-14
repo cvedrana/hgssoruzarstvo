@@ -45,7 +45,7 @@ Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po kom
 | Odobravanje, povrat, pregled, rashod | da | ne |
 | Tuđa povijest zaduženja, vrijednost opreme, članovi, dnevnik | da | ne |
 | Zahtjev za nabavu opreme | oružar šalje, admin odobrava | ne |
-| Blagajna i dežurstva | admin (i član kojemu admin da pravo) | samo uz to pravo |
+| Blagajna i dežurstva | admin; oružar samo uz pravo koje mu da admin | samo uz to pravo |
 
 Admin ima ista prava kao oružar, a uz to odobrava zahtjeve za nabavu. Tablet u stanici sam ne mijenja ništa: član na njemu odabere sebe i upiše PIN, pa radi sa svojim pravima, ali bez blagajne i odluke o nabavi. Tko nije na popisu članova, ne vidi ništa, čak i ako se prijavi. Ta prava provodi baza (`supabase/schema.sql`), ne samo sučelje. Iznimka su cijena i vrijednost opreme: sučelje ih članu ne pokazuje, ali ih baza zasad ne skriva.
 
