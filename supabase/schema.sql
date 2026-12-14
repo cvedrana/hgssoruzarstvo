@@ -394,10 +394,15 @@ language sql stable as $$ select (now() at time zone 'Europe/Zagreb')::date $$;
 -- (plpgsql: tablica tablet_sesije je niže u shemi.)
 create or replace function public.tablet_istekla() returns boolean
 language plpgsql stable security definer set search_path = public as $$
-declare v_sid text := nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', '');
+declare v_sid uuid;
 begin
+  begin
+    v_sid := nullif(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', '')::uuid;
+  exception when others then return false;   -- žeton bez ispravnog session_id nije s tableta
+  end;
   if v_sid is null then return false; end if;
-  return exists (select 1 from privatno.tablet_sesije where session_id::text = v_sid and kad < now() - interval '30 minutes');
+  -- minuta više nego u aplikaciji: aplikacija svoj rok broji tek kad stigne odgovor na prijavu PIN-om
+  return exists (select 1 from privatno.tablet_sesije where session_id = v_sid and kad < now() - interval '31 minutes');
 end $$;
 
 -- Član koji radi u svoje ime. Račun „Stanica“ (tablet u stanici, korak 30 plana) nije član: čita opće stanje, ali
@@ -513,11 +518,14 @@ $$;
 -- Razlog zbog kojeg sigurnosna oprema (stupac psa) nije za uporabu, ili null ako je u redu.
 -- Ova i sljedeća funkcija rade s pravima onoga tko ih zove (pogled oprema_stanje, security_invoker), pa ne vide
 -- ništa što on ne smije vidjeti; provjeri_posudivost ih zove s pravima vlasnika baze.
+-- psa_razlog i zapreka izvode se za svaki komad u pogledu oprema_stanje. Čitaju samo ono što svaki prijavljeni smije
+-- vidjeti (zone, pregledi, sadržaj kompleta), pa rade s pravima vlasnika i ne prolaze pravila pristupa za svaki
+-- unutarnji upit (korak 64: osvježavanje s 1000 komada s oko 150 na oko 80 ms). Prijavljeni koji nije član ne dobiva razlog.
 create or replace function public.psa_razlog(o public.oprema) returns text
-language plpgsql stable security invoker set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
 declare zp date;
 begin
-  if not o.psa then return null; end if;
+  if not o.psa or (auth.uid() is not null and not public.prijavljen()) then return null; end if;
   -- bez datuma proizvodnje komad se ne izdaje, osim kad rok daje prva uporaba (korak 62)
   if o.vijek > 0 and o.dat_proiz is null and public.rok_uporabe(o) is null then return 'Nema datuma proizvodnje'; end if;
   if public.rok_uporabe(o) <= public.danas() then return 'Istekao rok uporabe'; end if;
@@ -532,9 +540,10 @@ end $$;
 -- Zašto se komad trenutno ne može tražiti ni izdati, ili null ako može. Isto pravilo za aplikaciju (kratki razlog u
 -- pogledu oprema_stanje) i za provjeru prije zahtjeva, odobrenja i izdavanja (p_poruka: cijela rečenica za grešku).
 create or replace function public.zapreka(o public.oprema, p_poruka boolean default false) returns text
-language plpgsql stable security invoker set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
 declare z public.zone; r text; dio public.oprema;
 begin
+  if auth.uid() is not null and not public.prijavljen() then return null; end if;   -- baza sama (bez prijave) dobiva razlog
   if o.komplet is not null then
     return case when p_poruka then format('%s je dio kompleta %s. Zadužuje se cijeli komplet.', o.id, o.komplet)
                 else 'Dio kompleta ' || o.komplet end;
@@ -2140,19 +2149,19 @@ begin
   foreach t in array array['zone','kategorije','oprema','pregledi','dogadaji','potrosno','rokovi','mjesta','postavke','fotografije',
                            'vrste','roba_artikli','roba_zaliha','nabava_plan'] loop
     execute format('drop policy if exists citanje on public.%I', t);
-    execute format('create policy citanje on public.%I for select to authenticated using (public.prijavljen())', t);
+    execute format('create policy citanje on public.%I for select to authenticated using ((select public.prijavljen()))', t);
     execute format('drop policy if exists unos on public.%I', t);
     execute format('drop policy if exists izmjena on public.%I', t);
     -- povijest pregleda i prijava piše samo baza, kroz funkcije; aplikacija je samo čita
     if t not in ('pregledi', 'dogadaji') then
-      execute format('create policy unos on public.%I for insert to authenticated with check (public.je_oruzar())', t);
-      execute format('create policy izmjena on public.%I for update to authenticated using (public.je_oruzar()) with check (public.je_oruzar())', t);
+      execute format('create policy unos on public.%I for insert to authenticated with check ((select public.je_oruzar()))', t);
+      execute format('create policy izmjena on public.%I for update to authenticated using ((select public.je_oruzar())) with check ((select public.je_oruzar()))', t);
     end if;
   end loop;
   -- potrošno, rokovi, mjesta i fotografije smiju se i brisati; oprema se nikad ne briše, nego rashoduje
   foreach t in array array['potrosno','rokovi','mjesta','fotografije'] loop
     execute format('drop policy if exists brisanje on public.%I', t);
-    execute format('create policy brisanje on public.%I for delete to authenticated using (public.je_oruzar())', t);
+    execute format('create policy brisanje on public.%I for delete to authenticated using ((select public.je_oruzar()))', t);
   end loop;
 end $$;
 
@@ -2162,38 +2171,38 @@ drop policy if exists brisanje on public.nabava_plan;
 -- Nabava (cijene, poveznice, napomene) i fotografije za preslagivanje su za oružare i admina.
 -- Od postavki član treba samo tlocrt za kartu i oznaku probnih podataka.
 drop policy if exists citanje on public.nabava_plan;
-create policy citanje on public.nabava_plan for select to authenticated using (public.je_oruzar());
+create policy citanje on public.nabava_plan for select to authenticated using ((select public.je_oruzar()));
 drop policy if exists citanje on public.fotografije;
-create policy citanje on public.fotografije for select to authenticated using (public.je_oruzar());
+create policy citanje on public.fotografije for select to authenticated using ((select public.je_oruzar()));
 drop policy if exists citanje on public.postavke;
 create policy citanje on public.postavke for select to authenticated
-  using (public.je_oruzar() or (public.prijavljen() and kljuc in ('tlocrt', 'probni_podaci')));
+  using ((select public.je_oruzar()) or ((select public.prijavljen()) and kljuc in ('tlocrt', 'probni_podaci')));
 
 -- roba: član vidi svoje izdano i svoje zahtjeve, oružar sve; mijenja se samo kroz funkcije
 drop policy if exists citanje on public.roba_izdano;
-create policy citanje on public.roba_izdano for select to authenticated using (clan = public.ja() or public.je_oruzar());
+create policy citanje on public.roba_izdano for select to authenticated using (clan = (select public.ja()) or (select public.je_oruzar()));
 drop policy if exists citanje on public.roba_zahtjevi;
-create policy citanje on public.roba_zahtjevi for select to authenticated using (clan = public.ja() or public.je_oruzar());
+create policy citanje on public.roba_zahtjevi for select to authenticated using (clan = (select public.ja()) or (select public.je_oruzar()));
 
 -- članovi: svatko vidi sebe, oružar vidi i uređuje sve
 drop policy if exists citanje on public.clanovi;
 create policy citanje on public.clanovi for select to authenticated
-  using (user_id = auth.uid() or public.je_oruzar());
+  using (user_id = auth.uid() or (select public.je_oruzar()));
 drop policy if exists unos on public.clanovi;
-create policy unos on public.clanovi for insert to authenticated with check (public.je_oruzar());
+create policy unos on public.clanovi for insert to authenticated with check ((select public.je_oruzar()));
 drop policy if exists izmjena on public.clanovi;
 create policy izmjena on public.clanovi for update to authenticated
-  using (public.je_oruzar()) with check (public.je_oruzar());
+  using ((select public.je_oruzar())) with check ((select public.je_oruzar()));
 
 -- zaduženja: član vidi samo svoja, oružar sva. Upis ide isključivo kroz funkcije.
 drop policy if exists citanje on public.zaduzenja;
 create policy citanje on public.zaduzenja for select to authenticated
-  using (clan_id = public.ja() or public.je_oruzar());
+  using (clan_id = (select public.ja()) or (select public.je_oruzar()));
 
 -- dnevnik čita samo oružar
 drop policy if exists citanje on public.dnevnik;
 create policy citanje on public.dnevnik for select to authenticated
-  using (public.je_oruzar() and (tablica not in ('blagajna', 'blagajna_popisi', 'dezurstva') or public.smije_blagajnu()));
+  using ((select public.je_oruzar()) and (tablica not in ('blagajna', 'blagajna_popisi', 'dezurstva') or (select public.smije_blagajnu())));
 
 -- ---------- zadužnica kad oružar nije na stanici ----------
 -- Član javlja da je opremu vratio (stupci javljen_povrat i povrat_napomena, uz tablicu zaduzenja). Komad ostaje zadužen
@@ -2213,20 +2222,20 @@ create index if not exists zaduznice_slike_z on public.zaduznice_slike(zaduznica
 alter table public.zaduznice_slike enable row level security;
 drop policy if exists citanje on public.zaduznice_slike;
 create policy citanje on public.zaduznice_slike for select to authenticated
-  using (clan_id = public.ja() or public.je_oruzar());
+  using (clan_id = (select public.ja()) or (select public.je_oruzar()));
 create or replace function public.slika_zaduznice(p_zaduznica uuid) returns bigint
 language sql stable security definer set search_path = public as
 $$ select count(*) from public.zaduznice_slike where zaduznica = p_zaduznica $$;
 drop policy if exists unos on public.zaduznice_slike;
 create policy unos on public.zaduznice_slike for insert to authenticated
-  with check (clan_id = public.ja() and split_part(put, '/', 1) = public.ja()::text
+  with check (clan_id = (select public.ja()) and split_part(put, '/', 1) = (select public.ja())::text
     and exists (select 1 from public.zaduzenja z where z.zaduznica = zaduznice_slike.zaduznica
-                  and z.status in ('ZAHTJEV', 'AKTIVNO') and (z.clan_id = public.ja() or public.je_oruzar()))
+                  and z.status in ('ZAHTJEV', 'AKTIVNO') and (z.clan_id = (select public.ja()) or (select public.je_oruzar())))
     -- kao spremište: najviše 12 po zadužnici (inače bi jedan član svakom oružaru napuhao učitavanje); broje se svi
     -- zapisi, i oni koje član ne vidi (oružarevi), pa funkcija s pravima vlasnika
     and public.slika_zaduznice(zaduznice_slike.zaduznica) < 12);
 drop policy if exists brisanje on public.zaduznice_slike;
-create policy brisanje on public.zaduznice_slike for delete to authenticated using (public.je_oruzar());
+create policy brisanje on public.zaduznice_slike for delete to authenticated using ((select public.je_oruzar()));
 -- Putanja je uvijek član/zadužnica/vrsta-vrijeme-broj.jpg, kako je slaže aplikacija. Ništa drugo (npr. navodnici).
 drop trigger if exists dnevnik_zaduznice_slike on public.zaduznice_slike;
 create trigger dnevnik_zaduznice_slike after insert or update or delete on public.zaduznice_slike
@@ -2269,7 +2278,7 @@ create table if not exists public.proizvodi_slike (
 alter table public.proizvodi_slike enable row level security;
 drop policy if exists citanje on public.proizvodi_slike;
 -- vide je i tablet u stanici (na njemu se oprema uzima), zato prijavljen(), a ne ja()
-create policy citanje on public.proizvodi_slike for select to authenticated using (public.prijavljen());
+create policy citanje on public.proizvodi_slike for select to authenticated using ((select public.prijavljen()));
 create or replace function public.kljuc_proizvoda(p_naziv text, p_proiz text, p_model text) returns text
 language sql immutable as $$
   select lower(trim(coalesce(p_naziv, ''))) || '|' || lower(trim(coalesce(p_proiz, ''))) || '|' || lower(trim(coalesce(p_model, '')))
@@ -2383,7 +2392,7 @@ delete from public.obavijesti_pretplate where length(p256dh) > 100 or length(aut
 alter table public.obavijesti_pretplate add constraint obavijesti_pretplate_kljucevi check (length(p256dh) <= 100 and length(auth) <= 50);
 alter table public.obavijesti_pretplate enable row level security;
 drop policy if exists citanje on public.obavijesti_pretplate;
-create policy citanje on public.obavijesti_pretplate for select to authenticated using (clan_id = public.ja());
+create policy citanje on public.obavijesti_pretplate for select to authenticated using (clan_id = (select public.ja()));
 
 -- Red obavijesti. Članovi ga ne čitaju; puni ga baza, prazni funkcija.
 create table if not exists public.obavijesti_red (

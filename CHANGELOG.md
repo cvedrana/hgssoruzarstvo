@@ -3,7 +3,8 @@
 ## 2026-12-09: drugi krug pregleda (koraci 38 i dalje)
 
 - Brže osvježavanje (korak 64):
-  - Novi test brzine (`testovi/brzina.sh`, i u CI-ju): `stanje()` s 1000 komada i 5000 zaduženja mora biti brže od 400 ms i manje od 2 MB. Sada traje oko 50 ms i šalje oko 1,2 MB, pa pravila po retku zasad ne treba prepisivati.
+  - Osvježavanje s 1000 komada i 5000 zaduženja gotovo dvostruko brže: oko 80 ms umjesto oko 150 ms. Pravila za opremu (`zapreka`, `psa_razlog`) više ne prolaze pravila pristupa za svaki unutarnji upit, a pravila pristupa svoje provjere (prijavljen, oružar, član) računaju jednom po upitu, ne za svaki redak.
+  - Novi test brzine (`testovi/brzina.sh`, i u CI-ju): `stanje()` s tim podacima, s pravima oružara i člana, mora biti brže od 300 ms i manje od 2 MB.
   - Fotografije zadužnica u osvježavanju: samo uz otvorene zadužnice i iz zadnjih 30 dana, ne sve od početka.
   - Prijava PIN-om na tabletu vrijedi najviše 30 minuta i u bazi, a ne samo u aplikaciji i u zakazanom brisanju prijava.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`.
