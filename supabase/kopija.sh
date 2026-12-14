@@ -6,7 +6,7 @@
 #   KOPIJA_PRIMATELJ=age1… supabase/kopija.sh … kopije/GGGG-MM-DD.sql.gz.age   (šifrirano, korak 44)
 #
 # Nije u kopiji: tajne (privatno.tajne), PIN-ovi za tablet (privatno.pinovi; nakon obnove članovi ih postavljaju
-# iznova), sesije tableta, zapis poslanih radnji (privatno.radnje, korak 65) te datoteke iz Supabase Storagea: fotografije zadužnica i proizvoda, računi uz blagajnu i dokumenti uz preglede i servise. Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
+# iznova), sesije tableta, zapis poslanih radnji i nadzora (privatno.radnje, privatno.nadzor) te datoteke iz Supabase Storagea: fotografije zadužnica i proizvoda, računi uz blagajnu i dokumenti uz preglede i servise. Te se tablice uopće ne čitaju. Treba pg_dump iste ili novije
 # glavne verzije od baze.
 set -euo pipefail
 BAZA="${1:?Upotreba: supabase/kopija.sh <adresa baze> <datoteka.sql.gz>}"
@@ -26,7 +26,7 @@ verzija=$("$PSQL_BIN" "$BAZA" -XAtc "select vrijednost from public.postavke wher
 # pg_dump upozorava na kružne strane ključeve (oprema, blagajna): obnova zato učitava s isključenim okidačima
 "$PG_DUMP" "$BAZA" --data-only --no-owner --no-privileges -f "$RADNA/podaci.sql" \
   --table='public.*' --table='privatno.*' --table=auth.users --table=auth.identities \
-  --exclude-table=privatno.tajne --exclude-table=privatno.pinovi --exclude-table=privatno.tablet_sesije --exclude-table=privatno.radnje \
+  --exclude-table=privatno.tajne --exclude-table=privatno.pinovi --exclude-table=privatno.tablet_sesije --exclude-table=privatno.radnje --exclude-table=privatno.nadzor \
   2>"$RADNA/upozorenja.txt" || { cat "$RADNA/upozorenja.txt" >&2; exit 1; }
 { echo "-- Kopija baze Oružarstva, $(date -u '+%F %H:%M') UTC. Vraćanje: supabase/obnova.sh u glavnom repozitoriju."
   echo "-- verzija_sheme: $verzija"

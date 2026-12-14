@@ -22,7 +22,7 @@ PALO_PRIJE=0   # pale provjere prije numeriranih testova (obnova iz kopije); ne 
 # tablica nastala; dnevnik bez vremena, jer svako pokretanje sheme upisuje svoje retke) i brojača.
 TABLICE_KOPIJE="select format('%I.%I', n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where c.relkind = 'r' and ((n.nspname in ('public', 'privatno')
-    and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije'), ('privatno', 'radnje')))
+    and (n.nspname, c.relname) not in (('privatno', 'tajne'), ('privatno', 'pinovi'), ('privatno', 'tablet_sesije'), ('privatno', 'radnje'), ('privatno', 'nadzor')))
   or (n.nspname, c.relname) in (('auth', 'users'), ('auth', 'identities'))) order by 1"
 otisak_obnove() {
   local t r

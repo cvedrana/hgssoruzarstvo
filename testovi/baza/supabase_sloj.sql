@@ -12,6 +12,11 @@ begin
   end if;
 end $$;
 grant anon, authenticated, service_role to authenticator;
+-- uloga noćne kopije, kao u produkciji (README repozitorija s kopijama): samo čita, a smije upisati da je kopija napravljena
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'kopija') then create role kopija nologin bypassrls; end if;
+end $$;
+grant pg_read_all_data to kopija;
 
 -- Supabase zadano daje anon, authenticated i service_role sva prava na novim tablicama i funkcijama u shemi public.
 -- Shema ih zato mora sama oduzimati, pa testovi moraju krenuti od istog stanja.

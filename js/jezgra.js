@@ -49,7 +49,7 @@ function izOdgovora(t){
           expires_at: za > 0 ? sad + za : (Number(t.expires_at) || sad + 3600)};
 }
 /* Koju verziju baze (supabase/schema.sql, postavka verzija_sheme) ova aplikacija treba. */
-const SHEMA_TREBA = 20261255;
+const SHEMA_TREBA = 20261256;
 
 /* Tko je prijavljen na ovom uređaju (iz žetona sesije), i kad nema veze s bazom. */
 function korisnikIz(s){

@@ -3105,11 +3105,55 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261255'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261256'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
+
+-- ---------- nadzor (korak 66) ----------
+-- Noćna kopija nakon uspjeha upiše vrijeme (uloga „kopija“ smije samo to). Baza svako jutro provjeri je li kopija
+-- svježa i javi adminu kad nije, neovisno o GitHubovom rasporedu koji je kopiju zna preskočiti.
+create table if not exists privatno.nadzor (kljuc text primary key, kad timestamptz not null default now());
+create or replace function public.kopija_napravljena() returns void
+language sql security definer set search_path = public as
+$$ insert into privatno.nadzor (kljuc, kad) values ('kopija', now()) on conflict (kljuc) do update set kad = now() $$;
+revoke all on function public.kopija_napravljena() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'kopija') then
+    grant usage on schema public to kopija;
+    grant execute on function public.kopija_napravljena() to kopija;
+  end if;
+end $$;
+-- Zdravlje za dnevnu provjeru izvana (bez prijave): verzija sheme i koliko je sati od zadnje kopije. Ništa osobno.
+-- Pogled (radi s pravima vlasnika), jer anonimni ne smije zvati nijednu funkciju; ovo je jedino što anonimni čita.
+drop view if exists public.zdravlje;
+create view public.zdravlje as
+  select (select (vrijednost #>> '{}')::int from public.postavke where kljuc = 'verzija_sheme') as verzija,
+         (select round(extract(epoch from now() - kad) / 3600)::int from privatno.nadzor where kljuc = 'kopija') as kopija_sati;
+revoke all on public.zdravlje from public, anon, authenticated;
+grant select on public.zdravlje to anon, authenticated;
+-- Svako jutro: javi adminu kad je kopija starija od 36 sati (ili je nikad nije bilo) i počisti stari red obavijesti
+-- i dnevnik crona.
+create or replace function public.dnevni_nadzor() returns void
+language plpgsql security definer set search_path = public as $$
+declare v_kad timestamptz;
+begin
+  select kad into v_kad from privatno.nadzor where kljuc = 'kopija';
+  if v_kad is null or v_kad < now() - interval '36 hours' then
+    perform public.obavijest_oruzarima('Kopija baze kasni',
+      case when v_kad is null then 'Noćna kopija baze još nije zapisana.' else 'Zadnja noćna kopija baze je od '
+        || to_char(v_kad at time zone 'Europe/Zagreb', 'FMDD. FMMM. YYYY. u HH24:MI') || '. Provjeri posao „Kopija baze“ na GitHubu.' end,
+      '', 'kopija-' || public.danas(), true);
+  end if;
+  delete from public.obavijesti_red where poslano is not null and poslano < now() - interval '30 days';
+  delete from public.obavijesti_red where poslano is null and stvoreno < now() - interval '7 days';   -- nikad poslane
+  if to_regclass('cron.job_run_details') is not null then
+    execute 'delete from cron.job_run_details where end_time < now() - interval ''7 days''';
+  end if;
+end $$;
+revoke all on function public.dnevni_nadzor() from public, anon, authenticated;
 
 -- Jutarnje obavijesti u 7:00 UTC (8:00 zimi, 9:00 ljeti).
 create extension if not exists pg_cron;
 select cron.schedule('obavijesti-dnevno', '0 7 * * *', 'select public.dnevne_obavijesti()');
 select cron.schedule('obavijesti-ponovi', '*/5 * * * *', 'select public.obavijesti_ponovi()');
 select cron.schedule('tablet-sesije', '*/10 * * * *', 'select public.ocisti_tablet_sesije()');
+select cron.schedule('nadzor-dnevno', '30 6 * * *', 'select public.dnevni_nadzor()');   -- prije jutarnjih obavijesti
