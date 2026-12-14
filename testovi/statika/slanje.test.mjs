@@ -19,7 +19,7 @@ function okolina(red, pretplate, push) {
     if (s instanceof Error) throw s;
     return { ok: s < 300, status: s, text: async () => 'odgovor ' + s };
   };
-  const pripremi = async (poruka, p, hitno) => ({ zaglavlja: { Urgency: hitno ? 'high' : 'normal' }, tijelo: poruka });
+  const pripremi = async (poruka, p, hitno) => (p.endpoint.endsWith('kvar') ? Promise.reject(new Error('VAPID kvar')) : { zaglavlja: { Urgency: hitno ? 'high' : 'normal' }, tijelo: poruka });
   return { baza, poslano, env: { rest, fetch, pripremi } };
 }
 const o1 = { id: 1, clan_id: 'a', naslov: 'N', tekst: 'T', url: '', oznaka: 'x', hitno: true };
@@ -37,6 +37,7 @@ test('poslano: obavijest je označena brojem uređaja, sadržaj i hitnost idu se
   assert.deepEqual(await posaljiRed(o.env), { redova: 1, poslano: 1 });
   assert.equal(o.poslano.length, 1, 'tuđi uređaj ne dobiva obavijest');
   assert.equal(o.poslano[0].opc.headers.Urgency, 'high');
+  assert.ok(o.poslano[0].opc.signal instanceof AbortSignal, 'zahtjev servisu ima vremensko ograničenje');
   assert.deepEqual(JSON.parse(new TextDecoder().decode(o.poslano[0].opc.body)), { naslov: 'N', tekst: 'T', url: '', oznaka: 'x' });
   assert.deepEqual(zapis(o, 'obavijesti_red?id=eq.1'), { m: 'PATCH', put: 'obavijesti_red?id=eq.1', tijelo: { uredaja: 1, greska: '' } });
 });
@@ -82,4 +83,11 @@ test('greška kod jedne obavijesti ne zaustavlja ostale', async () => {
   assert.deepEqual(await posaljiRed(o.env), { redova: 2, poslano: 1 });
   assert.equal(zapis(o, 'rpc/vrati_u_red').tijelo.p_id, 1);
   assert.equal(zapis(o, 'obavijesti_red?id=eq.2').tijelo.uredaja, 1);
+});
+
+test('kvar pri šifriranju ili potpisu: obavijest se vraća u red, ništa se ne šalje', async () => {
+  const o = okolina([o1], [uredaj(7, 'a', 'https://fcm.googleapis.com/kvar')], () => 201);
+  await posaljiRed(o.env);
+  assert.equal(o.poslano.length, 0);
+  assert.match(zapis(o, 'rpc/vrati_u_red').tijelo.p_greska, /VAPID kvar/);
 });

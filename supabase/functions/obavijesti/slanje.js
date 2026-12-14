@@ -16,7 +16,8 @@ export async function posaljiRed({ rest, fetch, pripremi }) {
     for (const p of pretplate.filter((x) => x.clan_id === o.clan_id)) {
       try {
         const { zaglavlja, tijelo } = await pripremi(poruka, p, o.hitno);
-        const r = await fetch(p.endpoint, { method: 'POST', headers: zaglavlja, body: tijelo });
+        // push servis koji ne odgovara ne smije potrošiti vrijeme funkcije svima iza njega
+        const r = await fetch(p.endpoint, { method: 'POST', headers: zaglavlja, body: tijelo, signal: AbortSignal.timeout(15000) });
         if (r.status === 404 || r.status === 410) await rest('obavijesti_pretplate?id=eq.' + p.id, { method: 'DELETE' });
         else if (r.ok) ok++;
         else {

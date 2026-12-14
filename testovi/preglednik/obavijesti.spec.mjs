@@ -8,7 +8,7 @@ const sql = (n) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR
 const KRAJ = 'https://fcm.googleapis.com/fcm/send/test-uredaj-72';
 
 async function lazniPush(page) {
-  // testni poslužitelj ne daje VAPID ključ; ovdje se daje (javni ključ iz config.js)
+  // testni poslužitelj daje config.js bez VAPID ključa (posluzitelj.mjs); ovdje se daje javni ključ iz config.js
   await page.route(/\/config\.js(\?|$)/, async (r) => {
     const t = await (await r.fetch()).text();
     await r.fulfill({ contentType: 'application/javascript', body: t.replace('VAPID_JAVNI: ""', 'VAPID_JAVNI: "BCkNseFqdPjysAdIeJANSTTRzkVYMuOIRM3Wl8sonyMrzO8vVGoG-UTlb3_VkRaX2Pe2muQ7frFE9N6vFEwuW-Q"') });
@@ -48,10 +48,12 @@ test('član uključi obavijesti: pretplata stiže u bazu, a isključivanje je br
   expect(sql(`select p.clan_id = c.id from public.obavijesti_pretplate p, public.clanovi c where p.endpoint = '${KRAJ}' and c.email = 'clan@test.hr'`)).toBe('t');
 
   // probna obavijest ide u red za tog člana
+  const uRedu = () => Number(sql(`select count(*) from public.obavijesti_red r join public.clanovi c on c.id = r.clan_id where c.email = 'clan@test.hr' and r.naslov = 'Obavijesti rade'`));
+  const prije = uRedu();
   await page.evaluate(() => obavijestiForm());
   await page.locator('#sheet').getByRole('button', { name: 'Pošalji probnu obavijest' }).click();
   await expect(poruka(page)).toContainText('Probna obavijest je poslana');
-  expect(sql(`select count(*) from public.obavijesti_red r join public.clanovi c on c.id = r.clan_id where c.email = 'clan@test.hr' and r.poslano is null`)).not.toBe('0');
+  expect(uRedu()).toBe(prije + 1);
 
   await page.evaluate(() => obavijestiForm());
   await page.locator('#sheet').getByRole('button', { name: 'Isključi na ovom uređaju' }).click();

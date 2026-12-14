@@ -69,6 +69,38 @@ select t.ok((select poslano is not null from public.obavijesti_red where oznaka 
 update public.obavijesti_red set poslano = now() - interval '11 minutes', pokusaja = 5, uredaja = null where oznaka = 'proba-ponovno';
 select public.obavijesti_ponovi();
 select t.ok((select poslano is not null from public.obavijesti_red where oznaka = 'proba-ponovno'), 'nakon pet pokušaja zapela obavijest se ne vraća');
+update public.obavijesti_red set poslano = now() - interval '2 hours', pokusaja = 1, uredaja = null where oznaka = 'proba-ponovno';
+select public.obavijesti_ponovi();
+select t.ok((select poslano is not null from public.obavijesti_red where oznaka = 'proba-ponovno'), 'stara zapela obavijest (prije nadogradnje) se ne šalje iznenada');
+-- zapela, a s istom oznakom već čeka novija: novija ostaje, zapela je zamijenjena (bez greške jedinstvenog indeksa)
+delete from public.obavijesti_red;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Stara', '', 'proba-ista');
+update public.obavijesti_red set poslano = now() - interval '11 minutes', pokusaja = 1;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Nova', '', 'proba-ista');
+update public.obavijesti_red set ponovi_nakon = now() - interval '1 second', pokusaja = 1 where tekst = 'Nova';   -- čeka novi pokušaj nakon greške
+delete from net.pozivi;
+select public.obavijesti_ponovi();
+select t.ok((select count(*) from public.obavijesti_red where oznaka = 'proba-ista' and poslano is null) = 1
+         and (select uredaja = 0 from public.obavijesti_red where tekst = 'Stara'), 'zapela obavijest s novijom koja čeka je zamijenjena');
+select t.ok((select count(*) from net.pozivi) = 1, 'ponovno slanje ne pada, pa novija obavijest odlazi');
+-- dvije zapele s istom oznakom: ponovno ide samo novija
+delete from public.obavijesti_red;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Prva', '', 'proba-dvije');
+update public.obavijesti_red set poslano = now() - interval '20 minutes', pokusaja = 1;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Druga', '', 'proba-dvije');
+update public.obavijesti_red set poslano = now() - interval '15 minutes', pokusaja = 1 where tekst = 'Druga';
+select public.obavijesti_ponovi();
+select t.ok((select poslano is null from public.obavijesti_red where tekst = 'Druga') and (select uredaja = 0 from public.obavijesti_red where tekst = 'Prva'),
+  'od dvije zapele s istom oznakom ponovno ide samo novija');
+-- vrati_u_red: novija s istom oznakom čeka, pa se starija završava (ne izgleda kao zapela)
+delete from public.obavijesti_red;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Stara', '', 'proba-zam');
+update public.obavijesti_red set poslano = now(), pokusaja = 1;
+select public.obavijest(t.id('clan@test.hr'), 'Proba', 'Nova', '', 'proba-zam');
+select t.servis();
+select t.ok(not public.vrati_u_red((select id from public.obavijesti_red where tekst = 'Stara'), '503'), 'zamijenjena obavijest se ne vraća u red');
+reset role;
+select t.ok((select uredaja = 0 from public.obavijesti_red where tekst = 'Stara'), 'i označena je kao završena');
 select t.ok((select count(*) from cron.job where jobname = 'obavijesti-ponovi') = 1, 'ponovno slanje je u rasporedu');
 select t.kao('oruzar@test.hr');
 select t.greska($$ select public.vrati_u_red(1, 'x') $$, 'permission denied', 'član ne dira red obavijesti');

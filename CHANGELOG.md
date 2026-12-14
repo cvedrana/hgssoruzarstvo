@@ -3,7 +3,8 @@
 ## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI, obavijesti (koraci 61 do 72)
 
 - Obavijesti od kraja do kraja (korak 72):
-  - Ispravak: obavijest koju je funkcija preuzela, a pala je usred slanja, više se ne gubi. Ponovno slanje svakih 5 minuta vraća je u red nakon 10 minuta (najviše 5 pokušaja).
+  - Ispravak: obavijest koju je funkcija preuzela, a pala je usred slanja, više se ne gubi. Ponovno slanje svakih 5 minuta vraća je u red nakon 10 minuta (najviše 5 pokušaja). Ako s istom oznakom već čeka novija, ide samo novija. Starije od sat vremena (npr. iz vremena prije nadogradnje) se ne šalju.
+  - Push servis koji ne odgovara 15 sekundi računa se kao privremena greška, pa ne zaustavlja slanje ostalih.
   - Slanje je izdvojeno u `supabase/functions/obavijesti/slanje.js` i testirano protiv lažnog push servisa: isporuka, istekla pretplata (410), privremena greška (429, 5xx, nema veze) i trajna greška.
   - Test u pregledniku: uključivanje, probna obavijest i isključivanje na uređaju, te poruka kad su obavijesti zabranjene.
   - Za postojeću bazu ponovno pokreni `supabase/schema.sql`. Funkciju `obavijesti` objavljuje CI.
