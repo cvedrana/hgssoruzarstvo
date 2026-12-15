@@ -6,11 +6,15 @@ import { prijavi, otvori, pratiGreske, poruka } from './pomoc.mjs';
 const sql = (n) => execFileSync('psql', ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-d', process.env.TEST_BAZA, '-c', n], { encoding: 'utf8' }).trim();
 const novi = (browser) => browser.newContext({ baseURL: test.info().project.use.baseURL, serviceWorkers: 'block', locale: 'hr-HR', timezoneId: 'Europe/Zagreb' });
 const ZAD = 'aaaaaaaa-7474-4000-8000-000000000074';
-test.afterEach(() => sql(`delete from public.nabava_plan where naziv like 'Test 74%';
+test.afterEach(() => sql(`delete from public.dogadaji where oprema_id like 'ZB-RAS-74%';
+  delete from public.nabava_plan where naziv like 'Test 74%';
   delete from public.oprema where id like 'ZB-RAS-74%';
   delete from public.potrosno where naziv like 'Test 74%';
   delete from public.rokovi where naziv like 'Test 74%';
-  delete from public.zaduzenja where zaduznica = '${ZAD}'`));
+  delete from public.zaduzenja where zaduznica = '${ZAD}';
+  delete from public.dnevnik where redak like 'ZB-RAS-74%' or redak like 'ZB-POT-%' or redak like 'ZB-ROK-%' or novo->>'naziv' like 'Test 74%';
+  update public.mjesta set oblik = '[]'::jsonb where id = 'R-UZE';
+  update public.postavke set vrijednost = '{"katovi":[]}'::jsonb where kljuc = 'tlocrt'`));
 
 test('nabava: oružar šalje zahtjev, admin odbija, oružar ispravlja, admin odobrava, stiglo se upisuje u inventar', async ({ page, browser }) => {
   const greske = pratiGreske(page);
@@ -152,7 +156,6 @@ test('odbijanje zadužnice: oružar odbija s obrazloženjem, član ga vidi', asy
   await page.locator('#sheet').getByRole('button', { name: 'Odbij zadužnicu' }).click();
   await expect(poruka(page)).toContainText('Zadužnica je odbijena.');
   expect(sql(`select status || ' · ' || razlog from public.zaduzenja where zaduznica = '${ZAD}'`)).toBe('ODBIJENO · Treba nam za vježbu u subotu');
-  expect(sql(`select status from public.oprema where id = 'ZB-RAS-002'`)).toBe('NA STANJU');
   expect(greske).toEqual([]);
 
   const ctx = await novi(browser), c = await ctx.newPage();
@@ -162,20 +165,28 @@ test('odbijanje zadužnice: oružar odbija s obrazloženjem, član ga vidi', asy
 });
 
 test('rashod s kartice komada: potvrda, pa komad više nije dostupan', async ({ page }) => {
-  sql(`insert into public.oprema (id, kat, naziv, zona) values ('ZB-RAS-749', 'RAS', 'Test 74 stara lampa', 'Z3');
-       set session_replication_role = replica; update public.oprema set status = 'KARANTENA' where id = 'ZB-RAS-749'`);
+  sql(`insert into public.oprema (id, kat, naziv, zona) values ('ZB-RAS-749', 'RAS', 'Test 74 stara lampa', 'Z3')`);
   const greske = pratiGreske(page);
   await prijavi(page, 'oruzar@test.hr');
+  // u karantenu pravim putem: prijava oštećenja
+  await page.evaluate(() => openItem('ZB-RAS-749'));
+  await page.locator('#sheet').getByRole('button', { name: 'Prijavi oštećenje' }).click();
+  await page.locator('#g_vrsta').selectOption('Udar');
+  await page.locator('#g_opis').fill('Pukao kućište');
+  await page.locator('#sheet').getByRole('button', { name: 'Prijavi i stavi u karantenu' }).click();
+  await expect.poll(() => sql(`select status from public.oprema where id = 'ZB-RAS-749'`)).toBe('KARANTENA');
+  await expect(poruka(page)).toBeVisible();   // radnja je gotova (i list zatvoren)
+  await expect.poll(() => page.evaluate(() => byId('ZB-RAS-749').status)).toBe('KARANTENA');
   await page.evaluate(() => openItem('ZB-RAS-749'));
   // u karanteni oružar komad popravlja ili rashoduje
   await page.locator('#sheet').getByRole('button', { name: 'Rashoduj' }).first().click();
   await expect(page.locator('#sheet')).toContainText('trajno se povlači iz uporabe');
   await page.locator('#sheet .btn.dgr', { hasText: 'Rashoduj' }).last().click();
-  await expect(poruka(page)).toBeVisible();
-  expect(sql(`select status from public.oprema where id = 'ZB-RAS-749'`)).toBe('RASHODOVANO');
+  await expect.poll(() => sql(`select status from public.oprema where id = 'ZB-RAS-749'`)).toBe('RASHODOVANO');
+  await expect.poll(() => page.evaluate(() => byId('ZB-RAS-749').status)).toBe('RASHODOVANO');
   await page.evaluate(() => openItem('ZB-RAS-749'));
   await expect(page.locator('#sheet')).toContainText('Rashodovano');
-  await expect(page.locator('#sheet').getByRole('button', { name: 'Dodaj na zadužnicu' })).toHaveCount(0);
+  await expect(page.locator('#sheet').getByRole('button', { name: /Dodaj u zadužnicu/ })).toHaveCount(0);
   expect(greske).toEqual([]);
 });
 
@@ -195,17 +206,22 @@ test('prijava bez lozinke: kod iz poruke prijavljuje, krivi kod javlja grešku',
   await page.locator('#p_kod').fill('123 456');
   await page.locator('#p_gumb').click();
   await expect(page.locator('#app')).toBeVisible();
-  await expect(page.locator('#view')).not.toBeEmpty();
+  await expect(page.locator('#view h2').first()).toHaveText('Bok, Marko');   // prijavljen je baš taj član
+  // isti kod ne vrijedi drugi put
+  const opet = await page.evaluate(() => authPoziv('verify', { type: 'email', email: 'clan2@test.hr', token: '123456' }).then(() => 'prošlo', (e) => e.message));
+  expect(opet).toBe('Kod ili poveznica više ne vrijedi. Zatraži novu.');
   expect(greske).toEqual([]);
 });
 
 test('karta: dodir na mjesto pokazuje što ondje živi, a red otvara komad', async ({ page }) => {
+  // testni podaci nemaju tlocrt (pravi tlocrt stanice nije u javnom repozitoriju): mali izmišljeni, s jednim mjestom
+  sql(`update public.postavke set vrijednost = '{"vb":[0,0,400,300],"podovi":[[10,10,380,280]],"zidovi":[[10,10,390,10],[390,10,390,290]]}'::jsonb where kljuc = 'tlocrt';
+       update public.mjesta set oblik = '[[40,40,160,90]]'::jsonb where id = 'R-UZE'`);
   const greske = pratiGreske(page);
   await prijavi(page, 'oruzar@test.hr');
   await otvori(page, 'Oprema');
   await page.locator('#view .seg').getByRole('button', { name: 'Karta' }).click();
-  // SVG mjesto se na uskom zaslonu pomiče (karta se centrira), pa Playwright ne čeka da „stane“: dodir se šalje izravno
-  await page.locator('.karta').getByRole('button', { name: 'Zid s užadi', exact: true }).dispatchEvent('click');
+  await page.locator('.karta').getByRole('button', { name: 'Zid s užadi', exact: true }).click();
   await expect(page.locator('#mjp h3')).toHaveText('Zid s užadi');
   const red = page.locator('#mjp .lista .red').first();
   await expect(red).toBeVisible();

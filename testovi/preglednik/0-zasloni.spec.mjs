@@ -36,7 +36,7 @@ async function ujednaciDatume(page) {
 async function snimi(page, ime) {
   await page.evaluate(() => document.fonts.ready);
   await ujednaciDatume(page);
-  await expect(page).toHaveScreenshot(ime + '.png', { fullPage: false, mask: [page.locator('.toast, #toast, svg.zig')], maxDiffPixelRatio: 0.01 });
+  await expect(page).toHaveScreenshot(ime + '.png', { fullPage: false, mask: [page.locator('.toast, #toast, svg.zig')], maxDiffPixels: 150 });
 }
 
 for (const izgled of ['tamni', 'svijetli']) {
