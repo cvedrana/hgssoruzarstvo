@@ -1,5 +1,11 @@
 # Promjene
 
+## 2026-12-15: preostali tokovi i snimke zaslona (korak 74)
+
+- Testovi u pregledniku za tokove koji ih dosad nisu imali: nabava (zahtjev, odbijanje, ispravak, odobrenje, naručeno, upis u inventar), potrošni materijal i rokovi (dodavanje, lista za nabavu, istek, uređivanje, brisanje), odbijanje zadužnice s obrazloženjem, rashod s kartice komada, prijava kodom iz poruke i karta.
+- Usporedba izgleda: osam zaslona u tamnom i svijetlom izgledu uspoređuje se sa snimkama u repozitoriju (u CI-ju). Upute su u CONTRIBUTING.
+- Testni poslužitelj glumi i prijavu kodom iz poruke.
+
 ## 2026-12-14: nadzor, sigurnost, brzina, privatnost, dokumentacija, CI, obavijesti, roba (koraci 61 do 73)
 
 - Roba i fotografije zadužnice (korak 73):

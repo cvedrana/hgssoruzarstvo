@@ -8,3 +8,6 @@ playwright-report/
 # kopije baze (osobni podaci) nikad u ovaj javni repozitorij
 kopije/
 *.sql.gz
+
+# snimke zaslona s Maca (usporedba vrijedi samo za snimke s Linuxa iz CI-ja)
+testovi/preglednik/*-snapshots/*-darwin.png
