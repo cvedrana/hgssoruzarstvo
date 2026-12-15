@@ -1796,6 +1796,10 @@ begin
   if exists (select 1 from public.clanovi where id = p_clan and uloga = 'stanica') then raise exception 'Tablet u stanici ne dobiva robu.'; end if;
   -- Zahtjev se zatvara prvi: ako je već riješen (npr. dvostruki dodir), ništa se ne izdaje.
   if p_zahtjev is not null then
+    -- korak 73: zahtjev se zatvara samo izdavanjem tom članu (artikl i veličina smiju biti zamjenski)
+    if exists (select 1 from public.roba_zahtjevi where id = p_zahtjev and clan <> p_clan) then
+      raise exception 'Taj zahtjev je drugog člana.';
+    end if;
     update public.roba_zahtjevi set status = 'IZDANO', odlucio = public.moje_ime(), odluceno = public.danas()
      where id = p_zahtjev and status in ('CEKA','NARUCENO');
     if not found then raise exception 'Taj zahtjev je već riješen.'; end if;
@@ -3138,7 +3142,7 @@ end $$;
 -- Verzija sheme: povećaj je (datum izmjene) kad aplikacija počne trebati nešto novo iz baze,
 -- i istu vrijednost upiši u SHEMA_TREBA u js/jezgra.js. Ako je baza starija od aplikacije,
 -- oružar u aplikaciji vidi upozorenje da treba ponovno pokrenuti ovu datoteku.
-insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261259'::jsonb)
+insert into public.postavke(kljuc, vrijednost) values ('verzija_sheme', '20261260'::jsonb)
 on conflict (kljuc) do update set vrijednost = excluded.vrijednost;
 
 -- ---------- nadzor (korak 66) ----------

@@ -355,7 +355,7 @@ async function posaljiZaduznicu(){
     const z = await rpc("zatrazi_vise", {p_oprema: ids, p_rok: rok, p_svrha: svrha});
     gotovo(); KOS_SL = [];
     if(sl.length && z){ try{ await posaljiSlike(z, "UZETO", sl); pr = "Zadužnica i fotografija su poslane oružaru."; }
-      catch(e){ pr = "Zadužnica je poslana, ali fotografija nije. Dodaj je na kartici zadužnice."; } }
+      catch(e){ pr = e.spremljeno ? "Zadužnica je poslana, ali dio fotografija nije. Dodaj ih na kartici zadužnice." : "Zadužnica je poslana, ali fotografija nije. Dodaj je na kartici zadužnice."; } }
   });
   if(ok) toast(pr, pr.includes("nije") ? "warn" : "ok");
 }
