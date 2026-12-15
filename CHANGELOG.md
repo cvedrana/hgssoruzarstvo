@@ -1,5 +1,9 @@
 # Promjene
 
+## 2026-12-15: priručnik
+
+- Priručnik za korisnike u `docs/prirucnik/`: cijeli (62 stranice) i samo za članove (33 stranice), sa snimkama zaslona. Uz njega su izvor teksta, snimke i skripte kojima se snimke i PDF rade iznova.
+
 ## 2026-12-15: preostali tokovi i snimke zaslona (korak 74)
 
 - Testovi u pregledniku za tokove koji ih dosad nisu imali: nabava (zahtjev, odbijanje, ispravak, odobrenje, naručeno, upis u inventar), potrošni materijal i rokovi (dodavanje, lista za nabavu, istek, uređivanje, brisanje), odbijanje zadužnice s obrazloženjem, rashod s kartice komada, prijava kodom iz poruke i karta.

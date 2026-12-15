@@ -1,0 +1,1161 @@
+<!-- Izvor priručnika. Gradi se skriptom skripte/gradi.mjs: <slika s="ime">opis</slika> postaje slika iz mape snimke,
+     poglavlja s data-izd="puni" ne ulaze u izdanje za članove, a sadržaj i brojevi poglavlja dodaju se sami. -->
+<section class="naslovnica">
+  <img class="znak" src="../../../ikone/znak-hgss.png" alt="">
+  <h1 class="nasl">Oružarstvo — priručnik</h1>
+  <p class="podn">HGSS stanica Zlatar Bistrica</p>
+  <p class="izd-ime">{{IZDANJE}}</p>
+  <div class="dno">
+    <p>prosinac 2026.</p>
+    <p>za aplikaciju od 15. 12. 2026.</p>
+  </div>
+</section>
+
+<section class="sadrzaj-str">
+  <h1 class="bez-broja">Sadržaj</h1>
+  <div id="sadrzaj"></div>
+  <div class="napomena-o">
+    <p><b>Kako čitati priručnik.</b> Nazivi gumba i polja pišu se masno, točno kako ih pokazuje aplikacija, npr. <b>Dodaj u zadužnicu</b>.
+    Većina snimki je s mobitela, u tamnom izgledu. Podaci na snimkama su izmišljeni (probni članovi i oprema), a karta stanice je ilustracija.</p>
+  </div>
+</section>
+
+<!-- ===================================================================== 1 -->
+<section class="pog" id="uvod">
+<h1>Uvod</h1>
+
+<h2>Čemu služi aplikacija</h2>
+<p>Oružarstvo je aplikacija za opremu stanice. U njoj vidiš svu opremu komad po komad, gdje živi u stanici i je li slobodna.
+Opremu zadužuješ zadužnicom, javljaš povrat i prijavljuješ oštećenje. Oružar u njoj vodi preglede sigurnosne opreme, karantenu,
+servis, robu, nabavu, potrošni materijal i rokove. Admin (pročelnik) uz to odlučuje o nabavi i vodi blagajnu.</p>
+<p>Aplikacija radi na mobitelu, tabletu i računalu. Svi rade nad istim podacima, pa ono što jedan upiše, drugi odmah vidi.</p>
+
+<h2>Uloge</h2>
+<table class="tab">
+<tr><th>Uloga</th><th>Što radi</th></tr>
+<tr><td><b>Član</b></td><td>Pregledava opremu i kartu, slaže zadužnicu, javlja povrat, prijavljuje oštećenje, traži robu i postavlja PIN za tablet.</td></tr>
+<tr><td><b>Oružar</b></td><td>Sve što i član, a uz to odobrava zadužnice, izdaje opremu, zaprima povrat, upisuje preglede i servis, vodi karantenu, unos opreme, naljepnice, robu, nabavu, potrošni materijal, rokove i članove. Vidi vrijednost opreme, dnevnik i izvještaje.</td></tr>
+<tr><td><b>Admin (pročelnik)</b></td><td>Ista prava kao oružar. Uz to odobrava ili odbija zahtjeve za nabavu, vodi blagajnu i dežurstva, daje ulogu admina i pravo na blagajnu.</td></tr>
+<tr><td><b>Blagajnik</b></td><td>Nije zasebna uloga, nego pravo koje admin da članu ili oružaru: tada vodi blagajnu i dežurstva.</td></tr>
+<tr><td><b>Tablet u stanici</b></td><td>Zajednički tablet. Sam ništa ne mijenja: član na njemu odabere sebe, upiše PIN i radi sa svojim pravima, najviše 30 minuta.</td></tr>
+</table>
+<p class="nap">Tko nije na popisu članova, ne vidi ništa, ni kad se prijavi. Ta pravila provodi baza, ne samo zaslon.</p>
+
+<h2>Kako otvoriti aplikaciju</h2>
+<p>Aplikacija je internetska stranica. Otvori je u pregledniku na adresi:</p>
+<p class="adresa">https://cvedrana.github.io/hgssoruzarstvo/</p>
+<p>Na Androidu koristi Chrome, a na iPhoneu Safari. Adresu ti može poslati i oružar. Naljepnice s QR kodom vode na istu adresu.</p>
+
+<h2>Ikona na početnom zaslonu</h2>
+<p>Aplikaciju možeš dodati na početni zaslon mobitela. Tada se otvara kao obična aplikacija, preko cijelog zaslona.</p>
+<div class="dva">
+<div>
+<h3>Android (Chrome)</h3>
+<ol>
+<li>Otvori adresu aplikacije u Chromeu.</li>
+<li>Dodirni izbornik s tri točke u gornjem desnom kutu.</li>
+<li>Odaberi <b>Dodaj na početni zaslon</b> ili <b>Instaliraj aplikaciju</b>.</li>
+<li>Potvrdi. Na početnom zaslonu pojavi se ikona Oružarstvo.</li>
+</ol>
+</div>
+<div>
+<h3>iPhone (Safari)</h3>
+<ol>
+<li>Otvori adresu aplikacije u Safariju.</li>
+<li>Dodirni <b>Dijeli</b> (kvadrat sa strelicom prema gore).</li>
+<li>Odaberi <b>Dodaj na početni zaslon</b>, pa <b>Dodaj</b>.</li>
+<li>Ubuduće otvaraj Oružarstvo s početnog zaslona.</li>
+</ol>
+</div>
+</div>
+<p class="nap"><b>iPhone:</b> obavijesti na mobitel rade samo kad je aplikacija dodana na početni zaslon i otvorena odande (iOS 16.4 ili noviji).</p>
+
+<h2>Prijava lozinkom</h2>
+<div class="uz"><div>
+<ol>
+<li>Upiši <b>E-pošta</b>: adresu s kojom si na popisu članova.</li>
+<li>Upiši <b>Lozinka</b>.</li>
+<li>Dodirni <b>Prijavi se</b>.</li>
+</ol>
+<p>Početnu lozinku dobiješ od oružara. Lozinka ima najmanje 10 znakova.</p>
+<p class="nap">Ako piše „Ova adresa e-pošte nije na popisu članova“, javi oružaru adresu s kojom se prijavljuješ. Ako piše „Tvoj račun je isključen“, javi se oružaru ili adminu.</p>
+</div><slika s="u-prijava">Prijava e-poštom i lozinkom.</slika></div>
+
+<h2>Prva prijava: postavi svoju lozinku</h2>
+<div class="uz"><div>
+<p>Početna lozinka služi samo za prvu prijavu. Dok ne postaviš svoju, aplikacija pokazuje samo ovaj obrazac.</p>
+<ol>
+<li>Upiši <b>Nova lozinka</b>: najmanje 10 znakova, drukčija od početne.</li>
+<li>Upiši je još jednom u <b>Ponovi lozinku</b>.</li>
+<li>Dodirni <b>Spremi lozinku</b>.</li>
+</ol>
+<p>Nakon toga se otvara Početna. Ako je prije prijave skenirana naljepnica, otvara se kartica tog komada.</p>
+</div><slika s="u-prva-lozinka">Prva prijava traži novu lozinku.</slika></div>
+
+<h2>Prijava bez lozinke, kodom iz e-pošte</h2>
+<p>Ako ne znaš lozinku, možeš se prijaviti poveznicom ili kodom koji stiže e-poštom.</p>
+<div class="par">
+<slika s="u-prijava-poveznica">Poveznica ispod gumba Prijavi se.</slika>
+<slika s="u-kod">Upis koda iz poruke.</slika>
+</div>
+<ol>
+<li>Upiši svoju e-poštu, a lozinku ostavi praznu.</li>
+<li>Dodirni <b>Prijava bez lozinke, poveznicom na e-poštu</b>.</li>
+<li>Otvori poruku i dodirni poveznicu na istom uređaju. Aplikacija se otvori prijavljena.</li>
+<li>Ako se poveznica otvori u drugom pregledniku, vrati se u aplikaciju, upiši <b>Kod iz poruke</b> i dodirni <b>Prijavi me kodom</b>.</li>
+</ol>
+<p class="nap">Kad se prijaviš, postavi lozinku u izborniku (<b>Više</b>, <b>Promijeni lozinku</b>). Lozinkom se poslije prijavljuješ odmah, bez čekanja poruke.</p>
+
+<h2>Zaslon i kretanje</h2>
+<p>Na dnu zaslona je traka s pet gumba:</p>
+<ul>
+<li><b>Početna</b>: što je kod tebe i što treba napraviti. Broj u krugu kaže koliko toga čeka.</li>
+<li><b>Oprema</b>: popis opreme, pločice po vrsti spašavanja i karta stanice.</li>
+<li>Okrugli gumb u sredini: <b>skeniraj naljepnicu</b>.</li>
+<li><b>Zadužnice</b>: tvoje zadužnice (kod oružara sve zadužnice).</li>
+<li><b>Više</b>: izbornik s ostalim karticama i postavkama.</li>
+</ul>
+<p>Kartica komada, obrasci i izbornik otvaraju se kao list preko zaslona. List zatvaraš s <b>×</b>, gumbom <b>Natrag</b> na mobitelu ili dodirom izvan lista.
+Ako u obrascu ima nespremljenih izmjena, aplikacija pita: „Izmjene nisu spremljene. Želiš li ih odbaciti?“ Odaberi <b>Nastavi uređivati</b> ili <b>Odbaci izmjene</b>.</p>
+<p>Poruke o uspjehu i greškama pojavljuju se kratko na dnu zaslona. Neke imaju gumb <b>Poništi</b>.</p>
+
+<h2>Izbornik Više, promjena lozinke i odjava</h2>
+<div class="uz"><div>
+<p>Dodirni <b>Više</b> u donjoj traci. Na vrhu je tvoja e-pošta i uloga, a ispod:</p>
+<ul>
+<li>kartice koje nisu u donjoj traci (npr. <b>Roba</b>);</li>
+<li><b>Izgled</b>: tamni, svijetli ili kao mobitel;</li>
+<li><b>Obavijesti na mobitel</b>;</li>
+<li><b>PIN za tablet u stanici</b>;</li>
+<li><b>Osvježi podatke</b>: ponovno učita podatke;</li>
+<li><b>Promijeni lozinku</b>;</li>
+<li><b>Odjava</b>.</li>
+</ul>
+</div><slika s="u-vise-clan">Izbornik Više kod člana.</slika></div>
+
+<div class="uz"><div>
+<h3>Promjena lozinke</h3>
+<ol>
+<li>Dodirni <b>Više</b>, pa <b>Promijeni lozinku</b>.</li>
+<li>Upiši <b>Nova lozinka</b> i <b>Ponovi lozinku</b>: najmanje 10 znakova, drukčija od dosadašnje.</li>
+<li>Dodirni <b>Spremi lozinku</b>.</li>
+</ol>
+<p class="nap">Promjena lozinke briše PIN za tablet. Novi PIN postavi u <b>Više</b>, <b>PIN za tablet u stanici</b>.</p>
+<h3>Odjava</h3>
+<ol>
+<li>Dodirni <b>Više</b>, pa <b>Odjava</b>.</li>
+<li>Potvrdi s <b>Odjavi me</b>.</li>
+</ol>
+<p>Odjava vrijedi samo za ovaj uređaj. S uređaja se brišu spremljeni podaci, zadužnica u pripremi i obavijesti, pa sljedeći korisnik ne vidi ništa tvoje.</p>
+</div><slika s="u-lozinka">Promjena lozinke.</slika></div>
+</section>
+
+<!-- ===================================================================== 2 -->
+<section class="pog" id="za-sve">
+<h1>Za sve</h1>
+<p class="uvodno">Ovo poglavlje vrijedi za svakoga: člana, oružara i admina.</p>
+
+<h2>Početna</h2>
+<div class="uz"><div>
+<p>Početna odmah kaže što je kod tebe i do kada.</p>
+<ul>
+<li>Na vrhu je pozdrav i rečenica, npr. „Kod tebe su 3 komada. Prvi povrat je u nedjelju, 20. 12.“ Kad nešto kasni, piše koliko.</li>
+<li>Oznaka <b>Zona 0 je spremna</b> ili <b>Zona 0 nije spremna</b> kaže je li oprema za akciju na mjestu, pregledana i u roku.</li>
+<li><b>Skeniraj naljepnicu</b> i <b>Nova zadužnica</b> su dvije najčešće radnje.</li>
+<li><b>Kod mene</b>: oprema složena po roku povrata, pa trajno zadužena osobna oprema, pa ono čiji je povrat javljen. Uz komad piše i kad mu ističe pregled ili servis.</li>
+<li>Ispod su tvoje zadužnice na čekanju, odbijeni zahtjevi iz zadnjih 14 dana i tvoji zahtjevi za robu.</li>
+</ul>
+<p>Oružar i admin na Početnoj vide popis poslova (vidi poglavlje Oružar).</p>
+</div><slika s="z-pocetna-clan">Početna člana.</slika></div>
+
+<h2>Oprema: Po vrsti</h2>
+<div class="uz"><div>
+<p>Dodirni <b>Oprema</b>. Prvo se otvara prikaz <b>Po vrsti</b>: pločice po vrsti spašavanja (tehničko, prva pomoć, transport, voda, zima, rasvjeta i veze…).</p>
+<ul>
+<li>Na pločici piše koliko je komada na mjestu, npr. „9 od 13 na mjestu“, a traka to pokazuje.</li>
+<li>Zlatna oznaka, npr. „3 pregleda“, znači da dio te opreme nije za uporabu (istekao pregled ili servis, karantena).</li>
+<li>Dodir na pločicu otvara popis samo te vrste.</li>
+</ul>
+<p>Gore su tri prikaza: <b>Po vrsti</b>, <b>Popis</b> i <b>Karta</b>.</p>
+</div><slika s="z-oprema-vrste">Oprema po vrsti spašavanja.</slika></div>
+
+<h2>Popis, pretraga i filtri</h2>
+<div class="uz"><div>
+<p><b>Popis</b> pokazuje svu opremu. Jednaki komadi na istom mjestu su jedan redak s brojem, npr. „Petzl Am'D Carabiner × 5“. Sadržaj kompleta vidi se u kompletu.</p>
+<p>U svakom retku je kategorija, naziv, oznaka, mjesto i stanje. Zeleno <b>Dostupno</b> znači da se komad može zadužiti. Ako je kod nekoga, piše kod koga i do kada.</p>
+<h3>Pretraga</h3>
+<p>Upiši u polje na vrhu dio naziva, oznake, proizvođača ili mjesta. Kvačice i padeži nisu važni, a hrvatske riječi vode do kategorije: „karabiner“, „kaciga“, „uže“, „lampa“.</p>
+<h3>Filtri</h3>
+<ul>
+<li>Gumbi s kategorijama (<b>Sve</b>, <b>Užad</b>, <b>Kacige</b>…) suzuju popis.</li>
+<li><b>Samo dostupno</b> skriva sve što se trenutno ne može zadužiti.</li>
+<li><b>Sve zone</b> bira zonu.</li>
+<li><b>Po nazivu</b> ili <b>Dostupno prvo</b> mijenja poredak.</li>
+<li><b>Poništi filtre</b> vraća sve.</li>
+</ul>
+</div><slika s="z-oprema-popis">Popis opreme.</slika></div>
+<div class="par">
+<slika s="z-oprema-filtri">Kategorija Užad i Samo dostupno.</slika>
+<slika s="z-oprema-trazi">Pretraga riječju „karabiner“.</slika>
+</div>
+
+<h2>Skupina jednakih komada</h2>
+<div class="uz"><div>
+<p>Dodir na redak s brojem (npr. „× 5“) otvara skupinu:</p>
+<ul>
+<li><b>Gdje je</b>: mjesto u stanici, s malom kartom.</li>
+<li><b>Na zadužnicu</b>: minusom i plusom odaberi koliko komada želiš, pa dodirni <b>Dodaj na zadužnicu</b>. Aplikacija sama uzima slobodne komade.</li>
+<li><b>Komadi</b>: svaki komad s oznakom i stanjem. Dodir otvara njegovu karticu.</li>
+</ul>
+</div><slika s="z-grupa">Skupina od pet jednakih karabinera.</slika></div>
+
+<h2>Kartica opreme</h2>
+<p>Dodir na komad otvara njegovu karticu. Sve o komadu je na jednom mjestu.</p>
+<div class="par3">
+<slika s="z-kartica-uze">Vrh kartice: naziv, stanje i glavna radnja.</slika>
+<slika s="z-kartica-uze-2">Gdje živi i pregledi.</slika>
+<slika s="z-kartica-uze-3">Podaci i povijest.</slika>
+</div>
+<dl class="pojmovi">
+<dt>Zaglavlje</dt><dd>QR kôd komada, oznaka (npr. ZB-UZE-001), oznaka <i>sigurnosna oprema</i> ako jest, naziv i stanje.</dd>
+<dt>Glavna radnja</dt><dd>Za člana <b>Dodaj u zadužnicu</b> (ili <b>Makni sa zadužnice</b>), <b>Javi povrat</b> za komad koji je kod tebe i <b>Prijavi oštećenje</b>.</dd>
+<dt>Upozorenja</dt><dd>Zlatni ili crveni okvir kaže zašto se komad ne može zadužiti, kod koga je i do kada, da kasni ili da je u karanteni.</dd>
+<dt>Gdje živi</dt><dd>Mjesto u stanici (regal, zid, ormar), zona i polica ili kuka. Dodir na malu kartu otvara veliku kartu s tim mjestom. Komad u kompletu živi tamo gdje i komplet.</dd>
+<dt>Pregledi</dt><dd>Samo kod sigurnosne opreme. Traka je vijek komada po godinama: oznake su obavljeni pregledi (zlatna kad nalaz nije bio ispravan), obrubljena oznaka je sljedeći pregled, a crta <i>danas</i> je današnji dan. Ispod piše datum proizvodnje, datum rashoda, zadnji i sljedeći pregled.</dd>
+<dt>Rok rashoda</dt><dd>Datum nakon kojeg se komad više ne smije koristiti. Računa se od datuma proizvodnje i vijeka (tekstil i plastika obično 10 godina). Kad je upisan i vijek od prve uporabe, vrijedi raniji datum. Metal nema rok rashoda („metal, bez roka rashoda“).</dd>
+<dt>Sadržaj kompleta</dt><dd>Kod kompleta: što je u njemu i kad je zadnji put provjeren.</dd>
+<dt>Rokovi</dt><dd>Npr. elektrode uz AED: rok i je li istekao.</dd>
+<dt>Podaci</dt><dd>Kategorija, proizvođač i model, serijski broj, norma, prva uporaba, sljedeći servis.</dd>
+<dt>Povijest</dt><dd>Zadnjih osam događaja: pregledi, zaduženja, prijave i servis. Uz pregled ili servis može biti gumb <b>Dokument</b> (zapisnik ili certifikat).</dd>
+</dl>
+
+<h3>Stanje komada</h3>
+<table class="tab">
+<tr><th>Oznaka</th><th>Značenje</th></tr>
+<tr><td><b>Dostupno</b></td><td>Na mjestu i može se zadužiti.</td></tr>
+<tr><td><b>Na mjestu</b></td><td>Na mjestu, ali se ne može zadužiti (npr. istekao pregled, Zona 0).</td></tr>
+<tr><td><b>Zaduženo</b></td><td>Kod člana.</td></tr>
+<tr><td><b>U akciji</b></td><td>Oprema iz Zone 0 izašla je na akciju.</td></tr>
+<tr><td><b>U kompletu</b></td><td>Dio kompleta. Zadužuje se cijeli komplet.</td></tr>
+<tr><td><b>Na servisu</b>, <b>Na pregledu</b></td><td>Izvan uporabe dok je oružar ne vrati.</td></tr>
+<tr><td><b>Karantena</b></td><td>Prijavljeno oštećenje ili vraćeno neispravno. Ne smije se koristiti.</td></tr>
+<tr><td><b>Rashodovano</b></td><td>Trajno povučeno iz uporabe. Oznaka se više ne koristi.</td></tr>
+</table>
+<p>Uz stanje mogu stajati oznake pregleda i servisa: <b>Pregled vrijedi</b>, <b>Pregled za 28 d</b>, <b>Pregled istekao prije 65 d</b>, <b>Nema pregleda</b>, <b>Nema datuma proizvodnje</b>, <b>Istekao rok uporabe</b>, <b>Rashod za 5 mj</b>, <b>Servis za 21 d</b>, <b>Servis istekao prije 3 d</b>.</p>
+
+<h3>Zašto se komad ne može zadužiti</h3>
+<div class="par3">
+<slika s="z-kartica-kaciga">Sigurnosna oprema bez datuma proizvodnje.</slika>
+<slika s="z-kartica-zona0">Zona 0: oprema za akciju.</slika>
+<slika s="z-kartica-kod-drugog">Komad je kod drugog člana i kasni.</slika>
+</div>
+<ul>
+<li><b>Sigurnosna oprema bez važećeg pregleda</b>, bez datuma proizvodnje ili s isteklim rokom uporabe ne izdaje se. Isto vrijedi za komplet koji takav komad sadrži.</li>
+<li><b>Istekao rok servisa</b> (npr. AED, nosila): ne izdaje se dok oružar ne upiše servis.</li>
+<li><b>Zona 0</b> je oprema za akciju. Ne posuđuje se ni za vježbu ni za vikend.</li>
+<li><b>Dio kompleta</b> se ne zadužuje zasebno, nego cijeli komplet.</li>
+<li><b>Zaduženo</b>, <b>Karantena</b>, <b>Na servisu</b>: komad trenutno nije u stanici ili nije ispravan. Ako ti treba komad koji je kod drugog člana, dogovori se izravno s njim.</li>
+</ul>
+
+<h2>Karta i zone</h2>
+<div class="uz"><div>
+<p>Dodirni <b>Oprema</b>, pa <b>Karta</b>. Karta je tlocrt oružarstva s regalima, zidovima i ormarima.</p>
+<ul>
+<li>Zelena točka na regalu: sve je na mjestu. Žuta: nešto treba pažnju.</li>
+<li>Zlatni obrub: Zona 0, ne posuđuje se.</li>
+<li>Dodir na regal otvara popis onoga što na njemu živi, koliko je komada vani i pravilo zone.</li>
+<li>Ispod karte je popis <b>Zone</b>. Dodir na zonu otvara popis opreme te zone.</li>
+</ul>
+<p>Zona kaže kamo oprema pripada i kamo se vraća. Mjesto je regal, zid ili ormar. Polica, kuka ili ladica piše se uz komad.</p>
+<p class="nap">Snimke karte u ovom priručniku su izmišljeni tlocrt. Prava karta stanice vidi se samo u aplikaciji, nakon prijave.</p>
+</div><slika s="z-karta">Karta (ilustracija) i popis zona.</slika></div>
+<div class="uz"><div>
+<p>Kad odabereš regal, ispod karte piše njegova zona, broj komada, koliko ih je vani i koliko treba pažnju, pravilo zone i popis opreme na njemu. Plusom se i odavde oprema stavlja na zadužnicu.</p>
+<p>Ako je uz regal upisana roba ili potrošni materijal, i to piše ovdje.</p>
+</div><slika s="z-karta-mjesto">Odabrani regal (ilustracija).</slika></div>
+
+<h2>Skeniranje QR naljepnice</h2>
+<div class="uz"><div>
+<p>Na opremi i na policama su naljepnice s QR kodom.</p>
+<h3>Običnom kamerom mobitela</h3>
+<p>Usmjeri kameru na naljepnicu i dodirni poveznicu koja se pojavi. Otvara se kartica komada (ili popis s police). Bez prijave kartica se otvori tek nakon prijave.</p>
+<h3>U aplikaciji</h3>
+<ol>
+<li>Dodirni okrugli gumb u sredini donje trake (ili <b>Skeniraj naljepnicu</b> na Početnoj).</li>
+<li>Gore odaberi što radiš: <b>Otvori komad</b>, <b>Na zadužnicu</b> ili <b>Vraćam</b> (oružar ima <b>Dan pregleda</b> umjesto <b>Vraćam</b>).</li>
+<li>Kamera se upali sama. Ako nije, dodirni <b>Skeniraj kamerom</b> i dopusti pristup kameri.</li>
+<li>Usmjeri kameru na naljepnicu.</li>
+</ol>
+<p>Kod <b>Otvori komad</b> otvara se kartica. U ostalim načinima kamera ostaje otvorena: skeniraj komad po komad, pa dodirni <b>Gotovo</b>.</p>
+<p>Ako kamera ne radi, upiši oznaku (npr. ZB-UZE-001) u polje <b>Oznaka opreme ili mjesta</b> i dodirni <b>Otvori</b> (u nizu <b>Dodaj</b>).</p>
+<p class="nap">Kad skeniraš kod koji nije s naljepnice oružarstva, aplikacija javi „Ovaj kod nije naljepnica iz oružarstva.“</p>
+</div><slika s="z-skeniraj">Skeniranje: načini, kamera i ručni upis.</slika></div>
+
+<h2>Obavijesti na mobitel</h2>
+<div class="uz"><div>
+<p>Obavijesti stižu na mobitel i kad aplikacija nije otvorena.</p>
+<ul>
+<li><b>Član</b> dobiva obavijest kad je zadužnica odobrena, dan prije roka povrata, kad oprema kasni i kad osobnoj opremi uskoro ističe pregled.</li>
+<li><b>Oružar</b> dobiva obavijest kad netko pošalje zadužnicu, javi povrat ili zatraži robu.</li>
+<li><b>Admin</b> uz to dobiva obavijest kad stigne zahtjev za nabavu.</li>
+</ul>
+<h3>Uključivanje</h3>
+<ol>
+<li>Na iPhoneu prvo dodaj aplikaciju na početni zaslon i otvori je odande.</li>
+<li>Dodirni <b>Više</b>, pa <b>Obavijesti na mobitel</b>. Uz stavku piše <i>uključene</i> ili <i>isključene</i>.</li>
+<li>Dodirni <b>Uključi obavijesti</b> i dopusti obavijesti kad mobitel pita.</li>
+<li>Provjeri: dodirni <b>Pošalji probnu obavijest</b>. Stiže za nekoliko sekundi.</li>
+</ol>
+<p>Isto možeš s kartice <b>Obavijesti na mobitel</b> na Početnoj (gumb <b>Uključi</b>, ili <b>Ne sad</b> da se kartica sakrije na mjesec dana).</p>
+<p>Isključuješ ih s <b>Isključi na ovom uređaju</b>. Obavijesti vrijede za uređaj: na svakom mobitelu uključi ih posebno.</p>
+<p class="nap">Ako piše da su obavijesti zabranjene u postavkama, dopusti ih u postavkama preglednika ili mobitela, pa se vrati.</p>
+</div><slika s="z-obavijesti">Obavijesti još nisu uključene.</slika></div>
+<div class="uz"><div>
+<p>Kad su obavijesti uključene, isti list nudi probnu obavijest i isključivanje.</p>
+</div><slika s="z-obavijesti-ukljucene">Obavijesti su uključene na ovom uređaju.</slika></div>
+
+<h2>Izgled: tamni, svijetli, kao mobitel</h2>
+<div class="uz"><div>
+<p>Aplikacija je obično tamna. Na jakom suncu bolje se čita svijetli izgled, s jačim kontrastom.</p>
+<ol>
+<li>Dodirni <b>Više</b>.</li>
+<li>Kod <b>Izgled</b> odaberi <b>Tamni</b>, <b>Svijetli, za sunce</b> ili <b>Kao mobitel</b>.</li>
+</ol>
+<p><b>Kao mobitel</b> prati postavku mobitela (danju svijetlo, noću tamno ako je mobitel tako postavljen). Izbor se pamti na tom uređaju.</p>
+</div><slika s="z-izgled">Izbor izgleda u izborniku.</slika></div>
+<div class="uz"><div>
+<p>Svijetli izgled ima iste zaslone i gumbe, samo svijetlu pozadinu i tamna slova.</p>
+</div><slika s="z-svijetli">Početna u svijetlom izgledu.</slika></div>
+
+<h2>Rad bez signala</h2>
+<div class="uz"><div>
+<p>Aplikacija se otvara i bez signala, s podacima od zadnjeg učitavanja na tom uređaju.</p>
+<ul>
+<li>Na vrhu tada piše <b>Nema veze</b> i od kada su podaci, npr. „Prikazani su podaci od 15. 12. 11:20. Izmjene se ne mogu spremiti dok se veza ne vrati.“</li>
+<li>Možeš gledati opremu, kartu i svoje zadužnice.</li>
+<li>Ništa se ne sprema: ni zadužnica, ni povrat, ni prijava. Aplikacija javi „Nema veze, pa ništa nije spremljeno. Pokušaj ponovno kad se veza vrati.“</li>
+<li>Kad se veza vrati, dodirni <b>Više</b>, <b>Osvježi podatke</b>.</li>
+</ul>
+<p>Traka <b>Podaci nisu osvježeni</b> znači da se svježi podaci nisu učitali (npr. vrlo slab signal). Pokušaj ponovno s <b>Osvježi podatke</b>.</p>
+<p class="nap">Zadužnica koju slažeš ostaje na uređaju i kad zatvoriš aplikaciju, pa je možeš poslati kad se veza vrati.</p>
+</div><slika s="z-bez-veze">Traka Nema veze.</slika></div>
+
+<h2>Moje veličine</h2>
+<div class="uz"><div>
+<p>Veličine služe za robu (odjeću i obuću). Oružar prema njima predlaže veličinu pri izdavanju.</p>
+<ol>
+<li>Dodirni <b>Više</b>, pa <b>Roba</b>. (Kartica Roba postoji kad oružar upiše artikle.)</li>
+<li>Pod <b>Moje veličine</b> dodirni <b>Upiši ili promijeni veličine</b>.</li>
+<li>Odaberi <b>Kroj</b> (muški, ženski ili svejedno) i upiši veličine: <b>Majica</b>, <b>Jakna</b>, <b>Jakna, broj</b>, <b>Hlače</b>, <b>Hlače, broj</b>, <b>Obuća</b>.</li>
+<li>Dodirni <b>Spremi</b>.</li>
+</ol>
+<p>Jakne i hlače ORT idu slovima (S, M, L…), a Goretex i kombinezon brojem (48, 50…).</p>
+</div><slika s="z-velicine">Upis veličina.</slika></div>
+</section>
+
+<!-- ===================================================================== 3 -->
+<section class="pog" id="clan">
+<h1>Član</h1>
+<p class="uvodno">Zadužnice, povrat, prijava oštećenja, roba i PIN. Oružar sve ovo može i sam, a uz to ima svoje radnje (poglavlje Oružar).</p>
+
+<h2>Složi zadužnicu</h2>
+<p>Zadužnica je popis opreme koju uzimaš, npr. za tečaj, turu ili vježbu. Šalješ je oružaru, a vrijedi kad je on odobri.</p>
+<div class="uz"><div>
+<h3>1. Dodaj opremu</h3>
+<ol>
+<li>Dodirni <b>Oprema</b>, pa <b>Popis</b> (ili <b>Nova zadužnica</b> na Početnoj).</li>
+<li>Uz komad koji trebaš dodirni <b>+</b>. Broj u gumbu kaže koliko ih je već na zadužnici. Još jedan dodir dodaje sljedeći jednaki komad.</li>
+<li>Komad možeš dodati i s njegove kartice (<b>Dodaj u zadužnicu</b>), iz skupine ili skeniranjem (način <b>Na zadužnicu</b>).</li>
+</ol>
+<p>Na dnu se pojavi traka <b>Zadužnica · 4 komada</b> s gumbom <b>Otvori</b>.</p>
+<p class="nap">Plus postoji samo uz opremu koja se može zadužiti. Ako ga nema, otvori karticu: piše zašto.</p>
+</div><slika s="c-plus">Plus uz komad i traka Zadužnica na dnu.</slika></div>
+
+<div class="uz"><div>
+<h3>2. Ispuni i pošalji</h3>
+<ol>
+<li>Dodirni <b>Otvori</b> na traci.</li>
+<li>Provjeri popis. Poredan je po mjestu u stanici, redom za skupljanje. Minusom i plusom mijenjaš broj komada.</li>
+<li><b>Do kada ti treba</b>: datum povrata. Ponuđeno je 14 dana od danas.</li>
+<li><b>Aktivnost</b>: npr. „speleo vježba“, „tečaj skijanja“.</li>
+<li><b>Fotografija</b> (nije obavezna): dodirni <b>Dodaj fotografiju</b> i slikaj što uzimaš. Najviše tri fotografije. Korisno kad oružar nije u stanici: odobrit će na daljinu.</li>
+<li>Dodirni <b>Pošalji oružaru · 4 komada</b>.</li>
+</ol>
+<p>Ostali gumbi: <b>Dodaj još</b> (zatvori i nastavi dodavati), <b>Skeniraj još</b>, <b>Isprazni</b> (miče sve; poruka ima <b>Poništi</b>).</p>
+<p class="nap">Zadužnica u pripremi ostaje na uređaju i kad zatvoriš aplikaciju. Odjava je briše. Ako u međuvremenu netko uzme komad, piše „Više nije dostupno i neće ući u zadužnicu“.</p>
+</div><slika s="c-zaduznica">Nova zadužnica prije slanja.</slika></div>
+
+<h2>Što se zatim događa</h2>
+<div class="uz"><div>
+<ul>
+<li><b>Čeka odobrenje</b>: zadužnica je kod oružara. Na Početnoj vidiš korake <i>Poslana</i>, <i>Čeka odobrenje</i>, <i>Vraćena</i>. Ako je oružar u stanici, opremu preuzimaš kad je odobri.</li>
+<li><b>Odobrena</b>: oprema je zadužena na tebe i pojavi se pod <b>Kod mene</b>, s rokom povrata. Oružar može maknuti pojedini komad ili promijeniti rok. Ako imaš uključene obavijesti, stiže obavijest.</li>
+<li><b>Odbijena</b>: na Početnoj se 14 dana vidi kartica <b>Odbijeno</b> s obrazloženjem oružara. Odbijeni zahtjevi ostaju i u povijesti.</li>
+</ul>
+<p class="nap">Kad oružar izda komad nekom drugom, tvoj zahtjev za taj komad sam se odbija.</p>
+</div><slika s="c-ceka">Zadužnica čeka odobrenje.</slika></div>
+<div class="uz"><div><p>Odbijeni zahtjev s razlogom:</p></div><slika s="c-odbijeno">Kartica Odbijeno na Početnoj.</slika></div>
+
+<h2>Otkaži zahtjev</h2>
+<div class="uz"><div>
+<p>Dok zadužnica čeka odobrenje, možeš je otkazati.</p>
+<ol>
+<li>Na Početnoj kod zadužnice dodirni <b>Otkaži</b> (ili u <b>Zadužnice</b> dodirni <b>Otkaži zahtjev</b>).</li>
+<li>Potvrdi s <b>Otkaži zahtjev</b>.</li>
+</ol>
+<p>Opremu možeš zatražiti ponovno. Odobrenu zadužnicu ne otkazuješ, nego vraćaš opremu.</p>
+</div><slika s="c-otkazi">Potvrda otkazivanja.</slika></div>
+
+<h2>Moje zadužnice</h2>
+<div class="uz"><div>
+<p>Dodirni <b>Zadužnice</b> u donjoj traci.</p>
+<ul>
+<li><b>Moji zahtjevi</b>: zadužnice koje čekaju odobrenje, s fotografijama i gumbima <b>Otkaži zahtjev</b> i <b>Dodaj fotografiju</b>. Gumb <b>Nova zadužnica</b> vodi na popis opreme.</li>
+<li><b>Kod mene</b>: što je zaduženo na tebe, s rokom povrata, a osobna oprema kao trajna.</li>
+<li><b>Kod koga je što</b>: oprema koja je kod drugih članova, s imenom i rokom. Ako ti nešto od toga treba, dogovori se izravno.</li>
+<li><b>Povijest</b>: vraćeno, vraćeno s kašnjenjem, odbijeno i otkazano.</li>
+</ul>
+</div><slika s="c-moje-zaduznice">Kartica Zadužnice kod člana.</slika></div>
+
+<h2>Javi povrat</h2>
+<p>Kad vratiš opremu na mjesto, a oružar nije u stanici, javi povrat u aplikaciji. Oprema ostaje zadužena na tebe dok je oružar ne pregleda i ne potvrdi povrat.</p>
+<div class="uz"><div>
+<ol>
+<li>Vrati opremu na njezino mjesto (piše na kartici i u obrascu).</li>
+<li>Na Početnoj dodirni <b>Javi povrat</b> (ili na kartici komada <b>Javi povrat</b>, ili na kartici zadužnice).</li>
+<li>Označi kvačicom vraćenu opremu. Neoznačeno ostaje kod tebe.</li>
+<li><b>Napomena</b> (nije obavezna): npr. „uže je mokro, suši se na zidu“.</li>
+<li><b>Fotografija</b> (nije obavezna): slikaj opremu na mjestu. Najviše tri.</li>
+<li>Dodirni <b>Javi povrat</b>.</li>
+</ol>
+<p>Komad se seli u skupinu <b>Povrat javljen, čeka oružara</b>, a oružar to vidi na Početnoj.</p>
+<p class="nap">Povrat ne može upisati član sam. Dok oružar ne potvrdi, oprema se vodi na tebe. Ako je s opremom nešto bilo, napiši to u napomenu ili prijavi oštećenje.</p>
+</div><slika s="c-javi-povrat">Javi povrat s napomenom i fotografijom.</slika></div>
+<div class="par">
+<slika s="c-kartica-moja">Kartica komada koji je kod tebe.</slika>
+<slika s="c-skeniraj-vracam">Skeniranje u načinu Vraćam.</slika>
+</div>
+<p>S komadom u ruci možeš i skenirati: okrugli gumb, način <b>Vraćam</b>, skeniraj sve što vraćaš, pa <b>Gotovo</b>. Otvori se isti obrazac s označenim komadima.</p>
+
+<h2>Dodaj fotografiju naknadno</h2>
+<div class="uz"><div>
+<ol>
+<li>U <b>Zadužnice</b> (ili na Početnoj) kod zadužnice dodirni <b>Dodaj fotografiju</b>.</li>
+<li>Dodirni <b>Dodaj fotografiju</b>, slikaj ili odaberi sliku. Za drugu dodirni <b>Još jedna</b>. Najviše tri.</li>
+<li>Dodirni <b>Spremi</b>.</li>
+</ol>
+<p>Fotografija se vidi uz zadužnicu, s datumom i oznakom <i>uzela</i>/<i>uzeo</i> ili <i>vratila</i>/<i>vratio</i>. Fotografije uz zadužnice brišu se same šest mjeseci nakon što je zadužnica zatvorena.</p>
+<p class="nap">Ako se spremi samo dio fotografija (slab signal), aplikacija to kaže. Pokušaj ponovno: šalju se samo one koje nisu spremljene.</p>
+</div><slika s="c-dodaj-foto">Fotografija uz zadužnicu.</slika></div>
+
+<h2>Prijavi oštećenje ili događaj</h2>
+<p>Ako je oprema pala, primila jak trzaj, udarac, dodir s kemikalijom, oštar brid, veliku vrućinu ili hladnoću, ili je oštećena, prijavi to odmah.</p>
+<div class="uz"><div>
+<ol>
+<li>Otvori karticu komada (dodir na komad ili skeniranje).</li>
+<li>Dodirni <b>Prijavi oštećenje</b>.</li>
+<li><b>Datum</b>: kad se dogodilo. Najviše 30 dana unatrag; za stariji događaj javi se oružaru.</li>
+<li><b>Što se dogodilo</b>: odaberi s popisa.</li>
+<li><b>Opis</b>: gdje, kako i što se vidi na opremi.</li>
+<li>Dodirni <b>Prijavi i stavi u karantenu</b>.</li>
+</ol>
+<p>Komad odmah ide u karantenu i ne može se zadužiti dok ga oružar ne pregleda. To je namjerno: bolje dan bez opreme nego dan s opremom kojoj se ne može vjerovati.</p>
+<p class="nap">Ako je komad kod tebe, ne koristi ga i vrati ga u oružarstvo. Zaduženje ostaje dok ga oružar ne zaprimi.</p>
+</div><slika s="c-prijava">Prijava događaja.</slika></div>
+
+<h2>Roba: odjeća i obuća</h2>
+<p>Roba je odjeća i obuća koju dobivaš trajno, npr. majica, ORT jakna, cipele. Vodi se po veličini, bez naljepnice na komadu.</p>
+<div class="uz"><div>
+<h3>Zatraži robu</h3>
+<ol>
+<li>Dodirni <b>Više</b>, pa <b>Roba</b>.</li>
+<li>Dodirni <b>Zatraži robu</b>.</li>
+<li><b>Što trebaš</b>: odaberi artikl.</li>
+<li><b>Veličina</b>: unaprijed je odabrana tvoja (piše <i>tvoja veličina</i>). Provjeri je.</li>
+<li><b>Zašto</b>: npr. „stara je poderana“.</li>
+<li>Dodirni <b>Pošalji oružaru</b>.</li>
+</ol>
+</div><slika s="c-roba-zatrazi">Zahtjev za robu.</slika></div>
+<div class="uz"><div>
+<h3>Stanja zahtjeva</h3>
+<ul>
+<li><b>Čeka oružara</b>: zahtjev je poslan.</li>
+<li><b>Naručeno</b>: roba je naručena.</li>
+<li><b>Izdano</b>: roba je tvoja i vidi se pod <b>Izdano tebi</b>.</li>
+<li><b>Odbijeno</b>: uz zahtjev piše obrazloženje oružara.</li>
+<li><b>Otkazano</b>: zahtjev je otkazan.</li>
+</ul>
+<p>Dok zahtjev čeka ili je naručen, možeš ga otkazati: <b>Otkaži zahtjev</b>, pa potvrdi. Ako je tražena kriva veličina, otkaži zahtjev i pošalji novi.</p>
+</div><slika s="c-roba">Moja roba sa zahtjevom.</slika></div>
+
+<h2>PIN za tablet u stanici</h2>
+<div class="uz"><div>
+<p>Na tabletu u stanici odabereš sebe i upišeš PIN. Tablet tada radi s tvojim pravima.</p>
+<ol>
+<li>Na svom mobitelu dodirni <b>Više</b>, pa <b>PIN za tablet u stanici</b>.</li>
+<li>Upiši <b>PIN (4 znamenke)</b> i <b>Ponovi PIN</b>.</li>
+<li>Dodirni <b>Spremi PIN</b>.</li>
+</ol>
+<p>Isti list nudi <b>Promijeni PIN</b> i <b>Makni PIN</b>.</p>
+<p class="nap">PIN koji se lako pogodi (npr. 1234, 0000, 1357) ne prima se. PIN postaviš tek kad početnu lozinku zamijeniš svojom. Promjena lozinke briše PIN. Pet krivih pokušaja na tabletu zaključa PIN na 15 minuta.</p>
+</div><slika s="c-pin">PIN za tablet.</slika></div>
+
+<h2>Što član ne vidi i ne može</h2>
+<ul>
+<li>Ne vidi preglede, nabavu, potrošni materijal, naljepnice, članove, vrijednost opreme, dnevnik i izvještaje.</li>
+<li>Ne vidi cijene opreme ni tuđu povijest zaduženja. Vidi kod koga je trenutno koji komad (ime i rok).</li>
+<li>Ne izdaje opremu sam: zadužnica vrijedi kad je oružar odobri.</li>
+<li>Ne upisuje povrat, nego ga javlja. Povrat zaprima oružar.</li>
+<li>Ne vraća komad iz karantene. To radi oružar pregledom.</li>
+<li>Blagajnu i dežurstva vidi samo ako mu admin da to pravo.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== 4 -->
+<section class="pog" id="oruzar" data-izd="puni">
+<h1>Oružar</h1>
+<p class="uvodno">Oružar ima sve što i član, a uz to kartice <b>Pregledi</b>, <b>Nabava i rokovi</b>, <b>Naljepnice</b>, <b>Članovi</b>, <b>Vrijednost</b> i <b>Izvještaji</b> (u izborniku <b>Više</b>) te unos opreme u <b>Oprema</b>.</p>
+
+<h2>Početna kao popis poslova</h2>
+<div class="uz"><div>
+<p>Oružarova Početna je popis poslova, najhitnije na vrhu: npr. „11 poslova za tebe“. Ispod naslova su kratke oznake (povrat kasni, zadužnice, pregledi, karantena, Zona 0).</p>
+<p>Redom dolaze:</p>
+<ol>
+<li><b>Povrat kasni</b>: tko kasni, koliko dana i s čim. Gumbi <b>Zaprimi povrat</b>, <b>Podsjeti</b>, <b>Karton člana</b>.</li>
+<li><b>Povrat čeka potvrdu</b>: član javlja povrat, s napomenom i fotografijom. Gumb <b>Zaprimi povrat</b>.</li>
+<li><b>Zadužnica</b>: tko što traži i do kada. Gumbi <b>Odobri</b> i <b>Odbij</b>.</li>
+<li><b>Zona 0 nije spremna</b>, s gumbom <b>Riješi prvo</b>.</li>
+<li><b>Karantena</b>, <b>Sigurnosna oprema bez važećeg pregleda</b>, <b>servis</b>, <b>Istekli rokovi</b>.</li>
+<li><b>Stavke za naručiti</b> (potrošno na minimumu, odobrena nabava), <b>Roba</b> (zahtjevi članova), <b>uskoro na pregled</b>.</li>
+</ol>
+<p>Dodir na naziv komada otvara njegovu karticu. Kad je sve riješeno, piše „Sve je riješeno“.</p>
+</div><slika s="o-pocetna">Početna oružara.</slika></div>
+
+<h2>Odobri ili odbij zadužnicu</h2>
+<div class="uz"><div>
+<h3>Odobri</h3>
+<ol>
+<li>Na Početnoj kod zadužnice dodirni <b>Odobri</b> (ili u <b>Zadužnice</b>, pod <b>Čeka odobrenje</b>).</li>
+<li>Makni kvačicu s komada koji ne izdaješ. Komad koji se ne može izdati već je bez kvačice, s razlogom.</li>
+<li>Provjeri <b>Rok povrata</b>. Ispod piše traženi rok. Zaduženje počinje danas.</li>
+<li>Sigurnosnu opremu pregledaj prije izdavanja.</li>
+<li>Dodirni <b>Odobri i izdaj</b>.</li>
+</ol>
+<p>Kad komad izdaš jednom članu, ostali zahtjevi za njega sami se odbijaju.</p>
+</div><slika s="o-odobri">Odobravanje bez jednog komada.</slika></div>
+<div class="uz"><div>
+<h3>Odbij</h3>
+<ol>
+<li>Dodirni <b>Odbij</b> (ili <b>Odbij sve</b> u obrascu za odobravanje).</li>
+<li>Upiši <b>Obrazloženje</b>, npr. „treba nam za vježbu u subotu“. Član ga vidi.</li>
+<li>Dodirni <b>Odbij zadužnicu</b>.</li>
+</ol>
+</div><slika s="o-odbij">Odbijanje s obrazloženjem.</slika></div>
+
+<h2>Izdaj opremu izravno</h2>
+<p>Kad je član pred tobom, ne treba čekati zahtjev: izdaj mu opremu sam.</p>
+<div class="par">
+<slika s="o-izdaj">Izdavanje s rokom povrata.</slika>
+<slika s="o-izdaj-trajno">Trajno zaduženje osobne opreme.</slika>
+</div>
+<ol>
+<li>Dodaj opremu plusom na popisu (ili skeniranjem, način <b>Na zadužnicu</b>), pa dodirni <b>Otvori</b>.</li>
+<li><b>Kome</b>: odaberi člana.</li>
+<li><b>Vrsta zaduženja</b>: <b>S rokom povrata</b> ili <b>Trajno, osobna oprema</b> (radio stanica, odjeća; nema roka).</li>
+<li><b>Rok povrata</b> (kod zaduženja s rokom) i <b>Aktivnost</b>.</li>
+<li>Dodirni <b>Izdaj · 1 komad · Ime člana</b>. Gumb ponavlja što se izdaje i kome.</li>
+</ol>
+<div class="uz"><div>
+<h3>Karton člana</h3>
+<p><b>Karton člana</b> (s Početne, iz <b>Zadužnice</b> ili <b>Članovi</b>) pokazuje sve što je trenutno kod člana, što čeka odobrenje i što je nedavno vraćeno. Odavde su <b>Zaprimi povrat</b> i <b>Nova zadužnica za člana</b>: aplikacija te vodi na popis opreme, a zadužnica je već za tog člana.</p>
+</div><slika s="o-karton">Karton člana.</slika></div>
+
+<h2>Zaprimi povrat</h2>
+<div class="uz"><div>
+<ol>
+<li>Dodirni <b>Zaprimi povrat</b> (Početna, <b>Zadužnice</b>, karton člana ili kartica komada).</li>
+<li>Označi što je vraćeno. Neoznačeno ostaje zaduženo. Trajno zaduženo nije unaprijed označeno.</li>
+<li>Za svaki komad odaberi <b>U redu</b> ili <b>Nije u redu</b>.</li>
+<li>Kod <b>Nije u redu</b> upiši što nije u redu (obavezno). Kod <b>U redu</b> napomena nije obavezna.</li>
+<li>Dodirni <b>Zaprimi označeno</b>.</li>
+</ol>
+<p>Komad koji nije u redu ide u karantenu, s tvojim opisom kao razlogom. Kod više komada možeš ih skenirati: <b>Skeniraj vraćeno</b>.</p>
+<p class="nap">Poruka nakon povrata ima <b>Poništi</b>: 10 minuta, i to samo na računu kojim je povrat zaprimljen. Ne nudi se kad je sigurnosna oprema vraćena neispravna ili je komad već bio u karanteni.</p>
+</div><slika s="o-povrat">Povrat: jedan komad nije u redu.</slika></div>
+<div class="uz"><div>
+<h3>Javljeni povrat</h3>
+<p>Kad član javi povrat, na Početnoj se vidi kartica s napomenom i fotografijom. Pogledaj opremu na mjestu, pa dodirni <b>Zaprimi povrat</b>. Napomena člana piše na vrhu obrasca.</p>
+</div><slika s="o-javljen-povrat">Član javlja povrat.</slika></div>
+
+<h2>Podsjeti člana</h2>
+<p>Kod povrata koji kasni dodirni <b>Podsjeti</b>. Član dobiva obavijest na mobitel. Ako član nema uključene obavijesti, aplikacija javi „Član još nema uključene obavijesti, pa podsjetnik nije poslan.“ Tada ga nazovi.</p>
+<p>Aplikacija sama šalje podsjetnik dan prije roka i kad oprema kasni, a 30 dana prije isteka pregleda osobne opreme.</p>
+
+<h2>Pregledi sigurnosne opreme</h2>
+<p>Sigurnosna oprema (užad, pojasevi, karabineri, sprave, trake, kacige) ima datum proizvodnje, godišnji pregled i rok rashoda.</p>
+<div class="pravila"><b>Pravila koja provodi baza</b>
+<ul>
+<li>Pregled vrijedi 12 mjeseci. Vrijedi samo nalaz <b>Ispravno</b> ili <b>Ispravno, uz napomenu</b>.</li>
+<li>Bez važećeg pregleda, bez datuma proizvodnje ili s isteklim rokom uporabe komad se ne izdaje, ni kao dio kompleta.</li>
+<li>Komad iz karantene ili s pregleda vraća se u uporabu samo ispravnim pregledom koji nije stariji od izlaska iz uporabe, prijave ni servisa. Stariji pregled upisuje se u povijest, ali komad ne vraća.</li>
+<li>Komad sa servisa vraća se upisom servisa, pa pregledom.</li>
+</ul></div>
+<div class="uz"><div>
+<h3>Kartica Pregledi</h3>
+<p><b>Više</b>, <b>Pregledi</b>. Na vrhu je <b>Karantena</b> (ako ima komada u njoj), pa tri pločice koje su ujedno filtri:</p>
+<ul>
+<li><b>Sigurnosna oprema</b>: sve.</li>
+<li><b>Hitno</b>: pregled istekao ili nedostaje.</li>
+<li><b>Uskoro</b>: pregled u idućih 45 dana.</li>
+</ul>
+<p>Ispod je popis <b>Na redu za pregled</b>, poredan po hitnosti, s pretragom i izborom kategorije. Na dnu je <b>Servis</b>.</p>
+</div><slika s="o-pregledi">Kartica Pregledi.</slika></div>
+<div class="uz"><div>
+<h3>Pojedinačni pregled</h3>
+<ol>
+<li>Otvori karticu komada i dodirni <b>Upiši pregled</b>.</li>
+<li><b>Datum pregleda</b> (ne u budućnosti) i <b>Pregled obavio</b>.</li>
+<li><b>Nalaz</b>: <b>Ispravno</b>, <b>Ispravno, uz napomenu</b>, <b>Za servis</b> (šalje na servis) ili <b>Za rashod</b> (trajno povlači iz uporabe).</li>
+<li><b>Napomena</b> i <b>Dokument</b> (nije obavezan): zapisnik ili certifikat, PDF do 10 MB ili fotografija.</li>
+<li>Dodirni <b>Spremi pregled</b>.</li>
+</ol>
+<p>Ako komadu fali datum proizvodnje, obrazac ga traži (s vijekom u godinama).</p>
+</div><slika s="o-pregled">Upis pregleda.</slika></div>
+<h3>Skupni pregled</h3>
+<div class="par3">
+<slika s="o-pregledi-oznaceno">Označeni komadi na Pregledima.</slika>
+<slika s="o-skupni">Skupni pregled.</slika>
+<slika s="o-grupa-pregled">Pregled za cijelu skupinu.</slika>
+</div>
+<ol>
+<li>Na <b>Pregledi</b> označi komade kvačicom, ili <b>Označi sve u oružarstvu</b>, ili <b>Skeniraj komade</b> (način <b>Dan pregleda</b>).</li>
+<li>Dodirni <b>Upiši pregled za označene (2)</b>.</li>
+<li>Odaberi datum, tko obavlja pregled i <b>Nalaz za sve označene</b>. Kod <b>Za servis</b> ili <b>Za rashod</b> gumb to ponavlja (crveni <b>Rashoduj 2 komada</b>).</li>
+<li>Dodirni <b>Spremi pregled za 2 komada</b>.</li>
+</ol>
+<p>Za skupinu jednakih komada: otvori skupinu i dodirni <b>Upiši pregled za sve</b>, pa <b>Svi su ispravni, spremi</b>. Komadi u karanteni, na servisu ili izvan oružarstva nisu u skupnom upisu: pregledaj ih na njihovoj kartici. Komad koji nije u istom stanju kao ostali odznači i pregledaj zasebno.</p>
+
+<h2>Karantena</h2>
+<p>Komad ide u karantenu kad netko prijavi oštećenje ili kad ga zaprimiš kao neispravnog. Ne izdaje se dok ga ne pregledaš i ne odlučiš.</p>
+<div class="uz"><div>
+<h3>Sigurnosna oprema u karanteni</h3>
+<p>Kartica pokazuje prijavu (tko, kada, što) i od kojeg datuma ispravan pregled vraća komad u uporabu. Radnje:</p>
+<ul>
+<li><b>Upiši pregled</b>: ispravan nalaz vraća komad u uporabu, <b>Za servis</b> ga šalje na servis, <b>Za rashod</b> ga rashoduje.</li>
+<li><b>Odbaci prijavu</b>: kad je prijava sigurno neosnovana (zabuna, prijava s tuđeg mobitela).</li>
+<li><b>Rashoduj</b>: konačno povlačenje.</li>
+</ul>
+</div><slika s="o-karantena-psa">Spuštalica u karanteni.</slika></div>
+<div class="uz"><div>
+<h3>Odbaci prijavu</h3>
+<ol>
+<li>Dodirni <b>Odbaci prijavu</b>.</li>
+<li>Upiši <b>Zašto se prijava odbacuje</b>.</li>
+<li>Dodirni <b>Odbaci prijavu</b>.</li>
+</ol>
+<p>Prijava ostaje u povijesti komada, s razlogom i tvojim imenom. Ako je bila jedina, komad se vraća u stanje prije prijave (sigurnosna oprema bez pregleda). Kad jedan član prijavom stavi tri ili više komada u karantenu, na <b>Pregledi</b> postoji <b>Odbaci sve prijave: ime</b>.</p>
+</div><slika s="o-odbaci">Odbacivanje neosnovane prijave.</slika></div>
+<div class="par">
+<slika s="o-karantena">Obična oprema u karanteni.</slika>
+<slika s="o-vrati-uporaba">Potvrda povratka u uporabu.</slika>
+</div>
+<p>Oprema koja nije sigurnosna vraća se gumbom <b>Vrati u uporabu</b>, uz potvrdu: vrati je samo ako je provjerena i ispravna. Komplet iz karantene vraća se tek kad je pregledana sigurnosna oprema u njemu (<b>Pregledaj sadržaj</b>).</p>
+<div class="uz"><div>
+<h3>Rashod</h3>
+<p><b>Rashoduj</b> trajno povlači komad iz uporabe. Potvrdi s <b>Rashoduj</b>. Rashod je konačan, a oznaka se više ne koristi. Oprema se nikad ne briše. Kad komadu istekne vijek, glavna radnja na kartici je <b>Rashoduj</b>.</p>
+</div><slika s="o-rashod">Potvrda rashoda.</slika></div>
+
+<h2>Servis</h2>
+<div class="uz"><div>
+<p>Neka oprema ima servis koji propisuje proizvođač (sprave, nosila, AED). Rok se upisuje u <b>Uredi</b>, polje <b>Sljedeći servis do</b>. Kad rok prođe, oprema se ne izdaje, ni kao dio kompleta. Početna javlja servis 30 dana ranije.</p>
+<ul>
+<li><b>Na servis</b> (na kartici) šalje komad na servis. Za komad koji nije sigurnosna oprema poruka ima <b>Poništi</b>.</li>
+<li><b>Servis je obavljen</b> ili <b>Upiši servis</b> otvara upis.</li>
+</ul>
+</div><slika s="o-kartica-servis">AED s rokom servisa.</slika></div>
+<div class="uz"><div>
+<ol>
+<li><b>Datum servisa</b>.</li>
+<li><b>Sljedeći servis do</b> prema uputama proizvođača, ili kvačica <b>Servis više ne treba</b>.</li>
+<li><b>Što je napravljeno</b> i <b>Dokument</b> (nisu obavezni).</li>
+<li>Dodirni <b>Spremi servis</b>.</li>
+</ol>
+<p>Komad se vraća na mjesto. Sigurnosna oprema nakon servisa ide na pregled, pa tek onda u uporabu.</p>
+</div><slika s="o-servis">Upis servisa.</slika></div>
+
+<h2>Unos opreme</h2>
+<div class="uz"><div>
+<p>Dodirni <b>Oprema</b>. Iznad popisa su <b>Izvoz u tablicu</b> i <b>Unos opreme</b>.</p>
+<ol>
+<li><b>Kategorija</b>: oznaka se predlaže sama (npr. ZB-POJ-003). Broj se nikad ne koristi dvaput.</li>
+<li><b>Naziv</b>: točan engleski naziv proizvoda, kako ga piše proizvođač ili webshop, npr. „Petzl I'D S Descender“. Kad odabereš naziv koji već postoji, ostala polja se popune (provjeri ih).</li>
+<li><b>Proizvođač</b>, <b>Model</b>, <b>Gdje živi</b> (mjesto na karti ili samo zona), <b>Vrsta spašavanja</b> (obično prema kategoriji), <b>Polica, kuka ili ladica</b>, <b>Dio kompleta</b>.</li>
+<li><b>Serijski broj</b>, <b>Nabavna cijena (EUR)</b> (ako je ne znaš, procjena), <b>Datum nabave</b>, <b>Dobavljač</b>, <b>Broj računa</b>, <b>Broj narudžbe</b>, <b>Otpis kroz (godina)</b>.</li>
+<li><b>Sljedeći servis do</b>: samo ako proizvođač propisuje servis.</li>
+<li><b>Je li ovo sigurnosna oprema?</b> Kod <b>Da</b> upiši <b>Datum proizvodnje</b>, <b>Vijek (godina)</b> (10 za tekstil i plastiku, 0 za metal), <b>Norma</b>, <b>Datum prve uporabe</b>, <b>Vijek od prve uporabe</b>, <b>Zadnji pregled</b> i <b>Pregled obavio</b>.</li>
+<li><b>Broj jednakih komada</b>: za više jednakih komada oznake se dodjeljuju redom.</li>
+<li>Dodirni <b>Spremi</b> ili <b>Spremi i unesi sljedeće</b>.</li>
+</ol>
+</div><slika s="o-unos">Nova oprema.</slika></div>
+
+<h2>Uvoz iz tablice</h2>
+<div class="uz"><div>
+<p>Za puno opreme odjednom, na dnu kartice za unos:</p>
+<ol>
+<li>Dodirni <b>Preuzmi predložak</b>.</li>
+<li>Popuni ga u Excelu ili Google tablicama: oznaka, kategorija, naziv, zona ili mjesto na karti, ostalo po želji. Datumi kao 15.1.2021. ili 2021-01-15.</li>
+<li>Spremi kao CSV i odaberi datoteku.</li>
+<li>Aplikacija pokaže koji se redovi preskaču i zašto (npr. „oznaka ZB-UZE-001 već postoji“) i koliko je spremno.</li>
+<li>Dodirni <b>Uvezi 3 komada</b>.</li>
+</ol>
+<p>Cijela datoteka upisuje se odjednom: ako jedan red ne prođe u bazi, ne upisuje se ništa. Tablica iz <b>Izvoz u tablicu</b> ima iste stupce, pa se spremljena kao CSV može opet uvesti.</p>
+</div><slika s="o-uvoz">Uvoz: jedan red se preskače.</slika></div>
+
+<h2>Uređivanje i fotografija proizvoda</h2>
+<div class="uz"><div>
+<p>Na kartici komada, na dnu, dodirni <b>Uredi</b>. Obrazac ima ista polja kao unos, osim oznake, koja se ne mijenja. Spremaju se samo promijenjena polja.</p>
+<p>Ostali gumbi na dnu kartice: <b>Provjeri komplet</b>, <b>Izlazi na akciju</b> (Zona 0) i <b>Vraćeno s akcije</b>, <b>Upiši servis</b>, <b>Na servis</b>, <b>Vrati u uporabu</b>, <b>Rashoduj</b>.</p>
+</div><slika s="o-uredi">Uređivanje opreme.</slika></div>
+<div class="uz"><div>
+<h3>Fotografija proizvoda</h3>
+<ol>
+<li>Na kartici komada dodirni <b>Dodaj fotografiju proizvoda</b>.</li>
+<li>Slikaj ili odaberi sliku.</li>
+</ol>
+<p>Fotografija vrijedi za sve komade istog naziva, proizvođača i modela. Sličica je na popisu opreme, a veća slika na kartici; dodir je povećava. Vide je svi članovi. Gumbi <b>Zamijeni fotografiju</b> i <b>Makni fotografiju</b>.</p>
+</div><slika s="o-foto-proizvoda">Kartica s fotografijom proizvoda (ilustracija).</slika></div>
+
+<h2>Kompleti i provjera kompleta</h2>
+<div class="uz"><div>
+<p>Komplet je torba ili akija sa sadržajem. Komad dodaješ u komplet poljem <b>Dio kompleta</b> pri unosu ili uređivanju. Sadržaj živi tamo gdje i komplet, a zadužuje se samo cijeli komplet.</p>
+<h3>Provjera kompleta</h3>
+<ol>
+<li>Na kartici kompleta dodirni <b>Provjeri komplet</b>.</li>
+<li>Označi kvačicom svaki komad koji je u kompletu, ili dodirni <b>Skeniraj sadržaj</b> i skeniraj ih. Ništa nije unaprijed označeno.</li>
+<li><b>Napomena</b> nije obavezna.</li>
+<li>Dodirni <b>Spremi provjeru</b>.</li>
+</ol>
+<p>Što ostane neoznačeno, zapisuje se da fali („Provjera kompleta: nepotpun“). Zona 0 nije spremna dok se komplet ponovno ne provjeri potpun. Komad izvan uporabe ne računa se kao prisutan.</p>
+</div><slika s="o-komplet-provjera">Provjera kompleta.</slika></div>
+
+<h2>Zona 0 i spremnost</h2>
+<p>Zona 0 je oprema za akciju. Ne posuđuje se. Aplikacija pokazuje je li spremna: sve na mjestu, pregledano, u roku i kompleti provjereni potpuni.</p>
+<ul>
+<li>Na Početnoj je oznaka <b>Zona 0 je spremna</b> ili posao <b>Zona 0 nije spremna</b> s popisom onoga što fali i gumbom <b>Riješi prvo</b>.</li>
+<li>Kad oprema iz Zone 0 izlazi na akciju, na kartici dodirni <b>Izlazi na akciju</b>. Kad se vrati, <b>Vraćeno s akcije</b>.</li>
+<li>Tablet u stanici pokazuje spremnost Zone 0 na svojoj Početnoj.</li>
+</ul>
+
+<h2>Naljepnice s QR kodom</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Naljepnice</b>. List je 3 stupca × 7 redaka, 63,5 × 38,1 mm (Avery L7160 i slični).</p>
+<ol>
+<li>Gore odaberi <b>Oprema</b> ili <b>Mjesta</b>.</li>
+<li>Suzi izbor zonom i kategorijom. <b>Označi sve</b> i <b>Odznači sve</b>, ili kvačica po retku.</li>
+<li>Ispod piše koliko je označeno i koliko je to listova papira.</li>
+<li>Dodirni <b>Ispiši (32)</b>.</li>
+</ol>
+<p>Naljepnicu mjesta zalijepi na policu, kuku ili ladicu: tako oznaku ima i sitna oprema na koju naljepnica ne može. Njezin QR otvara popis onoga što ondje živi.</p>
+<p class="nap">Prije pravog ispisa pusti jedan list na običnom papiru i prisloni ga na samoljepljivi, da provjeriš poravnanje. Adresa aplikacije je dio QR koda.</p>
+</div><slika s="o-naljepnice">Naljepnice za opremu.</slika></div>
+
+<h2>Roba</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Roba</b>. Na vrhu su <b>Izdaj robu</b> i <b>Novi artikl</b>, a ispod:</p>
+<ul>
+<li><b>Zahtjevi</b>: tko što traži, s trakom zalihe po veličini. Istaknuta je tražena veličina; ako je nema, piše najbliža. Gumbi <b>Izdaj</b>, <b>Naručeno</b>, <b>Odbij</b>. Ispod piše što treba nabaviti.</li>
+<li><b>Skladište</b>: artikli i komadi po veličini. Žuto je ispod najmanje zalihe. Gumbi <b>Primka</b> i <b>Uredi</b>.</li>
+<li><b>Po članu</b>: veličine i broj izdanih komada. Dodir otvara karton robe člana.</li>
+</ul>
+</div><slika s="o-roba">Roba kod oružara.</slika></div>
+<div class="par">
+<slika s="o-roba-izdaj">Izdavanje po zahtjevu.</slika>
+<slika s="o-roba-primka">Primka na skladište.</slika>
+</div>
+<ul>
+<li><b>Izdaj</b>: odaberi <b>Član</b>, <b>Artikl</b>, <b>Veličina</b> (uz svaku piše koliko je na skladištu i koja je veličina člana), <b>Količina</b> i <b>Napomena</b>, pa <b>Izdaj · 1 komad · Ime</b>. Kod izdavanja po zahtjevu član se ne mijenja, ali artikl i veličinu smiješ zamijeniti (npr. ženskim krojem).</li>
+<li><b>Odbij</b>: upiši <b>Obrazloženje za člana</b> i dodirni <b>Odbij</b>.</li>
+<li><b>Primka</b>: odaberi veličinu i upiši <b>Komada</b>, pa <b>Spremi</b>. Za ispravak upiši minus, npr. -1.</li>
+<li><b>Novi artikl</b>: <b>Naziv</b>, <b>Kroj</b>, <b>Mjesto</b>, <b>Polica</b>, <b>Koja veličina člana vrijedi</b>, <b>Najmanja zaliha po veličini</b>, <b>Veličine, odvojene zarezom</b>. U <b>Uredi</b> je i kvačica <b>Još se izdaje</b>.</li>
+<li><b>Povrat robe</b>: u kartonu robe člana dodirni <b>Vrati</b>, pa <b>Vrati na skladište</b> (ispravno) ili <b>Istrošeno, ne vraća se</b>.</li>
+</ul>
+<div class="par">
+<slika s="o-roba-artikl">Novi artikl.</slika>
+<slika s="o-roba-povrat">Povrat robe.</slika>
+</div>
+
+<h2>Nabava</h2>
+<p>Oružar šalje zahtjev za opremu koju treba kupiti, admin ga odobrava ili odbija. Odobreno se naruči, a kad stigne, upisuje se u inventar.</p>
+<div class="uz"><div>
+<h3>Novi zahtjev</h3>
+<ol>
+<li><b>Više</b>, <b>Nabava i rokovi</b>, pa <b>Novi zahtjev</b>.</li>
+<li>Upiši <b>Naziv</b>, <b>Proizvođač</b>, <b>Model</b>, <b>Kategorija</b>, <b>Komada</b>, <b>Cijena po komadu (EUR)</b>, <b>Poveznica na proizvod</b> (počinje s https://) i <b>Zašto treba</b>.</li>
+<li>Dodirni <b>Pošalji adminu</b>.</li>
+</ol>
+<p>Dok zahtjev čeka admina, smiješ ga urediti (<b>Radnje</b>, <b>Uredi</b>).</p>
+</div><slika s="o-nabava-novi">Novi zahtjev za nabavu.</slika></div>
+<div class="uz"><div>
+<h3>Stanja i radnje</h3>
+<ul>
+<li><b>Čeka admina</b>: <b>Uredi</b>, <b>Povuci zahtjev</b>.</li>
+<li><b>Odobreno, za naručiti</b>: <b>Naručeno</b>, <b>Stiglo, upiši u inventar</b>, <b>Povuci zahtjev</b>.</li>
+<li><b>Naručeno</b>: <b>Stiglo, upiši u inventar</b>.</li>
+<li><b>Odbijeno</b>: <b>Ispravi i pošalji ponovno</b> (uz poruku admina), ili <b>Povuci zahtjev</b>.</li>
+<li><b>Stiglo</b> i <b>Povučeno</b>: zatvoreno.</li>
+</ul>
+<p>Odobren zahtjev se više ne mijenja.</p>
+</div><slika s="o-nabava-radnje">Radnje za odobreni zahtjev.</slika></div>
+<div class="uz"><div>
+<h3>Stiglo, upiši u inventar</h3>
+<p>Otvara se unos opreme s podacima iz zahtjeva: kategorija, naziv, proizvođač, model, cijena, datum nabave i broj komada. Odaberi gdje živi, za sigurnosnu opremu upiši datum proizvodnje i pregled, pa <b>Spremi</b>. Zahtjev se zatvara tek kad se oprema spremi.</p>
+<p class="nap">Sigurnosna oprema upisana bez zadnjeg pregleda ima oznaku <b>Nema pregleda</b> i ne izdaje se dok je ne pregledaš.</p>
+</div><slika s="o-nabava-stiglo">Unos s podacima iz zahtjeva.</slika></div>
+
+<h2>Potrošni materijal i rokovi</h2>
+<div class="uz"><div>
+<p>Na <b>Nabava i rokovi</b> su još dvije tablice.</p>
+<h3>Potrošni materijal</h3>
+<p>Baterije, rukavice, zavoji. Za svaku stavku <b>Na stanju</b> i <b>Minimum</b>. Stavka na minimumu ili ispod ulazi na <b>Lista za nabavu</b>.</p>
+<ul>
+<li><b>−</b> i <b>+</b> u retku mijenjaju količinu za jedan.</li>
+<li><b>Dodaj stavku</b>: <b>Šifra</b> (predlaže se sama), <b>Jedinica</b>, <b>Naziv</b>, <b>Na stanju</b>, <b>Minimalna zaliha</b>, <b>Zona</b>, <b>Ladica ili polica</b>, pa <b>Spremi</b>.</li>
+<li><b>Uredi</b> nudi i <b>Obriši</b>.</li>
+</ul>
+</div><slika s="o-potrosno">Nova stavka potrošnog materijala.</slika></div>
+<div class="uz"><div>
+<h3>Rokovi</h3>
+<p>Sve što ističe: sanitetski materijal i lijekovi, hrana i voda, elektrode i baterije AED-a, registracija vozila. Upozorenje stiže 60 dana ranije, na Početnoj oružara.</p>
+<ol>
+<li>Dodirni <b>Dodaj rok</b>.</li>
+<li>Upiši <b>Vrsta</b>, <b>Naziv</b>, <b>Količina</b>, <b>Rok</b>, <b>Zona</b>.</li>
+<li><b>Pripada kompletu ili komadu</b>: rok se tada vidi i na kartici tog kompleta.</li>
+<li>Dodirni <b>Spremi</b>.</li>
+</ol>
+<p>Kad zamijeniš istekli materijal, otvori rok s <b>Uredi</b> i upiši novi datum.</p>
+</div><slika s="o-rok">Novi rok.</slika></div>
+
+<h2>Članovi</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Članovi</b>. U aplikaciju ulazi samo onaj tko je na ovom popisu, adresom koja je ovdje upisana. Stanje: <b>Aktivan</b>, <b>Još bez prijave</b> ili <b>Isključen</b>.</p>
+<h3>Dodaj člana</h3>
+<ol>
+<li>Dodirni <b>Dodaj člana</b>.</li>
+<li><b>Ime i prezime</b>, <b>E-pošta</b>.</li>
+<li><b>Uloga</b>: <b>Član</b>, <b>Oružar, puna prava</b> ili <b>Admin, puna prava</b>.</li>
+<li><b>Spol</b>: prema njemu aplikacija piše „uzeo“ ili „uzela“. Upiši ga kako ti član kaže.</li>
+<li><b>Pristup</b>: <b>Uključen</b>.</li>
+<li><b>Početna lozinka</b>: najmanje 10 znakova. Javi je članu; pri prvoj prijavi postavit će svoju. Bez lozinke član se prijavljuje poveznicom iz e-pošte.</li>
+<li>Dodirni <b>Spremi</b>.</li>
+</ol>
+</div><slika s="o-clan-novi">Novi član.</slika></div>
+<div class="uz"><div>
+<h3>Uredi člana</h3>
+<p>Dodirni <b>Uredi</b> u retku. Mijenjaš ime, e-poštu, ulogu, spol, pristup i lozinku (<b>Nova lozinka</b>; ostavi prazno ako je ne mijenjaš).</p>
+<ul>
+<li><b>Isključi</b> člana poljem <b>Pristup</b>: <b>Isključen</b>. Pri prijavi dobiva poruku „Tvoj račun je isključen.“ Povijest ostaje.</li>
+<li>Ako promijeniš adresu člana sa stanjem <b>Aktivan</b>, mora se prijaviti novom adresom.</li>
+<li>Ulogu admina daje i oduzima samo admin. Račun admina mijenja samo admin, a ulogu, e-poštu i lozinku oružara samo admin ili taj oružar.</li>
+<li>Uvijek mora postojati barem jedan aktivan oružar ili admin.</li>
+</ul>
+<p>Dodir na redak člana otvara njegov karton.</p>
+</div><slika s="o-clan-uredi">Uređivanje člana.</slika></div>
+
+<h2>Dnevnik</h2>
+<div class="uz"><div>
+<p>Na dnu kartice <b>Članovi</b> je <b>Dnevnik</b>: svaki unos, izmjena i brisanje, tko, kada i što, uz izmjenu i staro stanje.</p>
+<ol>
+<li>Odaberi <b>Tko</b> (ili <b>Sustav</b>), <b>Što</b> (oprema, zaduženje, pregled…), <b>Od</b> i <b>Do</b>.</li>
+<li>Dodirni <b>Prikaži dnevnik</b>. Za starije zapise <b>Učitaj još</b>.</li>
+<li><b>Preuzmi za Excel</b> sprema cijeli dnevnik za odabrane filtre.</li>
+</ol>
+<p>Zapisi stariji od dvije godine brišu se sami.</p>
+</div><slika s="o-dnevnik">Dnevnik.</slika></div>
+
+<h2>Vrijednost opreme</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Vrijednost</b>. Za izvještaj udruge.</p>
+<ul>
+<li><b>Nabavna vrijednost</b>, <b>Procjena sadašnje vrijednosti</b> i <b>Bez upisane cijene</b>.</li>
+<li><b>Vrijednost po kategorijama</b>. Sadašnja vrijednost je procjena: nabavna cijena umanjuje se ravnomjerno od datuma nabave (ili proizvodnje). Izbornik <b>Otpis kroz 5 godina</b> mijenja razdoblje otpisa za svu opremu; iznimke se upisuju po komadu.</li>
+<li><b>Otpis u razdoblju</b>: za odabrane datume <b>Od</b> i <b>Do</b> vrijednost na početku, nabavljeno, otpis i vrijednost na kraju.</li>
+<li><b>Izvoz u tablicu</b>: Excel (.xlsx) s komadima i iznosima.</li>
+</ul>
+<p class="nap">Knjigovodstveni otpis odredi s knjigovođom.</p>
+</div><slika s="o-vrijednost">Vrijednost opreme.</slika></div>
+
+<h2>Izvještaji i izvoz</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Izvještaji</b>. Za godišnji izvještaj, primopredaju i inventuru.</p>
+<ol>
+<li>Odaberi <b>Izvještaj</b>: <b>Zaduženja u razdoblju</b>, <b>Inventar</b> ili <b>Vrijednost opreme</b>.</li>
+<li>Upiši <b>Od</b> i <b>Do</b> (kod zaduženja i <b>Član</b>).</li>
+<li>Dodirni <b>Prikaži</b>.</li>
+<li>Dodirni <b>Ispiši ili spremi PDF</b> i u ispisu preglednika odaberi pisač ili spremanje kao PDF.</li>
+</ol>
+<p>Na mobitelu tablicu povuci vodoravno da vidiš sve stupce.</p>
+<h3>Izvoz u Excel</h3>
+<ul>
+<li><b>Oprema</b>, <b>Izvoz u tablicu</b>: cijeli inventar, s pregledima, krajem vijeka i razlogom zašto se komad ne izdaje.</li>
+<li><b>Vrijednost</b>, <b>Izvoz u tablicu</b>.</li>
+<li><b>Dnevnik</b>, <b>Preuzmi za Excel</b>.</li>
+<li>Blagajna i dežurstva imaju svoj <b>Izvoz u tablicu</b>.</li>
+</ul>
+</div><slika s="o-izvjestaji">Izvještaj o zaduženjima.</slika></div>
+
+<h2>Karta i zone</h2>
+<div class="uz"><div>
+<p>Na karti (<b>Oprema</b>, <b>Karta</b>) oružar uz svaku zonu ima <b>Uredi</b>:</p>
+<ul>
+<li><b>Naziv</b>, <b>Gdje se nalazi</b>, <b>Pravilo zone ili što ovdje ne ide</b>;</li>
+<li><b>Smije li se oprema iz ove zone posuđivati?</b> <b>Da</b>, ili <b>Ne, to je oprema za akciju</b> (kao Zona 0).</li>
+</ul>
+<p>Tlocrt i mjesta (regali, zidovi) ne mijenjaju se u aplikaciji, nego u bazi. To radi admin baze.</p>
+</div><slika s="o-zona">Uređivanje zone (ilustracija karte).</slika></div>
+
+<h2>Preslagivanje</h2>
+<p>Kad je u bazi upisan prijedlog preslagivanja oružarstva, oružar u izborniku ima karticu <b>Preslagivanje</b> (a na karti poveznicu <b>Prijedlog preslagivanja s fotografijama</b>). Na njoj su karta danas i prijedlog, fotografije regala, koraci redom s obrazloženjem i pitanja za razgovor u stanici. Uz svaki korak je <b>Pokaži na karti</b>, a oružar kvačicom označava <b>Napravljeno</b>. <b>Podijeli poveznicu</b> daje poveznicu koja otvara karticu nakon prijave.</p>
+<p class="nap">Prijedlog sadrži pravi tlocrt i fotografije stanice, pa ga ovaj priručnik ne prikazuje.</p>
+
+<h2>Izbornik oružara i rad na računalu</h2>
+<div class="uz"><div>
+<p>Oružarov izbornik <b>Više</b> ima sve kartice oružarstva i uz to:</p>
+<ul>
+<li><b>Pogledaj kao član</b>: aplikacija se pokazuje kako je vidi član. Natrag s <b>Vrati pogled oružara</b>.</li>
+<li><b>Obriši probne podatke</b>: samo dok su u bazi uključeni probni podaci. Briše sav inventar; ostaju zone, mjesta, artikli robe i pravi članovi. Ne može se poništiti.</li>
+</ul>
+<p>Na računalu su kartice u traci na vrhu, a tablice su šire. Sve radnje su iste.</p>
+</div><slika s="o-vise">Izbornik oružara.</slika></div>
+<slika s="o-racunalo" class="siroka">Pregledi na računalu.</slika>
+</section>
+
+<!-- ===================================================================== 5 -->
+<section class="pog" id="admin" data-izd="puni">
+<h1>Admin (pročelnik)</h1>
+<p class="uvodno">Admin ima sve što i oružar. Ovo poglavlje opisuje ono što je samo njegovo: odluku o nabavi, blagajnu, dežurstva i prava.</p>
+
+<h2>Odluči o nabavi</h2>
+<div class="uz"><div>
+<p>Kad oružar pošalje zahtjev, adminova Početna na vrhu ima posao „2 zahtjeva čekaju tvoju odluku“, a stiže i obavijest.</p>
+<ol>
+<li>Dodirni <b>Pregledaj i odluči</b> (jedan zahtjev) ili <b>Kreni od prvog</b> (više njih). Može i <b>Nabava i rokovi</b>, pa <b>Odluči</b> uz zahtjev.</li>
+<li>Pregledaj količinu, cijenu i ukupno, proizvođača, kategoriju, razlog, poveznicu i pošiljatelja.</li>
+<li><b>Poruka oružaru</b> nije obavezna, a kod odbijanja napiši zašto.</li>
+<li>Dodirni <b>Odobri · 3 komada · 1.260,00 €</b> ili <b>Odbij</b>.</li>
+</ol>
+<p>U nizu se nakon odluke otvara sljedeći zahtjev. Odobrenje se ne može poništiti.</p>
+<p class="nap">O nabavi odlučuješ na svom mobitelu ili računalu, ne PIN-om na tabletu u stanici.</p>
+</div><slika s="a-odluka">Odluka o zahtjevu za nabavu.</slika></div>
+
+<h2>Blagajna: početno stanje i pregled</h2>
+<p>Blagajna je gotovina stanice: uplate, troškovi i predujmovi članovima. Vode je admin i član kojemu admin da pravo. Ništa se ne briše: pogrešan upis poništava se stornom, uz razlog.</p>
+<div class="uz"><div>
+<h3>Početno stanje</h3>
+<ol>
+<li><b>Više</b>, <b>Blagajna</b>.</li>
+<li>Prvi put upiši <b>Početno stanje (€)</b>: koliko je gotovine sada u blagajni. Ako je prazna, upiši 0.</li>
+<li>Dodirni <b>Upiši početno stanje</b>.</li>
+</ol>
+<p>Iznose možeš upisati na više načina: 50, 50,5, 12.50 ili 1.234,56.</p>
+</div><slika s="a-blagajna-pocetno">Početno stanje blagajne.</slika></div>
+<div class="uz"><div>
+<h3>Pregled</h3>
+<ul>
+<li><b>Stanje gotovine</b> prema knjizi, <b>Otvoreni predujmovi</b> i <b>Zadnji popis gotovine</b>.</li>
+<li>Gumbi <b>Uplata</b>, <b>Trošak</b>, <b>Predujam članu</b>, <b>Popis gotovine</b>, <b>Korekcija</b>.</li>
+<li><b>Otvoreni predujmovi</b> i <b>Predujmovi po članu</b>.</li>
+<li><b>Po mjesecima</b>: za odabranu godinu stanje na početku mjeseca, ulaz, izlaz i stanje na kraju.</li>
+<li><b>Promet</b>: svi upisi s filtrima <b>Od</b>, <b>Do</b>, <b>Vrsta</b>, <b>Član</b>, gumbi <b>Ova godina</b> i <b>Sve</b>. Stupac Stanje je stanje nakon tog upisa.</li>
+<li><b>Popisi gotovine</b>.</li>
+</ul>
+</div><slika s="a-blagajna">Blagajna.</slika></div>
+
+<h2>Uplata, trošak i račun</h2>
+<div class="par">
+<slika s="a-uplata">Uplata.</slika>
+<slika s="a-trosak">Trošak s fotografijom računa.</slika>
+</div>
+<ol>
+<li>Dodirni <b>Uplata</b> ili <b>Trošak</b>.</li>
+<li><b>Iznos (€)</b> i <b>Datum</b>. Datum ne može biti u budućnosti ni prije zadnjeg upisa; zaboravljeni upis unesi s današnjim datumom.</li>
+<li>Kod uplate <b>Od koga ili za što</b> (nije obavezno), kod troška <b>Za što</b> (obavezno).</li>
+<li>Kod troška <b>Fotografija računa</b> (nije obavezna).</li>
+<li>Dodirni <b>Upiši uplatu · 120,00 €</b> ili <b>Upiši trošak · 48,10 €</b>.</li>
+</ol>
+<div class="uz"><div>
+<p>Trošak ne može biti veći od gotovine u blagajni. Uz upis s računom u <b>Promet</b> je gumb <b>Račun</b> koji otvara fotografiju. Račune vide samo oni koji vode blagajnu, a ne mogu se obrisati.</p>
+</div><slika s="a-racun">Fotografija računa (primjer).</slika></div>
+
+<h2>Predujam članu</h2>
+<p>Predujam je gotovina koju član nosi za troškove akcije ili tečaja. Poslije se obračuna s računima.</p>
+<div class="uz"><div>
+<ol>
+<li>Dodirni <b>Predujam članu</b>, upiši iznos, datum, <b>Član</b> i <b>Za što</b>.</li>
+<li>Dodirni <b>Daj predujam · 150,00 € · Ime</b>.</li>
+</ol>
+<p>Predujam se vidi pod <b>Otvoreni predujmovi</b>, s gumbima:</p>
+<ul>
+<li><b>Obračun</b>: <b>Potrošeno prema računima (€)</b>, uz fotografiju računa.</li>
+<li><b>Vraćeno</b>: član vraća ostatak gotovine u blagajnu.</li>
+<li><b>Isplati članu</b>: potrošnja je veća od predujma, pa blagajna članu vraća razliku.</li>
+<li><b>Zaključi</b>: zaključuje predujam; kad se ne poklapa (npr. izgubljen račun), napomena je obavezna.</li>
+</ul>
+<p>Obrazac prije spremanja kaže kakvo će biti stanje, npr. „Član treba vratiti 30,00 €“. Predujam se zaključi sam kad se gotovina i računi poklope.</p>
+</div><slika s="a-obracun">Obračun predujma.</slika></div>
+
+<h2>Popis gotovine i korekcija</h2>
+<div class="uz"><div>
+<h3>Popis gotovine</h3>
+<ol>
+<li>Izbroji gotovinu u blagajni.</li>
+<li>Dodirni <b>Popis gotovine</b> i upiši <b>Izbrojeno (€)</b>. Obrazac odmah kaže poklapa li se s knjigom.</li>
+<li>Kad se ne poklapa, <b>Napomena</b> je obavezna. Kvačica <b>Ispravi stanje u knjizi na izbrojeno</b> upisuje i korekciju.</li>
+<li>Dodirni <b>Upiši popis</b>.</li>
+</ol>
+<h3>Korekcija</h3>
+<p>Za ispravke koje nisu uplata ni trošak. Odaberi <b>Stanje</b> (više ili manje), <b>Iznos</b> i <b>Razlog</b>, pa <b>Upiši korekciju</b>. Pogrešan upis bolje je stornirati.</p>
+</div><slika s="a-popis">Popis gotovine s razlikom.</slika></div>
+
+<h2>Storno</h2>
+<div class="uz"><div>
+<ol>
+<li>U <b>Promet</b> uz pogrešan upis dodirni <b>Storno</b>.</li>
+<li>Upiši <b>Zašto se stornira</b>.</li>
+<li>Dodirni <b>Storniraj · iznos</b>.</li>
+</ol>
+<p>Storno upisuje suprotan iznos i razlog. Izvorni upis ostaje u knjizi, označen kao storniran.</p>
+</div><slika s="a-storno">Storno uplate.</slika></div>
+
+<h2>Izvještaji blagajne</h2>
+<div class="uz"><div>
+<p>Posebnog financijskog izvještaja nema. Za izvještaj koristi:</p>
+<ul>
+<li><b>Promet</b>, <b>Ispiši razdoblje</b>: blagajnički izvještaj za odabrani filtar, za ispis ili PDF.</li>
+<li><b>Promet</b>, <b>Izvoz u tablicu</b>: Excel.</li>
+<li><b>Po mjesecima</b>: stanje po mjesecima za godinu.</li>
+<li><b>Dežurstva</b>, <b>Ispiši</b> i <b>Izvoz u tablicu</b>.</li>
+<li><b>Vrijednost</b>, <b>Otpis u razdoblju</b> za vrijednost opreme.</li>
+</ul>
+</div><slika s="a-blagajna-ispis">Blagajnički izvještaj.</slika></div>
+
+<h2>Dežurstva</h2>
+<div class="uz"><div>
+<p><b>Više</b>, <b>Dežurstva</b>. Na vrhu: broj dežurstava u godini, plaćeno i <b>Čeka plaćanje</b>. Filtri <b>Godina</b> i <b>Plaćanje</b>.</p>
+<ol>
+<li>Dodirni <b>Dodaj dežurstvo</b>.</li>
+<li><b>Datum</b>, <b>Trošak (€)</b>, <b>Naziv</b>, <b>Sudionici</b>, <b>Napomena</b>; kvačica <b>Plaćeno</b> s datumom plaćanja.</li>
+<li>Dodirni <b>Dodaj dežurstvo</b>.</li>
+</ol>
+<p>U tablici gumb <b>Plaćeno</b> označava plaćanje; datum se upisuje sam. Dodir na dežurstvo otvara izmjenu (<b>Spremi</b>, <b>Obriši</b>). <b>Ispiši</b> daje popis za odabranu godinu sa zbrojem, a <b>Izvoz u tablicu</b> Excel.</p>
+</div><slika s="a-dezurstvo">Novo dežurstvo.</slika></div>
+<slika s="a-dezurstva">Popis dežurstava.</slika>
+
+<h2>Uloge i pravo na blagajnu</h2>
+<div class="uz"><div>
+<ul>
+<li>U <b>Članovi</b>, <b>Uredi</b> admin bira ulogu <b>Član</b>, <b>Oružar, puna prava</b>, <b>Admin, puna prava</b> ili <b>Tablet u stanici</b> (račun tableta).</li>
+<li>Kvačica <b>Vodi blagajnu i dežurstva</b> daje članu ili oružaru pravo na blagajnu. Kad ga dobije, član se mora ponovno prijaviti. Pravo se daje tek kad član postavi svoju lozinku.</li>
+<li>Lozinku, adresu i pristup člana koji vodi blagajnu mijenja samo admin.</li>
+<li>Račun tableta u stanici mijenja samo admin.</li>
+</ul>
+</div><slika s="a-clan-blagajna">Pravo na blagajnu.</slika></div>
+</section>
+
+<!-- ===================================================================== 6 -->
+<section class="pog" id="tablet">
+<h1>Tablet u stanici</h1>
+<p class="uvodno">Zajednički tablet u stanici prijavljen je računom „Stanica“. Sam ništa ne mijenja: pokazuje stanje, a za izmjenu član odabere sebe i upiše svoj PIN.</p>
+
+<h2>Što pokazuje tablet</h2>
+<slika s="t-pocetna" class="siroka">Početna tableta.</slika>
+<ul>
+<li><b>Spremnost za akciju</b>: je li Zona 0 spremna i što uskoro treba riješiti.</li>
+<li><b>Vani</b>: tko što ima izvan stanice, po članu. Dodir na ime otvara popis, a dodir na komad karticu.</li>
+<li>Kartice <b>Početna</b> i <b>Oprema</b> (s kartom), okrugli gumb za skeniranje, <b>Tko si?</b> i <b>Više</b>.</li>
+</ul>
+
+<h2>Tko si? i PIN</h2>
+<div class="par-t">
+<slika s="t-tko-si">Popis članova.</slika>
+<slika s="t-pin">Upis PIN-a.</slika>
+</div>
+<ol>
+<li>Dodirni <b>Tko si?</b>.</li>
+<li>Dodirni svoje ime. Uz ime člana bez PIN-a piše „nema PIN“.</li>
+<li>Upiši svoj PIN od 4 znamenke. Tablet se sam prijavi kad upišeš četvrtu.</li>
+</ol>
+<p>PIN postavljaš na svom mobitelu: <b>Više</b>, <b>PIN za tablet u stanici</b>. Krivi PIN: aplikacija javi grešku, upiši ponovno. Nakon pet krivih pokušaja PIN je zaključan 15 minuta.</p>
+<p class="nap">Ako dodirneš radnju (npr. <b>Prijavi oštećenje</b>) prije odabira sebe, tablet prvo pita <b>Tko si?</b>, pa nakon PIN-a otvori obrazac. Oprema stavljena na zadužnicu prije PIN-a ostaje na tvojoj zadužnici.</p>
+
+<h2>Rad na tabletu i Gotovo</h2>
+<slika s="t-clan" class="siroka">Članica radi na tabletu: traka s gumbom Gotovo.</slika>
+<p>Na vrhu piše tvoje ime i „radi na tabletu u stanici“. Radiš sa svojim pravima, kao na mobitelu: složiš i pošalješ zadužnicu (s fotografijom), javiš povrat, prijaviš oštećenje, tražiš robu. Oružar na tabletu radi kao oružar.</p>
+<ul>
+<li>Kad završiš, dodirni <b>Gotovo</b> (ili <b>Više</b>, <b>Gotovo, natrag na tablet</b>).</li>
+<li>Na tabletu nema blagajne, odluke o nabavi, promjene lozinke, obavijesti ni PIN-a.</li>
+<li>Na tablet se ništa tvoje ne sprema: podaci su samo dok radiš.</li>
+</ul>
+
+<h2>Vremenska ograničenja</h2>
+<slika s="t-jos-si-tu" class="siroka">Upozorenje „Još si tu?“ na dnu.</slika>
+<ul>
+<li>Kad tablet miruje 90 sekundi, rad člana završi sam: „Tablet je mirovao, pa je rad člana završen.“</li>
+<li>Zadnjih 15 sekundi prije toga na dnu piše <b>Još si tu?</b> i koliko je ostalo. Dodirni <b>Nastavi</b> ili bilo gdje na zaslonu.</li>
+<li>Dok slikaš fotografiju, imaš do 5 minuta.</li>
+<li>Prijava na tabletu traje najviše 30 minuta. Za nastavak odaberi sebe ponovno.</li>
+</ul>
+
+<h2>Oružar na tabletu</h2>
+<slika s="t-oruzar-vise" class="siroka">Izbornik oružara na tabletu.</slika>
+<p>Oružar se na tabletu prijavljuje isto, PIN-om. Ima sve svoje radnje (bez odluke o nabavi i blagajne), a u izborniku i <b>Odjavi tablet</b>: tablet se odjavljuje s računa stanice. Za ponovnu prijavu tableta treba lozinka računa tableta, pa to radi samo oružar ili admin.</p>
+</section>
+
+<!-- ===================================================================== 7 -->
+<section class="pog" id="pitanja">
+<h1>Česta pitanja i problemi</h1>
+
+<h3 class="pit">Nemam signala. Mogu li nešto upisati?</h3>
+<p>Ne. Bez signala aplikacija pokazuje zadnje učitane podatke (traka <b>Nema veze</b>), ali ništa ne sprema. Zadužnica u pripremi ostaje na mobitelu. Kad se veza vrati, dodirni <b>Više</b>, <b>Osvježi podatke</b> i pošalji.</p>
+
+<h3 class="pit">Piše „Odgovor nije stigao. Možda je ipak spremljeno.“</h3>
+<p>Veza je pukla dok se spremalo, pa aplikacija ne zna je li stiglo. Ne šalji odmah ponovno. Dodirni <b>Više</b>, <b>Osvježi podatke</b> i provjeri (npr. je li zadužnica pod <b>Moji zahtjevi</b>). Ako nije, pošalji ponovno. Aplikacija i sama pazi da se ista radnja iz istog obrasca ne upiše dvaput.</p>
+
+<h3 class="pit">Zaboravljena lozinka</h3>
+<p>Na prijavi upiši e-poštu i dodirni <b>Prijava bez lozinke, poveznicom na e-poštu</b>. Otvori poveznicu iz poruke ili upiši kod. Zatim postavi novu lozinku u <b>Više</b>, <b>Promijeni lozinku</b>. Ako poruka ne stiže, oružar ti može postaviti novu početnu lozinku.</p>
+
+<h3 class="pit">Obavijesti ne stižu.</h3>
+<ul>
+<li>Provjeri u <b>Više</b> piše li uz <b>Obavijesti na mobitel</b> <i>uključene</i>. Dodirni je i pošalji probnu obavijest.</li>
+<li><b>iPhone:</b> aplikacija mora biti dodana na početni zaslon i otvorena odande. U Safariju obavijesti ne rade.</li>
+<li>Provjeri da obavijesti za preglednik (ili aplikaciju) nisu isključene u postavkama mobitela.</li>
+<li>Obavijesti vrijede po uređaju. Na novom mobitelu uključi ih ponovno. Odjava ih miče s uređaja.</li>
+</ul>
+
+<h3 class="pit">Ne mogu dodati komad na zadužnicu.</h3>
+<p>Otvori karticu komada: piše zašto. Najčešće je kod drugog člana, u karanteni, bez važećeg pregleda, s isteklim servisom, dio kompleta (zadužuje se cijeli komplet) ili iz Zone 0, koja se ne posuđuje. Javi oružaru ako misliš da je greška.</p>
+
+<h3 class="pit">Zatražena je kriva veličina robe</h3>
+<p>Dok zahtjev čeka, u <b>Roba</b> dodirni <b>Otkaži zahtjev</b> i pošalji novi s pravom veličinom. Provjeri i <b>Moje veličine</b>, jer se prema njima predlaže veličina.</p>
+
+<h3 class="pit">Oprema je vraćena, a i dalje piše da je kod mene</h3>
+<p>Povrat zaprima oružar. Dok ga ne zaprimi, oprema se vodi na tebe i piše <b>Povrat javljen, čeka oružara</b>. Ako povrat još nije javljen, javi ga (<b>Javi povrat</b>).</p>
+
+<h3 class="pit">Oštećenje je prijavljeno greškom</h3>
+<p>Javi oružaru. On može odbaciti neosnovanu prijavu; ona ostaje u povijesti, a komad se vraća u stanje prije prijave.</p>
+
+<h3 class="pit">PIN na tabletu ne radi.</h3>
+<p>Provjeri je li PIN postavljen (<b>Više</b>, <b>PIN za tablet u stanici</b>). Promjena lozinke briše PIN, pa ga postavi ponovno. Nakon pet krivih pokušaja pričekaj 15 minuta.</p>
+
+<h3 class="pit">Aplikacija kaže da adresa nije na popisu članova.</h3>
+<p>Adresa kojom se prijavljuješ nije na popisu članova. Javi oružaru adresu s kojom se prijavljuješ, pa dodirni <b>Pokušaj ponovno</b>.</p>
+
+<h3 class="pit puni">Piše „Baza je starija od aplikacije“.</h3>
+<p class="puni">Neke radnje neće raditi dok se baza ne ažurira. Javi administratoru baze (postupak je u dokumentaciji aplikacije).</p>
+
+<h3 class="pit">Koga pitati?</h3>
+<ul>
+<li>Za opremu, zadužnice, povrat, robu, PIN i pristup: <b>oružara</b>.</li>
+<li>Za nabavu, blagajnu, dežurstva i ulogu: <b>admina (pročelnika)</b>.</li>
+<li>Kad aplikacija ne radi ili javlja grešku: oružara, koji to prenosi održavateljici aplikacije.</li>
+</ul>
+</section>

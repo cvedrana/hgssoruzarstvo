@@ -4,6 +4,8 @@
 
 Aplikacija za oružarstvo HGSS stanice Zlatar Bistrica. Vodi opremu komad po komad, zadužnice, preglede sigurnosne opreme, komplete za akciju, robu, nabavu, potrošni materijal i rokove. Ima kartu stanice, naljepnice s QR kodom i obavijesti na mobitel.
 
+**Priručnik za korisnike** (PDF sa snimkama zaslona): [cijeli](docs/prirucnik/Prirucnik-Oruzarstvo.pdf) i [samo za članove](docs/prirucnik/Prirucnik-za-clanove.pdf).
+
 **Aplikacija:** https://cvedrana.github.io/hgssoruzarstvo/ (prijava samo za članove stanice)
 
 [Postavljanje](POSTAVLJANJE.md) · [Kako raditi na kodu](CONTRIBUTING.md) · [Promjene](CHANGELOG.md) · [Sigurnost](SECURITY.md)
@@ -125,6 +127,7 @@ Naljepnice ispisuj tek kad je aplikacija na konačnoj adresi, jer je adresa dio 
 |---|---|
 | `index.html` | Kostur stranice. Učitava stil i skripte, bez vanjskih biblioteka. |
 | `css/aplikacija.css` | Sav izgled. |
+| `docs/prirucnik/` | Priručnik za članove, oružare i admina (PDF), s izvorom teksta, snimkama i skriptama za snimanje. |
 | `js/` | Aplikacija po cjelinama (prijava, oprema, karta, zadužnice, roba...). Obične skripte, učitavaju se redom iz `index.html`. |
 | `fonts/` | Fontovi aplikacije, da se ništa ne učitava s vanjskih poslužitelja. |
 | `config.js` | Adresa Supabase projekta, javni ključ i javni ključ za obavijesti. Jedino mjesto koje treba urediti. |

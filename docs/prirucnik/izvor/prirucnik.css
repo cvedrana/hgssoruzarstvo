@@ -1,0 +1,60 @@
+@import url("../../../fonts/fonts.css");
+:root{--zel:#1f6b4a;--zlat:#a8790b;--crta:#d5dbd6;--siva:#5b655f}
+*{box-sizing:border-box}
+html{font-family:"Signika",system-ui,sans-serif;font-size:11pt;line-height:1.42;color:#18201b;background:#fff}
+body{margin:0}
+h1,h2,h3{font-weight:600;line-height:1.2;break-after:avoid;page-break-after:avoid}
+h1{font-size:22pt;color:var(--zel);margin:0 0 10pt;padding-bottom:6pt;border-bottom:2pt solid var(--zel)}
+h2{font-size:14.5pt;margin:18pt 0 6pt;color:#14251c}
+h3{font-size:11.5pt;margin:10pt 0 4pt;color:#24372c}
+.br{color:var(--zel);margin-right:6pt}
+p{margin:0 0 6pt}
+ol,ul{margin:0 0 7pt;padding-left:18pt}
+li{margin:0 0 2.5pt}
+b{font-weight:600}
+.pog{break-before:page;page-break-before:always}
+.uvodno{font-size:11.5pt;color:var(--siva);margin-bottom:8pt}
+.nap{background:#f4f1e6;border-left:3pt solid var(--zlat);padding:5pt 8pt;border-radius:3pt;font-size:10pt;break-inside:avoid}
+.pravila{background:#eef4f0;border:1pt solid #cfe0d5;padding:6pt 10pt;border-radius:4pt;margin:6pt 0 8pt;font-size:10.2pt;break-inside:avoid}
+.pravila ul{margin:4pt 0 0}
+.adresa{font-family:"IBM Plex Mono",monospace;font-size:12pt;background:#eef4f0;padding:6pt 10pt;border-radius:4pt;display:inline-block}
+.tab{border-collapse:collapse;width:100%;margin:4pt 0 9pt;font-size:10.2pt;break-inside:auto}
+.tab th,.tab td{border:0.6pt solid var(--crta);padding:4pt 6pt;text-align:left;vertical-align:top}
+.tab th{background:#eef4f0}
+.tab tr{break-inside:avoid}
+dl.pojmovi{margin:4pt 0 8pt;font-size:10.4pt}
+dl.pojmovi dt{font-weight:600;margin-top:4pt;break-after:avoid}
+dl.pojmovi dd{margin:0 0 2pt 12pt}
+.dva{display:flex;gap:14pt}.dva>div{flex:1}
+/* slike */
+figure{margin:0 0 8pt;break-inside:avoid;page-break-inside:avoid;text-align:center}
+figure img{display:block;margin:0 auto;border:0.8pt solid #9aa59e;border-radius:9pt;background:#0a0f0c}
+figure.sir img{border-radius:6pt}
+figcaption{font-size:8.6pt;color:var(--siva);margin-top:3pt;line-height:1.25}
+.uz{display:grid;grid-template-columns:1fr auto;column-gap:14pt;align-items:start;margin:4pt 0 8pt;break-inside:avoid;page-break-inside:avoid}
+.uz>h2,.uz>h3{grid-column:1/-1}
+.uz>div{grid-column:1;min-width:0}
+.uz>figure{grid-column:2}
+.uz>div>h3:first-child{margin-top:0}
+.par,.par3,.par-t{display:flex;gap:12pt;justify-content:center;align-items:flex-start;margin:6pt 0 8pt;break-inside:avoid;page-break-inside:avoid}
+.par>figure,.par3>figure,.par-t>figure{flex:none}
+.pit{margin-top:12pt;color:var(--zel)}
+/* naslovnica */
+.naslovnica{height:257mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative}
+.naslovnica .znak{width:42mm;height:42mm;margin-bottom:14mm}
+.naslovnica .nasl{border:0;font-size:34pt;color:#14251c;margin:0 0 6mm}
+.naslovnica .podn{font-size:16pt;color:var(--zel);margin:0}
+.naslovnica .izd-ime{font-size:12pt;color:var(--siva);margin-top:8mm}
+.naslovnica .dno{position:absolute;bottom:10mm;left:0;right:0;font-size:11pt;color:var(--siva)}
+.naslovnica .dno p{margin:2pt 0}
+.sadrzaj-str{break-before:page}
+.bez-broja{}
+#sadrzaj{font-size:10.2pt}
+.toc-p{display:flex;align-items:baseline;gap:4pt;margin:0;padding:0.7pt 0}
+.toc-p .t{flex:none;max-width:85%}
+.toc-p .d{flex:1;border-bottom:0.8pt dotted #9aa59e;transform:translateY(-3pt)}
+.toc-p .n{flex:none;min-width:16pt;text-align:right;font-variant-numeric:tabular-nums}
+.toc-1{font-weight:600;margin-top:4pt;color:var(--zel);font-size:11.2pt}
+.toc-2{padding-left:16pt}
+.napomena-o{break-inside:avoid;margin-top:14pt;font-size:10pt;color:var(--siva);border-top:0.6pt solid var(--crta);padding-top:8pt}
+.drzi{break-inside:avoid;page-break-inside:avoid}
