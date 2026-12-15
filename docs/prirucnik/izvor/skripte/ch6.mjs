@@ -1,0 +1,32 @@
+import { ctx, login, shot, zatvori, sheet, vise, istakni, cisto } from './lib.mjs';
+const { c, p } = await ctx('tablet');
+await login(p, 'stanica@test.hr');
+await p.waitForTimeout(800);
+await shot(p, 't-pocetna');
+await p.locator('#view details.vani-g').first().evaluate(e => e.open = true);
+await shot(p, 't-pocetna-vani', { visina: 1100 });
+await p.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click(); await p.waitForTimeout(700);
+await shot(p, 't-tko-si');
+await sheet(p).getByRole('button', { name: /Ana Članica/ }).click(); await p.waitForTimeout(300);
+for (const z of '48') await p.locator('#ts_tipke').getByRole('button', { name: z, exact: true }).click();
+await shot(p, 't-pin');
+for (const z of '26') await p.locator('#ts_tipke').getByRole('button', { name: z, exact: true }).click();
+await p.waitForTimeout(2500);
+await shot(p, 't-clan');
+await p.evaluate(() => { NA_STANICI.zadnje = Date.now() - 80000; }); await p.waitForTimeout(1300);
+await shot(p, 't-jos-si-tu');
+await p.locator('#mir_traka button').click();
+await p.locator('.probni.na-stanici button', { hasText: 'Gotovo' }).click(); await p.waitForTimeout(1500);
+await shot(p, 't-gotovo', { ostaviPoruke: true });
+// oružar na tabletu
+await p.locator('#tabbar').getByRole('button', { name: 'Tko si?' }).click(); await p.waitForTimeout(700);
+await sheet(p).getByRole('button', { name: /Ivo Oružar/ }).click(); await p.waitForTimeout(300);
+for (const z of '7391') await p.locator('#ts_tipke').getByRole('button', { name: z, exact: true }).click();
+await p.waitForTimeout(2500);
+await vise(p);
+await shot(p, 't-oruzar-vise');
+await p.evaluate(() => closeSheet());
+await p.locator('.probni.na-stanici button', { hasText: 'Gotovo' }).click(); await p.waitForTimeout(1000);
+await c.close();
+// tablet uspravno (kao mobitel)
+await zatvori();
