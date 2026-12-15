@@ -99,4 +99,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            testovi/preglednik/0-zasloni.spec.mjs-snapshots/
           retention-days: 14

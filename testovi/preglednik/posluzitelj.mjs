@@ -44,6 +44,7 @@ async function servisRpc(ime, arg) {
 // prethodni žeton (odgovor se izgubio) i tada vrijedi aktivni; stariji zatvara cijelu sesiju ("Already Used").
 // Odjava bez scope=local zatvara sve sesije člana, na svim uređajima.
 const SESIJE = new Map();
+const KODOVI = new Map();   // adresa -> kod iz poruke za prijavu bez lozinke
 const VEZE = new Map();     // jednokratna poveznica (hashed_token) -> id korisnika   // id sesije -> { korisnik, aktivni, prethodni, zatvorena }
 const ZETONI = new Map();   // žeton za osvježavanje -> id sesije
 function sesija(korisnik, sid, bezZamjene) {
@@ -86,6 +87,12 @@ async function auth(req, res, put, url) {
     s.zatvorena = true;
     return json(res, 400, { error_code: 'refresh_token_already_used', msg: 'Invalid Refresh Token: Already Used' });
   }
+  if (put === 'verify' && ulaz.type === 'email' && ulaz.token) {
+    const email = String(ulaz.email || '').toLowerCase(), ok = KODOVI.get(email) === String(ulaz.token);
+    const [k] = ok ? await servisRpc('korisnik_email', { p_email: email }) : [];
+    if (k) KODOVI.delete(email);
+    return k ? json(res, 200, sesija(k)) : json(res, 403, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+  }
   if (put === 'verify' && ulaz.token_hash) {
     const id = VEZE.get(String(ulaz.token_hash)); VEZE.delete(String(ulaz.token_hash));
     const [k] = id ? await servisRpc('korisnik', { p_id: id }) : [];
@@ -120,7 +127,8 @@ async function auth(req, res, put, url) {
     if (tvrdnje) for (const [sid, s] of SESIJE) if (scope === 'local' ? sid === tvrdnje.session_id : s.korisnik === tvrdnje.sub) s.zatvorena = true;
     return json(res, 204);
   }
-  if (put === 'otp') return json(res, 200, {});
+  // prijava bez lozinke (korak 74): poruka "stiže" s kodom 123456; kod vrijedi jednom, za tu adresu
+  if (put === 'otp') { KODOVI.set(String(ulaz.email || '').toLowerCase(), '123456'); return json(res, 200, {}); }
   return json(res, 404, { msg: `Testni poslužitelj ne zna /auth/v1/${put}` });
 }
 

@@ -29,6 +29,12 @@ Probni korisnici: `oruzar@test.hr`, `procelnik@test.hr` (admin), `clan@test.hr`,
 
 Testovi ne trebaju Supabase ni internet: `testovi/baza/supabase_sloj.sql` glumi ono što shema treba od Supabasea (uloge i zadana prava, `auth.uid()`, Storage, pg_net, pg_cron), a `testovi/preglednik/posluzitelj.mjs` prijavu, Storage i Edge Functions. Baza se svaki put složi iznova.
 
+### Snimke zaslona
+
+`testovi/preglednik/0-zasloni.spec.mjs` uspoređuje osam zaslona u tamnom i svijetlom izgledu sa snimkama u `testovi/preglednik/0-zasloni.spec.mjs-snapshots/`. Snimke su s GitHubovog stroja (Linux), pa se uspoređuju samo u CI-ju. Lokalno se preskaču, a `ZASLONI_LOKALNO=1 testovi/preglednik.sh 0-zasloni.spec.mjs` ih snima i uspoređuje i na Macu (te snimke, `*-darwin.png`, ne idu u repozitorij).
+
+Kad se izgled namjerno promijeni: obriši snimke zaslona koji se mijenjaju (`*-linux.png`) i pošalji promjenu. CI tada padne, a nove snimke stavi u prilog `playwright-izvjestaj`. Pregledaj ih, dodaj u istu mapu i pošalji ponovno.
+
 ## Izmjene
 
 1. Nova grana iz `main`, pull request prema `main`. Grana `main` je zaštićena: izmjene ulaze samo kroz PR koji je odobren i koji je prošao testove. PR odobrava Vedrana (`.github/CODEOWNERS`), a opis PR-a prati predložak s popisom za provjeru. Obavezna provjera zove se `testovi`. Ako se taj posao u `.github/workflows/testovi.yml` preimenuje, treba promijeniti i zaštitu grane.
