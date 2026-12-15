@@ -2,7 +2,16 @@
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
 const D = new URL('../', import.meta.url).pathname;
-const izvor = readFileSync(D + 'prirucnik-izvor.html', 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+function ukloniKomentare(input) {
+  let prev;
+  let out = input;
+  do {
+    prev = out;
+    out = out.replace(/<!--[\s\S]*?-->/g, '');
+  } while (out !== prev);
+  return out;
+}
+const izvor = ukloniKomentare(readFileSync(D + 'prirucnik-izvor.html', 'utf8'));
 const css = readFileSync(D + 'prirucnik.css', 'utf8');
 const dim = (f) => { const b = readFileSync(D + 'snimke/' + f + '.png'); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 const CM = 37.795;   // px po cm pri 96 dpi
